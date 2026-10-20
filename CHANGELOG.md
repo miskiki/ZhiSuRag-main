@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.3] - 2026-10-21
+
+Interface rebrand and de-Wiki release. Differences vs [0.7.2]: the login showcase carousel, "Wiki" wording across the UI, and the agent web-search badge are gone; built-in agents and presets are renamed; built-in agent / preset YAML files are now bind-mounted so future renames need only a container restart. No API, database, or backend behavior changes.
+
+### Improvements
+
+- **IMPROVED**: **Login page redesign** — the left auto-sliding screenshot carousel (swiper) was removed entirely and replaced with a static 2x2 capability showcase (Agentic RAG, Hybrid Search Strategy, Knowledge Graph, Smart Document Retrieval) in glassmorphism cards matching the aurora background. The left showcase column and the right login card are now both vertically centered, so the two columns align as a whole (measured 0px center offset at 1600x900). Responsive breakpoints adjusted; the swiper dependency import and screenshot SVG references were dropped from the page.
+- **IMPROVED**: **Brand text instead of logo images** — the top-left brand "智枢文渊" on the login page now renders as plain white text (uniform color, no gradient/effects on any character) instead of `zhishu.png`, with per-breakpoint font sizing; the dark-mode image invert filter was removed. The main-app sidebar brand likewise renders as plain black text (white in dark mode) instead of the image.
+- **IMPROVED**: **De-Wiki terminology ("知识百科")** — all user-facing "Wiki" wording was renamed to "知识百科" (zh) / "Knowledge Pages" (en) / "지식 백과" (ko) / "Страницы знаний" (ru) across the four locale bundles (~280 strings): KB capability tags, wiki tool labels, wiki settings, queue/worker copy, and the assistant's self-introduction prompt line ("你能做什么…"). Third-party product names ("Feishu Wiki", "Lark Wiki") and internal identifiers (tool ids, routes, i18n keys) are intentionally unchanged, so no behavior or API is affected. Hardcoded "Wiki" chips in KBInfoPopover and AgentEditorModal now go through i18n.
+- **IMPROVED**: **Built-in agents & presets renamed** — "维基问答"→"知识百科问答", "维基修订"→"知识百科修订" (and the en/ja/ko/zh-TW variants) in `config/builtin_agents.yaml`; agent-type presets "Wiki Q&A"→"知识百科问答", "Wiki + RAG 混合"→"知识百科 + RAG 混合" in `config/agent_type_presets.yaml`.
+
+### Changed
+
+- **CHANGED**: **Agent cards no longer show the web-search globe badge** — the globe "网络搜索" tooltip badge was removed from all three agent card variants in `AgentList.vue`. The web-search feature itself (editor toggle, runtime, tool) is untouched; the two built-in agents that shipped with `web_search_enabled: true` keep working as before.
+- **CHANGED**: **Deployment: agent/preset configs are now bind-mounted** — `docker-compose.yml` mounts `./config/builtin_agents.yaml` and `./config/agent_type_presets.yaml` into the app container (previously baked into the image), so editing these files and restarting the `app` container applies immediately without an image rebuild.
+
+### Infrastructure & Build
+
+- **BUILD**: Frontend version bumped to 0.7.3 (`VERSION`, `frontend/package.json`); the Settings → System Info page reports the new version. Frontend rebuilt for the running nginx container.
+- **BUILD**: No database migrations; no API changes.
+
 ## [0.7.2] - 2026-08-07
 
 ### New Features

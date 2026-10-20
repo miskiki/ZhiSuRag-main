@@ -282,7 +282,7 @@ const capabilities = computed<Array<{ key: string; label: string; theme: Capabil
     })
   }
   if (kb.indexing_strategy?.wiki_enabled) {
-    items.push({ key: 'wiki', label: 'Wiki', theme: 'warning' })
+    items.push({ key: 'wiki', label: t('knowledgeList.features.wiki'), theme: 'warning' })
   }
   return items
 })

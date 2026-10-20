@@ -30,7 +30,7 @@
 
     <!-- Logo - Top Left -->
     <div class="header-logo">
-      <img src="@/assets/img/zhishu.png" alt="智枢文渊" class="logo-image" />
+      <span class="logo-text">智枢文渊</span>
     </div>
 
     <!-- Header Links - Top Right -->
@@ -67,23 +67,19 @@
         <div class="feature-tags">
           <span class="tag">{{ $t('platform.rag') }}</span>
           <span class="tag">{{ $t('platform.agent') }}</span>
-          <span class="tag">{{ $t('platform.wiki') }}</span>
+          <span class="tag">{{ $t('platform.multimodalParsing') }}</span>
           <span class="tag">{{ $t('platform.hybridSearch') }}</span>
         </div>
 
-        <!-- Swiper Carousel -->
-        <div class="carousel-container">
-          <swiper :modules="modules" :slides-per-view="1" :loop="true" :autoplay="{
-            delay: 4000,
-            disableOnInteraction: false,
-          }" :effect="'fade'" :fade-effect="{ crossFade: true }"
-            :pagination="{ clickable: true, dynamicBullets: false }" :speed="800" class="screenshot-swiper">
-            <swiper-slide v-for="(slide, index) in slides" :key="index">
-              <div class="slide-content">
-                <img :src="slide.image" :alt="slide.title" class="slide-image" />
-              </div>
-            </swiper-slide>
-          </swiper>
+        <!-- 能力展示（静态卡片）：替代原自动轮播图，聚焦核心检索与推理能力 -->
+        <div class="capability-grid">
+          <div v-for="cap in capabilities" :key="cap.title" class="capability-card">
+            <span class="capability-icon" v-html="cap.icon"></span>
+            <div class="capability-text">
+              <div class="capability-title">{{ cap.title }}</div>
+              <div class="capability-desc">{{ cap.desc }}</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -265,11 +261,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useRoleLabel } from '@/composables/useRoleLabel'
 import { notifyLoginSuccess } from '@/utils/loginNotify'
-import { Swiper, SwiperSlide } from 'swiper/vue'
-import { Autoplay, EffectFade, Pagination } from 'swiper/modules'
-import 'swiper/css'
-import 'swiper/css/effect-fade'
-import 'swiper/css/pagination'
 import {
   login,
   register,
@@ -285,44 +276,35 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 
-// Import screenshot images
-import screenshot1 from '@/assets/img/screenshot-1.svg'
-import screenshot2 from '@/assets/img/screenshot-2.svg'
-import screenshot3 from '@/assets/img/screenshot-3.svg'
-import screenshot4 from '@/assets/img/screenshot-4.svg'
-
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 const { t, tm, locale } = useI18n()
 const { formatRole, roleIcon } = useRoleLabel()
 
-// Swiper modules
-const modules = [Autoplay, EffectFade, Pagination]
-
-// Carousel slides data
-const slides = [
+// 能力展示卡片（静态，无轮播）：文案取自 i18n，用 computed 以便语言切换时同步刷新
+const capabilities = computed(() => [
   {
-    image: screenshot4,
-    title: t('platform.carousel.agenticRagTitle'),
-    description: t('platform.carousel.agenticRagDesc')
+    icon: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M10.8 6.8 6.4 16.1M13.2 6.8l4.4 9.3M7.2 18h9.6"/></svg>`,
+    title: t('platform.highlights.agenticRagTitle'),
+    desc: t('platform.highlights.agenticRagDesc')
   },
   {
-    image: screenshot2,
-    title: t('platform.carousel.hybridSearchTitle'),
-    description: t('platform.carousel.hybridSearchDesc')
+    icon: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M4 11h6M4 16h9"/><circle cx="16.5" cy="14.5" r="3.8"/><path d="M19.4 17.4 22 20"/></svg>`,
+    title: t('platform.highlights.hybridSearchTitle'),
+    desc: t('platform.highlights.hybridSearchDesc')
   },
   {
-    image: screenshot3,
-    title: t('platform.carousel.wikiTitle'),
-    description: t('platform.carousel.wikiDesc')
+    icon: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.4"/><circle cx="4.5" cy="6" r="1.8"/><circle cx="19.5" cy="6" r="1.8"/><circle cx="4.5" cy="18" r="1.8"/><circle cx="19.5" cy="18" r="1.8"/><path d="M6 7.2 10 10.4M18 7.2 14 10.4M6 16.8 10 13.6M18 16.8 14 13.6"/></svg>`,
+    title: t('platform.highlights.knowledgeGraphTitle'),
+    desc: t('platform.highlights.knowledgeGraphDesc')
   },
   {
-    image: screenshot1,
-    title: t('platform.carousel.smartDocRetrievalTitle'),
-    description: t('platform.carousel.smartDocRetrievalDesc')
+    icon: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M13.5 3V8h5"/><path d="M9 12.5h6M9 16h6"/></svg>`,
+    title: t('platform.highlights.smartDocRetrievalTitle'),
+    desc: t('platform.highlights.smartDocRetrievalDesc')
   }
-]
+])
 
 // Form references
 const formRef = ref()
@@ -1122,8 +1104,9 @@ onMounted(async () => {
 .showcase-section {
   flex: 0 0 52%;
   display: flex;
-  align-items: flex-end;
-  padding: 100px 30px 100px 50px;
+  /* 与右侧登录卡一致采用垂直居中，保证左右两列整体对齐 */
+  align-items: center;
+  padding: 60px 30px 60px 50px;
   box-sizing: border-box;
   position: relative;
 }
@@ -1135,7 +1118,6 @@ onMounted(async () => {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  margin-bottom: 60px;
 }
 
 .showcase-subtitle {
@@ -1174,69 +1156,70 @@ onMounted(async () => {
   font-family: var(--app-font-family);
 }
 
-/* Carousel */
-.carousel-container {
-  width: 100%;
-  margin-top: 48px;
+/* Capability showcase (static grid, replaces the old auto-sliding carousel) */
+.capability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 40px;
 }
 
-.screenshot-swiper {
-  width: 100%;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  padding-bottom: 40px;
-
-  :deep(.swiper-wrapper) {
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  :deep(.swiper-pagination) {
-    bottom: 15px !important;
-    z-index: 10;
-  }
-
-  :deep(.swiper-pagination-bullet) {
-    width: 10px;
-    height: 10px;
-    background: rgba(255, 255, 255, 0.5);
-    opacity: 1;
-    transition: all 0.3s ease;
-    margin: 0 6px !important;
-  }
-
-  :deep(.swiper-pagination-bullet-active) {
-    background: var(--td-bg-color-container);
-    width: 28px;
-    border-radius: 5px;
-  }
-}
-
-.slide-content {
-  width: 100%;
-  height: 100%;
-  background: var(--td-bg-color-container);
-  border-radius: 16px;
-  overflow: hidden;
+.capability-card {
   display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.capability-card:hover {
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(-2px);
+}
+
+.capability-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }
 
-.slide-image {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
+.capability-text {
+  min-width: 0;
+}
+
+.capability-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: var(--app-font-family);
+  line-height: 1.35;
+}
+
+.capability-desc {
+  margin-top: 3px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: var(--app-font-family);
+  line-height: 1.5;
 }
 
 /* Right Form Section */
 .form-section {
   flex: 0 0 48%;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 40px 50px 100px 30px;
+  padding: 60px 50px 60px 30px;
   box-sizing: border-box;
   position: relative;
 }
@@ -1244,7 +1227,6 @@ onMounted(async () => {
 .form-panel {
   width: 100%;
   max-width: 480px;
-  margin-bottom: 60px;
   position: relative;
   z-index: 2;
 }
@@ -1256,9 +1238,15 @@ onMounted(async () => {
   z-index: 100;
   cursor: pointer;
 
-  .logo-image {
-    width: 176px;
-    height: auto;
+  /* 纯白色中文品牌字，四字统一着色，不做任何特殊效果 */
+  .logo-text {
+    font-family: var(--app-font-family);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: #ffffff;
+    line-height: 1;
+    white-space: nowrap;
   }
 }
 
@@ -1710,8 +1698,8 @@ onMounted(async () => {
     top: 26px;
     left: 40px;
 
-    .logo-image {
-      width: 146px;
+    .logo-text {
+      font-size: 26px;
     }
   }
 
@@ -1759,8 +1747,8 @@ onMounted(async () => {
     top: 22px;
     left: 30px;
 
-    .logo-image {
-      width: 116px;
+    .logo-text {
+      font-size: 22px;
     }
   }
 
@@ -1773,7 +1761,7 @@ onMounted(async () => {
     margin-bottom: 24px;
   }
 
-  .carousel-container {
+  .capability-grid {
     margin-top: 24px;
   }
 
@@ -1819,8 +1807,9 @@ onMounted(async () => {
     top: 18px;
     left: 20px;
 
-    .logo-image {
-      width: 102px;
+    .logo-text {
+      font-size: 20px;
+      letter-spacing: 2px;
     }
   }
 
@@ -1831,6 +1820,10 @@ onMounted(async () => {
   .tag {
     font-size: 12px;
     padding: 6px 16px;
+  }
+
+  .capability-grid {
+    grid-template-columns: 1fr;
   }
 
   .form-section {
@@ -1886,10 +1879,6 @@ html[theme-mode="dark"] {
     fill: rgba(255, 255, 255, 0.05);
   }
 
-  .header-logo .logo-image {
-    filter: invert(1) hue-rotate(180deg) brightness(1.1);
-  }
-
   .header-link {
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.15);
@@ -1938,10 +1927,6 @@ html[theme-mode="dark"] {
     &:focus-within {
       border-color: var(--td-brand-color) !important;
     }
-  }
-
-  .screenshot-swiper .swiper-pagination-bullet-active {
-    background: rgba(255, 255, 255, 0.9) !important;
   }
 
   .login-features .feature-icon {

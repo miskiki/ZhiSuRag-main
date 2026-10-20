@@ -922,7 +922,7 @@
       kbIncompatibleWarn: '已选的 {count} 个知识库不适用于当前类型，请手动调整',
       kbMismatch: {
         ragQa: '未启用 RAG 检索',
-        wikiQa: '未启用 Wiki',
+        wikiQa: '未启用百科',
         hybridRagWiki: '未启用任何检索能力',
         dataAnalysis: '需启用 RAG（不支持 FAQ）',
         quickAnswer: '快速问答模式需启用 RAG 检索',
@@ -1055,40 +1055,40 @@
       dataSchemaDesc: '获取表格文件的元信息',
       requiresKb: '（需要配置知识库）',
       requiresRagKb: '（需要关联启用向量/关键词索引的知识库）',
-      requiresWikiKb: '（需要关联启用 Wiki 能力的知识库）',
-      wikiSearch: '搜索 Wiki',
-      wikiSearchDesc: '在 Wiki 知识库中按关键词/语义搜索页面',
-      wikiReadPage: '阅读 Wiki 页面',
-      wikiReadPageDesc: '读取指定 Wiki 页面的完整内容',
+      requiresWikiKb: '（需要关联启用百科能力的知识库）',
+      wikiSearch: '搜索百科',
+      wikiSearchDesc: '在知识百科中按关键词/语义搜索页面',
+      wikiReadPage: '阅读百科页面',
+      wikiReadPageDesc: '读取指定百科页面的完整内容',
       wikiReadSourceDoc: '精读源文档',
-      wikiReadSourceDocDesc: '通过知识点深入阅读 Wiki 页面背后的原始文档',
-      wikiFlagIssue: '标记 Wiki 问题',
+      wikiReadSourceDocDesc: '通过知识点深入阅读百科页面背后的原始文档',
+      wikiFlagIssue: '标记百科问题',
       wikiFlagIssueDesc: '标记页面中存在的事实错误或合并冲突问题',
-      wikiWritePage: '创建/覆盖 Wiki',
-      wikiWritePageDesc: '创建新页面或完全覆盖已有 Wiki 页面',
-      wikiReplaceText: '局部替换 Wiki',
-      wikiReplaceTextDesc: '替换 Wiki 页面中的特定文本',
-      wikiRenamePage: '重命名 Wiki',
-      wikiRenamePageDesc: '重命名 Wiki 页面并自动更新关联链接',
-      wikiDeletePage: '删除 Wiki',
-      wikiDeletePageDesc: '删除 Wiki 页面并自动清理关联死链',
-      wikiReadIssue: '查看 Wiki 问题',
-      wikiReadIssueDesc: '查看特定 Wiki 页面的巡检问题详情',
-      wikiUpdateIssue: '更新 Wiki 问题',
-      wikiUpdateIssueDesc: '更新 Wiki 页面问题的处理状态',
+      wikiWritePage: '创建/覆盖百科',
+      wikiWritePageDesc: '创建新页面或完全覆盖已有百科页面',
+      wikiReplaceText: '局部替换百科',
+      wikiReplaceTextDesc: '替换百科页面中的特定文本',
+      wikiRenamePage: '重命名百科',
+      wikiRenamePageDesc: '重命名百科页面并自动更新关联链接',
+      wikiDeletePage: '删除百科',
+      wikiDeletePageDesc: '删除百科页面并自动清理关联死链',
+      wikiReadIssue: '查看百科问题',
+      wikiReadIssueDesc: '查看特定百科页面的巡检问题详情',
+      wikiUpdateIssue: '更新百科问题',
+      wikiUpdateIssueDesc: '更新百科页面问题的处理状态',
       webSearch: '网络搜索',
       webFetch: '网页抓取',
       groupBase: '基础',
       groupRag: '知识库检索（RAG）',
-      groupWikiRead: 'Wiki 读取',
-      groupWikiEdit: 'Wiki 编辑',
-      groupWikiIssue: 'Wiki 巡检',
+      groupWikiRead: '百科读取',
+      groupWikiEdit: '百科编辑',
+      groupWikiIssue: '百科巡检',
       groupData: '数据分析',
-      writeWarning: '会修改 Wiki 内容',
+      writeWarning: '会修改百科内容',
       dangerTag: '可写',
       statusNoKb: '当前未关联任何知识库',
       kbMetricRag: 'RAG 知识库',
-      kbMetricWiki: 'Wiki 知识库',
+      kbMetricWiki: '知识百科',
       statusInactive: '有 {count} 个已勾选工具在当前配置下无法生效',
       effectiveLabel: '最终启用的工具',
       effectiveDesc: '根据当前配置计算，这是智能体保存后实际能调用的工具集合',
@@ -1289,7 +1289,7 @@
     citation: {
       notFound: '未找到内容',
       loadFailed: '加载失败',
-      noKbForWiki: '无法识别关联的知识库，无法打开 Wiki'
+      noKbForWiki: '无法识别关联的知识库，无法打开百科'
     },
     tools: {
       searchKnowledge: '知识库检索',
@@ -2197,10 +2197,9 @@
   },
   platform: {
     subtitle: '大模型驱动的企业级知识框架',
-    description: 'RAG 检索、智能体推理、Wiki 知识库，让文档真正被理解和运用',
+    description: 'RAG 检索、智能体推理、知识图谱，让文档真正被理解和运用',
     rag: 'RAG 增强生成',
     agent: 'ReAct 智能体',
-    wiki: 'Wiki 知识库',
     hybridSearch: '混合检索',
     multimodalParsing: '多模态文档解析',
     hybridSearchEngine: '混合检索 + 知识图谱',
@@ -2208,13 +2207,13 @@
     independentTenant: '独立空间',
     fullApiAccess: '完整 API 访问',
     knowledgeBaseManagement: '知识库管理',
-    carousel: {
+    highlights: {
       agenticRagTitle: 'Agentic RAG',
       agenticRagDesc: 'ReAct 推理 + 工具调用 + 多步思考',
       hybridSearchTitle: '混合检索策略',
       hybridSearchDesc: 'BM25 + 向量 + 知识图谱',
-      wikiTitle: 'Wiki 知识库',
-      wikiDesc: '文档蒸馏为结构化互联知识',
+      knowledgeGraphTitle: '知识图谱',
+      knowledgeGraphDesc: '实体关系抽取与关联推理',
       smartDocRetrievalTitle: '智能文档检索',
       smartDocRetrievalDesc: 'PDF/Word/图片多格式解析'
     }
@@ -2597,7 +2596,7 @@
     dbVersionDescription: '当前数据库迁移版本号',
     dbMigrationFailedTag: '迁移失败',
     dbMigrationFailedTitle: '数据库迁移失败',
-    dbMigrationFailedDesc: '启动时数据库迁移未成功完成，部分表或索引可能未创建，会导致 Wiki、知识图谱等功能异常。建议先查看排查文档自助修复；如仍无法解决，请通过下方链接反馈。',
+    dbMigrationFailedDesc: '启动时数据库迁移未成功完成，部分表或索引可能未创建，会导致百科、知识图谱等功能异常。建议先查看排查文档自助修复；如仍无法解决，请通过下方链接反馈。',
     dbMigrationViewDocs: '查看排查文档',
     dbMigrationReportIssue: '无法修复？提交 Issue',
     keywordIndexEngineLabel: '关键词索引引擎',
@@ -2797,7 +2796,7 @@
           enrichment_concurrency: '摘要、图片、图谱与问题生成的每实例保底并发，可额外借用共享弹性池；修改后需重启。',
           maintenance_concurrency: '数据源同步、批处理和清理任务的每实例并发，与用户面流水线硬隔离；修改后需重启。',
           shared_concurrency: '核心解析与内容富化共同使用的每实例弹性并发，由有积压的一侧自动借用；修改后需重启。',
-          wiki_concurrency: '每个服务实例的 Wiki 专用 Worker 并发数，与上游任务池相互隔离。最小值为 1；修改后需重启服务进程方可生效。'
+          wiki_concurrency: '每个服务实例的百科专用 Worker 并发数，与上游任务池相互隔离。最小值为 1；修改后需重启服务进程方可生效。'
         },
         tenant: {
           max_owned_per_user: '每个非超管用户通过自助创建可拥有的最大空间数。每次创建空间时实时读取，修改后立即生效。0 表示使用内置默认值 10；负数表示完全关闭限制（不建议在公开部署使用）。',
@@ -2823,7 +2822,7 @@
           enrichment_concurrency: '内容富化保底并发数',
           maintenance_concurrency: '维护与同步并发数',
           shared_concurrency: '共享弹性并发数',
-          wiki_concurrency: 'Wiki Worker 并发数'
+          wiki_concurrency: '百科 Worker 并发数'
         },
         tenant: {
           max_owned_per_user: '每用户最大空间数',
@@ -2968,8 +2967,8 @@
             indexDelete: '索引删除',
             kbClone: '知识库复制',
             kbDelete: '知识库删除',
-            wikiIngest: 'Wiki 内容生成',
-            wikiFinalize: 'Wiki 收尾处理'
+            wikiIngest: '百科内容生成',
+            wikiFinalize: '百科收尾处理'
           }
         },
         failedNotice: {
@@ -3008,7 +3007,7 @@
           enrichment: '内容富化',
           maintenance: '维护与同步',
           shared: '共享弹性',
-          wiki: 'Wiki 池'
+          wiki: '百科池'
         },
         poolDescriptions: {
           core: '文档解析与手工重解析的保底容量',
@@ -3016,7 +3015,7 @@
           enrichment: '摘要、图片、图谱与问题生成',
           maintenance: '数据源同步、批处理与删除清理',
           shared: '由核心解析与内容富化按积压借用',
-          wiki: 'Wiki 内容生成与全局收尾'
+          wiki: '百科内容生成与全局收尾'
         },
         queueNames: {
           default: '文档解析',
@@ -3028,7 +3027,7 @@
           multimodal: '多模态处理',
           graph: '图谱抽取',
           question: '问题生成',
-          wiki: 'Wiki 处理'
+          wiki: '百科处理'
         },
         queueDescriptions: {
           default: '文档解析、手工重解析',
@@ -3325,10 +3324,10 @@
     noKnowledgeBases: '没有可用的知识库',
     enterDescription: '输入描述',
     rawOutputLabel: '原始输出',
-    wikiWritePageTitle: 'Wiki 页面写入',
-    wikiReplaceTextTitle: 'Wiki 文本替换',
-    wikiRenamePageTitle: 'Wiki 页面重命名',
-    wikiDeletePageTitle: 'Wiki 页面删除',
+    wikiWritePageTitle: '百科页面写入',
+    wikiReplaceTextTitle: '百科文本替换',
+    wikiRenamePageTitle: '百科页面重命名',
+    wikiDeletePageTitle: '百科页面删除',
     wikiActionCreated: '已创建',
     wikiActionUpdated: '已更新',
     wikiActionRenamed: '已重命名',
@@ -3529,7 +3528,7 @@
       embeddingPlaceholder: '请选择 Embedding 模型',
       embeddingLocked: '知识库中已有文件，无法修改 Embedding 模型',
       embeddingOptional: '（可选）',
-      embeddingWikiOptionalDesc: '可选。配置后用于 Wiki 目录归类的相似度匹配，让新页面更好地复用已有目录；不配置则按完整目录树归类。'
+      embeddingWikiOptionalDesc: '可选。配置后用于百科目录归类的相似度匹配，让新页面更好地复用已有目录；不配置则按完整目录树归类。'
     },
     faqExport: {
       exportButton: '导出',
@@ -3671,7 +3670,7 @@
       historyBtn: '历史',
       historyTitle: '版本历史 · {title}',
       deletePageBtn: '删除',
-      deletePageConfirm: '确定要删除页面“{title}”吗？删除后可在回收周期内由管理员恢复数据库记录，但页面将从 Wiki 中消失。',
+      deletePageConfirm: '确定要删除页面“{title}”吗？删除后可在回收周期内由管理员恢复数据库记录，但页面将从百科中消失。',
       deletePageSuccess: '页面已删除',
       deletePageFailed: '删除页面失败',
       editTitlePlaceholder: '页面标题',
@@ -3687,7 +3686,7 @@
       editSourceRevert: '版本回滚',
       editSourcePipeline: '自动生成',
       newPageBtn: '新建页面',
-      newPageTitle: '新建 Wiki 页面',
+      newPageTitle: '新建百科页面',
       newPageTitleLabel: '标题',
       newPageTitlePlaceholder: '请输入页面标题',
       newPageSlugLabel: 'Slug（页面地址）',
@@ -3731,8 +3730,8 @@
       pageActions: '页面操作',
       tabDocuments: '文档',
       tabGraph: '图谱',
-      tabGraphTip: 'Wiki 页面之间的引用关系图（即页面链接图谱），与「知识库设置 → 知识图谱」中基于 LLM 抽取的实体-关系图谱不是同一个概念',
-      searchPlaceholder: '搜索 Wiki 页面...',
+      tabGraphTip: '百科页面之间的引用关系图（即页面链接图谱），与「知识库设置 → 知识图谱」中基于 LLM 抽取的实体-关系图谱不是同一个概念',
+      searchPlaceholder: '搜索百科页面...',
       searchNoResults: '没有找到匹配的页面',
       viewModeToggle: '切换目录视图',
       viewTree: '树形视图',
@@ -3766,8 +3765,8 @@
       filterSynthesis: '综合',
       filterComparison: '对比',
       legendFamiliar: '你常用的资料',
-      emptyTitle: '暂无 Wiki 页面',
-      emptyDesc: '上传文档并启用 Wiki 后将自动生成知识页面',
+      emptyTitle: '暂无百科页面',
+      emptyDesc: '上传文档并启用百科后将自动生成知识页面',
       selectPageHint: '从左侧选择一个页面查看内容',
       version: 'v{ver}',
       aliases: '别名',
@@ -3779,8 +3778,8 @@
       loading: '加载中…',
       loadMoreShort: '加载更多',
       indexOverviewTag: '分类目录',
-      indexEmpty: '暂无 Wiki 页面，请先上传文档',
-      graphNoData: '暂无图谱数据，请先上传文档（这里展示的是 Wiki 页面之间的链接关系，与「知识库设置 → 知识图谱」中的实体-关系图谱不同）',
+      indexEmpty: '暂无百科页面，请先上传文档',
+      graphNoData: '暂无图谱数据，请先上传文档（这里展示的是百科页面之间的链接关系，与「知识库设置 → 知识图谱」中的实体-关系图谱不同）',
       showArrows: '显示箭头',
       hideArrows: '隐藏箭头',
       expandNeighbors: '展开邻居',
@@ -3815,7 +3814,7 @@
       neighborsCenterUnreachable: '已显示邻居 {visible}/{total}（还有 {hidden} 个无法连通：可能是死链、被过滤或已删除）',
       neighborsOverviewHidden: '已显示邻居 {visible}/{total}（{hidden} 个不在概览范围，点"展开邻居"以此为中心查看）',
       backToOverview: '返回概览',
-      queueStatus: 'Wiki 队列中 {count} 个待处理任务',
+      queueStatus: '百科队列中 {count} 个待处理任务',
       issueTitle: '此页面存在 {count} 个待处理的知识冲突或错误',
       issueFixBtn: 'AI 一键修复',
       issueMixed: '信息混杂',
@@ -3830,7 +3829,7 @@
       globalIssuesEmpty: '暂无待处理的内容问题',
       issuePagePrefix: '页面: ',
       issueGoFix: '去处理',
-      fixAssistantTitle: 'Wiki 智能修复助手',
+      fixAssistantTitle: '百科智能修复助手',
       issueFixSuggestions: '内容优化建议 ({count})',
       issueFixSingle: '修复',
       fixStartError: '启动修复助手失败',
@@ -3842,8 +3841,8 @@
       description: '配置文档上传后的处理管道，可以独立开启或关闭每种索引方式',
       searchTitle: 'RAG 检索',
       searchDesc: '对文档进行分块、向量化和关键词索引，支持混合检索',
-      wikiTitle: 'Wiki 知识库',
-      wikiDesc: '自动生成互相关联的 Wiki 知识页面，构建结构化知识体系',
+      wikiTitle: '知识百科',
+      wikiDesc: '自动生成互相关联的知识百科页面，构建结构化知识体系',
       graphTitle: '知识图谱',
       graphDesc: '提取实体和关系，构建知识图谱支持图谱检索',
       atLeastOne: '至少需要开启一种索引策略',
@@ -3855,18 +3854,18 @@
       rebuildSkip: '稍后可在数据源中手动触发重建'
     },
     wiki: {
-      title: 'Wiki 设置',
-      synthesisModelLabel: 'Wiki 合成模型',
-      synthesisModelPlaceholder: '选择用于 Wiki 生成的 LLM 模型',
+      title: '百科设置',
+      synthesisModelLabel: '百科合成模型',
+      synthesisModelPlaceholder: '选择用于百科生成的 LLM 模型',
       synthesisModelTip: '不设置时将回退使用摘要模型',
       extractionGranularityLabel: '提取粒度',
-      contentInstructionsLabel: 'Wiki 内容生成要求',
+      contentInstructionsLabel: '百科内容生成要求',
       contentInstructionsTip: '控制摘要、页面和首页的表达重点；引用、合并与防幻觉规则由系统固定维护。修改后需重新解析才能影响已有内容。',
       contentInstructionsPlaceholder: '例如：使用法务审阅口吻，优先展示责任主体、时间线和风险提示…',
-      extractionInstructionsLabel: 'Wiki 提取重点',
+      extractionInstructionsLabel: '百科提取重点',
       extractionInstructionsTip: '说明应重点识别的领域实体和概念，不会替换系统的 JSON 与引用协议。',
       extractionInstructionsPlaceholder: '例如：重点识别产品、版本、组织、负责人和关键技术概念…',
-      extractionGranularityTip: '控制每篇文档抽取的 Wiki 实体/概念数量。粒度越细，索引越聚焦；粒度越粗，索引越详尽',
+      extractionGranularityTip: '控制每篇文档抽取的百科实体/概念数量。粒度越细，索引越聚焦；粒度越粗，索引越详尽',
       granularityFocused: '聚焦',
       granularityStandard: '标准',
       granularityExhaustive: '详尽',
@@ -3882,7 +3881,7 @@
       typeLabel: '知识库类型',
       typeDocument: '文档',
       typeFAQ: '问答',
-      typeDescription: 'FAQ 类型适合结构化问答数据；文档型支持文件解析与分块；Wiki 类型由 LLM 自动构建互链知识页面。',
+      typeDescription: 'FAQ 类型适合结构化问答数据；文档型支持文件解析与分块；知识百科类型由 LLM 自动构建互链知识页面。',
       nameLabel: '知识库名称',
       namePlaceholder: '请输入知识库名称',
       descriptionLabel: '知识库描述',
@@ -3990,7 +3989,7 @@
         'kb.share_added': '添加共享',
         'kb.share_permission_changed': '修改共享权限',
         'kb.share_removed': '移除共享',
-        'wiki.content_changed': '更新 Wiki 内容',
+        'wiki.content_changed': '更新百科内容',
         'faq.import_started': '开始导入 FAQ',
         'faq.import_completed': '完成导入 FAQ',
         'faq.import_failed': '导入 FAQ 失败'
@@ -4019,7 +4018,7 @@
         data_source: '数据源',
         knowledge_base_share: '共享',
         knowledge_move: '知识移动',
-        wiki: 'Wiki'
+        wiki: '知识百科'
       },
       drawer: {
         sectionSummary: '摘要',
@@ -4188,7 +4187,7 @@
       knowledgeGraph: '知识图谱',
       multimodal: '多模态',
       questionGeneration: '问题生成',
-      wiki: 'Wiki'
+      wiki: '知识百科'
     },
     detail: {
       title: '共享知识库',
@@ -4572,7 +4571,7 @@
   },
   graphSettings: {
     title: '知识图谱配置',
-    description: '配置实体-关系提取功能，自动从文本中抽取实体和关系构建知识图谱（注意：这与 Wiki 知识库中的「页面链接图谱」是两回事——前者是基于 LLM 的实体-关系图，后者是 Wiki 页面之间的引用关系图）',
+    description: '配置实体-关系提取功能，自动从文本中抽取实体和关系构建知识图谱（注意：这与知识百科中的「页面链接图谱」是两回事——前者是基于 LLM 的实体-关系图，后者是百科页面之间的引用关系图）',
     enableLabel: '启用实体关系提取',
     enableDescription: '开启后将自动从文本中提取实体和关系',
     tagsLabel: '关系类型',
@@ -6370,7 +6369,7 @@
         },
         agentType: {
           title: '选择智能体类型',
-          desc: '预设类型会自动填充系统提示词、推荐工具与知识库范围（如 Wiki 构建、数据分析等）。可按场景切换，名称与描述会随之更新。'
+          desc: '预设类型会自动填充系统提示词、推荐工具与知识库范围（如百科构建、数据分析等）。可按场景切换，名称与描述会随之更新。'
         },
         mode: {
           title: '选择运行模式',
@@ -6434,7 +6433,7 @@
         },
         indexing: {
           title: '选择索引能力',
-          desc: '默认已开启向量与关键词检索，可按需开启 Wiki 结构化索引或知识图谱。至少保留一种检索方式。'
+          desc: '默认已开启向量与关键词检索，可按需开启百科结构化索引或知识图谱。至少保留一种检索方式。'
         },
         name: {
           title: '填写名称',

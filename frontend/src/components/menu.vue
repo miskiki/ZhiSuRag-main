@@ -3,7 +3,7 @@
         <!-- 展开时：Logo + 搜索/折叠按钮同行 -->
         <div class="logo_row" v-if="!uiStore.sidebarCollapsed">
             <div class="logo_box" @click="router.push('/platform/knowledge-bases')" style="cursor: pointer;">
-                <img class="logo" src="@/assets/img/zhishu.png" alt="">
+                <span class="logo-text">智枢文渊</span>
                 <sup v-if="isLiteEdition" class="lite-badge">Lite</sup>
             </div>
             <div class="logo_actions">
@@ -1272,9 +1272,15 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
         min-width: 0;
         overflow: hidden;
 
-        .logo {
-            width: 128px;
-            height: auto;
+        /* 品牌字：纯黑文字，不做任何特殊颜色与特效 */
+        .logo-text {
+            font-family: var(--app-font-family);
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #000000;
+            line-height: 1;
+            white-space: nowrap;
         }
 
         .lite-badge {
@@ -1889,9 +1895,9 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
 }
 </style>
 <style lang="less">
-// Dark mode: invert dark logo to light
-html[theme-mode="dark"] .aside_box .logo_box .logo {
-    filter: invert(1) hue-rotate(180deg);
+// Dark mode: 品牌字在深色侧边栏下用白色保证可读（浅色模式为纯黑文字）
+html[theme-mode="dark"] .aside_box .logo_box .logo-text {
+    color: #ffffff;
 }
 
 // Dark mode: 滚动条在深色背景下需要更亮的颜色才看得见

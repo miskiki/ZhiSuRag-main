@@ -42,6 +42,9 @@ services:
       - docreader-tmp:/tmp/docreader:ro
       - ./config/config.yaml:/app/config/config.yaml
       - ./config/prompt_templates:/app/config/prompt_templates
+      # 内置智能体与智能体类型预设：挂载宿主机文件，改 YAML 后重启 app 容器即生效（无需重建镜像）
+      - ./config/builtin_agents.yaml:/app/config/builtin_agents.yaml
+      - ./config/agent_type_presets.yaml:/app/config/agent_type_presets.yaml
       # Optional: mount custom skills directory (allows adding skills without rebuilding image)
       - ./skills/preloaded:/app/skills/preloaded
       # Optional: declarative built-in models. Copy config/builtin_models.yaml.example

@@ -168,7 +168,7 @@
         },
         indexing: {
           title: 'Indexing capabilities',
-          desc: 'Vector and keyword search are on by default. You can also enable Wiki or knowledge-graph indexing. Keep at least one search mode enabled.'
+          desc: 'Vector and keyword search are on by default. You can also enable Pages or knowledge-graph indexing. Keep at least one search mode enabled.'
         },
         navModels: {
           title: 'Model setup (required)',
@@ -232,7 +232,7 @@
         },
         agentType: {
           title: 'Choose an agent type',
-          desc: 'Presets fill in the system prompt, recommended tools, and knowledge scope (e.g. Wiki builder, data analysis). Switch by scenario—name and description update accordingly.'
+          desc: 'Presets fill in the system prompt, recommended tools, and knowledge scope (e.g. Pages builder, data analysis). Switch by scenario—name and description update accordingly.'
         },
         name: {
           title: 'Name and description',
@@ -1978,7 +1978,7 @@
   },
   graphSettings: {
     title: 'Knowledge Graph Configuration',
-    description: 'Configure entity-relationship extraction to automatically build a knowledge graph from text (note: this is different from the "page-link graph" inside the Wiki — that one shows references between Wiki pages, while this one is an LLM-extracted entity-relationship graph)',
+    description: 'Configure entity-relationship extraction to automatically build a knowledge graph from text (note: this is different from the "page-link graph" inside the Pages — that one shows references between knowledge pages, while this one is an LLM-extracted entity-relationship graph)',
     enableLabel: 'Enable Entity-Relationship Extraction',
     enableDescription: 'Automatically extract entities and relationships from text when enabled',
     tagsLabel: 'Relationship Types',
@@ -2413,7 +2413,7 @@
       knowledgeGraph: 'Knowledge Graph',
       multimodal: 'Multimodal',
       questionGeneration: 'Question Generation',
-      wiki: 'Wiki'
+      wiki: 'Knowledge Pages'
     },
     uploadProgress: {
       uploadingTitle: 'Uploading folder documents to "{name}"',
@@ -2599,7 +2599,7 @@
         data_source: 'Data source',
         knowledge_base_share: 'Share',
         knowledge_move: 'Knowledge move',
-        wiki: 'Wiki'
+        wiki: 'Knowledge Pages'
       },
       detailFields: {
         task_id: 'Task ID',
@@ -2648,7 +2648,7 @@
         'kb.share_added': 'Share added',
         'kb.share_permission_changed': 'Share permission changed',
         'kb.share_removed': 'Share removed',
-        'wiki.content_changed': 'Wiki content changed',
+        'wiki.content_changed': 'Pages content changed',
         'faq.import_started': 'FAQ import started',
         'faq.import_completed': 'FAQ import completed',
         'faq.import_failed': 'FAQ import failed'
@@ -2717,25 +2717,25 @@
       typeLabel: 'Knowledge Base Type',
       typeDocument: 'Document-based',
       typeFAQ: 'FAQ Q&A',
-      typeDescription: 'FAQ suits structured Q&A datasets; document type supports file parsing and chunking; Wiki type auto-builds interlinked knowledge pages via LLM.',
+      typeDescription: 'FAQ suits structured Q&A datasets; document type supports file parsing and chunking; Pages type auto-builds interlinked knowledge pages via LLM.',
       nameLabel: 'Knowledge Base Name',
       namePlaceholder: 'Enter knowledge base name',
       descriptionLabel: 'Knowledge Base Description',
       descriptionPlaceholder: 'Enter knowledge base description (optional)'
     },
     wiki: {
-      title: 'Wiki Settings',
-      synthesisModelLabel: 'Wiki Synthesis Model',
-      synthesisModelPlaceholder: 'Select the LLM model for Wiki generation',
+      title: 'Pages Settings',
+      synthesisModelLabel: 'Pages Synthesis Model',
+      synthesisModelPlaceholder: 'Select the LLM model for Pages generation',
       synthesisModelTip: 'Falls back to the summary model if not set',
       extractionGranularityLabel: 'Extraction Granularity',
-      contentInstructionsLabel: 'Wiki Content Instructions',
+      contentInstructionsLabel: 'Pages Content Instructions',
       contentInstructionsTip: 'Control emphasis and tone for summaries, pages, and the index. Citation, merge, and factuality rules remain system-owned. Reprocess existing content to apply changes.',
       contentInstructionsPlaceholder: 'For example: use a legal-review tone and emphasize owners, timelines, and risks…',
-      extractionInstructionsLabel: 'Wiki Extraction Focus',
+      extractionInstructionsLabel: 'Pages Extraction Focus',
       extractionInstructionsTip: 'Describe domain entities and concepts to prioritize without replacing the system JSON and citation protocol.',
       extractionInstructionsPlaceholder: 'For example: prioritize products, versions, organizations, owners, and core technical concepts…',
-      extractionGranularityTip: 'Controls how many Wiki entities/concepts are extracted per document. Finer = tighter index, coarser = more comprehensive',
+      extractionGranularityTip: 'Controls how many Pages entities/concepts are extracted per document. Finer = tighter index, coarser = more comprehensive',
       granularityFocused: 'Focused',
       granularityStandard: 'Standard',
       granularityExhaustive: 'Exhaustive',
@@ -2748,7 +2748,7 @@
       description: 'Configure document processing pipelines. Each indexing method can be enabled or disabled independently.',
       searchTitle: 'RAG Search',
       searchDesc: 'Chunk, vectorize and keyword-index documents for hybrid retrieval',
-      wikiTitle: 'Wiki Knowledge Base',
+      wikiTitle: 'Knowledge Pages',
       wikiDesc: 'Auto-generate interlinked wiki pages to build a structured knowledge system',
       graphTitle: 'Knowledge Graph',
       graphDesc: 'Extract entities and relationships to build a knowledge graph for graph-based retrieval',
@@ -2825,7 +2825,7 @@
       pageActions: 'Page actions',
       tabDocuments: 'Documents',
       tabGraph: 'Graph',
-      tabGraphTip: 'A graph of links between Wiki pages (page-link graph). This is NOT the same as the LLM-extracted entity-relationship Knowledge Graph configured under "KB Settings → Knowledge Graph".',
+      tabGraphTip: 'A graph of links between knowledge pages (page-link graph). This is NOT the same as the LLM-extracted entity-relationship Knowledge Graph configured under "KB Settings → Knowledge Graph".',
       searchPlaceholder: 'Search wiki pages...',
       searchNoResults: 'No matching pages found',
       viewModeToggle: 'Switch directory view',
@@ -2861,7 +2861,7 @@
       filterComparison: 'Comparisons',
       legendFamiliar: 'Sources you use often',
       emptyTitle: 'No wiki pages yet',
-      emptyDesc: 'Upload documents with Wiki enabled to auto-generate knowledge pages',
+      emptyDesc: 'Upload documents with Pages enabled to auto-generate knowledge pages',
       selectPageHint: 'Select a page from the left to view its content',
       version: 'v{ver}',
       aliases: 'Aliases',
@@ -2874,7 +2874,7 @@
       loadMoreShort: 'Load more',
       indexOverviewTag: 'Directory',
       indexEmpty: 'No wiki pages yet. Upload documents first.',
-      graphNoData: 'No graph data yet. Upload documents first. (This view shows links between Wiki pages, which is different from the entity-relationship graph configured under "KB Settings → Knowledge Graph".)',
+      graphNoData: 'No graph data yet. Upload documents first. (This view shows links between knowledge pages, which is different from the entity-relationship graph configured under "KB Settings → Knowledge Graph".)',
       showArrows: 'Show arrows',
       hideArrows: 'Hide arrows',
       expandNeighbors: 'Expand neighbors',
@@ -2909,7 +2909,7 @@
       neighborsCenterUnreachable: 'Showing {visible} of {total} neighbors ({hidden} unreachable: dead links, filtered, or deleted)',
       neighborsOverviewHidden: 'Showing {visible} of {total} neighbors ({hidden} outside the overview — click Expand to pivot here)',
       backToOverview: 'Back to overview',
-      queueStatus: '{count} pending tasks in Wiki queue',
+      queueStatus: '{count} pending tasks in Pages queue',
       issueTitle: 'This page has {count} pending knowledge conflicts or errors',
       issueFixBtn: 'AI Auto-Fix',
       issueMixed: 'Mixed Info',
@@ -2924,7 +2924,7 @@
       globalIssuesEmpty: 'No pending content issues',
       issuePagePrefix: 'Page: ',
       issueGoFix: 'Go to fix',
-      fixAssistantTitle: 'Wiki Smart Fix Assistant',
+      fixAssistantTitle: 'Pages Smart Fix Assistant',
       issueFixSuggestions: 'Content Optimization Suggestions ({count})',
       issueFixSingle: 'Fix',
       fixStartError: 'Failed to start fix assistant',
@@ -3077,7 +3077,7 @@
       embeddingPlaceholder: 'Select an embedding model',
       embeddingLocked: 'Knowledge base already has files. Embedding model cannot be modified',
       embeddingOptional: '(Optional)',
-      embeddingWikiOptionalDesc: 'Optional. When set, it powers similarity matching for Wiki directory classification so new pages reuse existing folders better; otherwise the full directory tree is used.'
+      embeddingWikiOptionalDesc: 'Optional. When set, it powers similarity matching for Pages directory classification so new pages reuse existing folders better; otherwise the full directory tree is used.'
     },
     chunking: {
       title: 'Chunking Settings',
@@ -3341,10 +3341,10 @@
     noKnowledgeBases: 'No knowledge bases available',
     enterDescription: 'Enter description',
     rawOutputLabel: 'Raw output',
-    wikiWritePageTitle: 'Wiki Page Write',
-    wikiReplaceTextTitle: 'Wiki Text Replace',
-    wikiRenamePageTitle: 'Wiki Page Rename',
-    wikiDeletePageTitle: 'Wiki Page Delete',
+    wikiWritePageTitle: 'Knowledge Page Write',
+    wikiReplaceTextTitle: 'Pages Text Replace',
+    wikiRenamePageTitle: 'Knowledge Page Rename',
+    wikiDeletePageTitle: 'Knowledge Page Delete',
     wikiActionCreated: 'Created',
     wikiActionUpdated: 'Updated',
     wikiActionRenamed: 'Renamed',
@@ -3531,7 +3531,7 @@
     dbVersionDescription: 'Current database migration version',
     dbMigrationFailedTag: 'Migration failed',
     dbMigrationFailedTitle: 'Database migration failed',
-    dbMigrationFailedDesc: 'The startup database migration did not complete successfully. Some tables or indexes may be missing, which can break Wiki ingest, the knowledge graph, and other features. Check the troubleshooting guide below first; if the issue persists, report it via the link.',
+    dbMigrationFailedDesc: 'The startup database migration did not complete successfully. Some tables or indexes may be missing, which can break Pages ingest, the knowledge graph, and other features. Check the troubleshooting guide below first; if the issue persists, report it via the link.',
     dbMigrationViewDocs: 'View troubleshooting guide',
     dbMigrationReportIssue: 'Can\'t fix it? Report an issue',
     keywordIndexEngineLabel: 'Keyword Index Engine',
@@ -3742,8 +3742,8 @@
             indexDelete: 'Index deletion',
             kbClone: 'Knowledge-base clone',
             kbDelete: 'Knowledge-base deletion',
-            wikiIngest: 'Wiki content generation',
-            wikiFinalize: 'Wiki finalization'
+            wikiIngest: 'Pages content generation',
+            wikiFinalize: 'Pages finalization'
           }
         },
         models: {
@@ -3770,7 +3770,7 @@
           enrichment: 'Enrichment',
           maintenance: 'Maintenance & sync',
           shared: 'Shared elastic',
-          wiki: 'Wiki pool'
+          wiki: 'Pages pool'
         },
         poolDescriptions: {
           core: 'Guaranteed document and manual parsing capacity',
@@ -3778,7 +3778,7 @@
           enrichment: 'Summaries, images, graph, and question generation',
           maintenance: 'Source sync, batch work, and deletion cleanup',
           shared: 'Borrowed by core or enrichment according to backlog',
-          wiki: 'Wiki content generation and global finalization'
+          wiki: 'Pages content generation and global finalization'
         },
         queueNames: {
           default: 'Document parsing',
@@ -3790,7 +3790,7 @@
           multimodal: 'Multimodal',
           graph: 'Graph extraction',
           question: 'Questions',
-          wiki: 'Wiki pipeline'
+          wiki: 'Pages pipeline'
         },
         queueDescriptions: {
           default: 'Document parse, manual reparse',
@@ -3825,7 +3825,7 @@
           enrichment_concurrency: 'Guaranteed enrichment concurrency',
           maintenance_concurrency: 'Maintenance concurrency',
           shared_concurrency: 'Shared elastic concurrency',
-          wiki_concurrency: 'Wiki worker concurrency'
+          wiki_concurrency: 'Pages worker concurrency'
         },
         model: {
           max_concurrency: 'Default per-model concurrency limit'
@@ -3851,7 +3851,7 @@
           enrichment_concurrency: 'Guaranteed per-process concurrency for summaries, images, graph, and question generation. Enrichment may also borrow the shared elastic pool. Minimum 1; requires a service restart.',
           maintenance_concurrency: 'Per-process concurrency for source sync, batch work, and cleanup, hard-isolated from the user-facing pipeline. Minimum 1; requires a service restart.',
           shared_concurrency: 'Per-process elastic concurrency shared by core parsing and enrichment; whichever side has backlog borrows it automatically. Minimum 1; requires a service restart.',
-          wiki_concurrency: 'Per-process concurrency for the dedicated Wiki worker pool, isolated from upstream tasks. Minimum 1; requires a service restart.'
+          wiki_concurrency: 'Per-process concurrency for the dedicated Pages worker pool, isolated from upstream tasks. Minimum 1; requires a service restart.'
         },
         model: {
           max_concurrency: 'Default cap on concurrent background (ingestion/enrichment) calls to a single model, keyed by model ID and shared across replicas. Read on every call and applied immediately with no restart. 0 or a negative value disables the default cap (each model still honours its own limit configured in model management). Affects background tasks only, not interactive chat.'
@@ -4378,10 +4378,9 @@
   },
   platform: {
     subtitle: 'LLM-Powered Enterprise Knowledge Framework',
-    description: 'RAG retrieval, agentic reasoning and Wiki knowledge bases — so your documents are truly understood and put to work',
+    description: 'RAG retrieval, agentic reasoning and knowledge graphs — so your documents are truly understood and put to work',
     rag: 'RAG Enhanced Generation',
     agent: 'ReAct Agent',
-    wiki: 'Wiki Knowledge Base',
     hybridSearch: 'Hybrid Search',
     multimodalParsing: 'Multimodal Document Parsing',
     hybridSearchEngine: 'Hybrid Search + Knowledge Graph',
@@ -4389,13 +4388,13 @@
     independentTenant: 'Independent Workspace',
     fullApiAccess: 'Full API Access',
     knowledgeBaseManagement: 'Knowledge Base Management',
-    carousel: {
+    highlights: {
       agenticRagTitle: 'Agentic RAG',
       agenticRagDesc: 'ReAct reasoning + tool calls + multi-step thinking',
       hybridSearchTitle: 'Hybrid search strategy',
       hybridSearchDesc: 'BM25 + Vector + Knowledge Graph',
-      wikiTitle: 'Wiki Knowledge Base',
-      wikiDesc: 'Distills documents into structured, interlinked knowledge',
+      knowledgeGraphTitle: 'Knowledge Graph',
+      knowledgeGraphDesc: 'Entity-relation extraction and associative reasoning',
       smartDocRetrievalTitle: 'Intelligent document retrieval',
       smartDocRetrievalDesc: 'PDF/Word/Image multi-format parsing'
     }
@@ -5307,7 +5306,7 @@
     citation: {
       notFound: 'Content not found',
       loadFailed: 'Failed to load',
-      noKbForWiki: 'Unable to identify associated knowledge base. Cannot open Wiki.'
+      noKbForWiki: 'Unable to identify associated knowledge base. Cannot open Pages.'
     },
     toolSummary: {
       getDocument: 'Get document: {title}',
@@ -5525,40 +5524,40 @@
       dataSchemaDesc: 'Get metadata of tabular files',
       requiresKb: '(requires knowledge base configuration)',
       requiresRagKb: '(requires a KB with vector/keyword indexing enabled)',
-      requiresWikiKb: '(requires a Wiki-enabled knowledge base)',
-      wikiSearch: 'Search Wiki',
-      wikiSearchDesc: 'Keyword / semantic search over Wiki pages',
-      wikiReadPage: 'Read Wiki Page',
-      wikiReadPageDesc: 'Read the full content of a specific Wiki page',
+      requiresWikiKb: '(requires a Pages-enabled knowledge base)',
+      wikiSearch: 'Search Pages',
+      wikiSearchDesc: 'Keyword / semantic search over knowledge pages',
+      wikiReadPage: 'Read Pages Page',
+      wikiReadPageDesc: 'Read the full content of a specific knowledge page',
       wikiReadSourceDoc: 'Deep-read Source Doc',
-      wikiReadSourceDocDesc: 'Dive into the original documents that a Wiki page is built from',
-      wikiFlagIssue: 'Flag Wiki Issue',
-      wikiFlagIssueDesc: 'Flag factual errors or merge conflicts on a Wiki page',
-      wikiWritePage: 'Create / Overwrite Wiki',
+      wikiReadSourceDocDesc: 'Dive into the original documents that a knowledge page is built from',
+      wikiFlagIssue: 'Flag Pages Issue',
+      wikiFlagIssueDesc: 'Flag factual errors or merge conflicts on a knowledge page',
+      wikiWritePage: 'Create / Overwrite Pages',
       wikiWritePageDesc: 'Create a new page or fully overwrite an existing one',
-      wikiReplaceText: 'Replace Text in Wiki',
-      wikiReplaceTextDesc: 'Replace specific text in a Wiki page',
-      wikiRenamePage: 'Rename Wiki Page',
-      wikiRenamePageDesc: 'Rename a Wiki page and auto-update cross-links',
-      wikiDeletePage: 'Delete Wiki Page',
-      wikiDeletePageDesc: 'Delete a Wiki page and clean up dead links',
-      wikiReadIssue: 'View Wiki Issue',
-      wikiReadIssueDesc: 'View details of a Wiki page issue',
-      wikiUpdateIssue: 'Update Wiki Issue',
-      wikiUpdateIssueDesc: 'Update the status of a Wiki page issue',
+      wikiReplaceText: 'Replace Text in Pages',
+      wikiReplaceTextDesc: 'Replace specific text in a knowledge page',
+      wikiRenamePage: 'Rename Pages Page',
+      wikiRenamePageDesc: 'Rename a knowledge page and auto-update cross-links',
+      wikiDeletePage: 'Delete Pages Page',
+      wikiDeletePageDesc: 'Delete a knowledge page and clean up dead links',
+      wikiReadIssue: 'View Pages Issue',
+      wikiReadIssueDesc: 'View details of a knowledge page issue',
+      wikiUpdateIssue: 'Update Pages Issue',
+      wikiUpdateIssueDesc: 'Update the status of a knowledge page issue',
       webSearch: 'Web Search',
       webFetch: 'Web Fetch',
       groupBase: 'Basic',
       groupRag: 'Knowledge Retrieval (RAG)',
-      groupWikiRead: 'Wiki Read',
-      groupWikiEdit: 'Wiki Edit',
-      groupWikiIssue: 'Wiki Review',
+      groupWikiRead: 'Pages Read',
+      groupWikiEdit: 'Pages Edit',
+      groupWikiIssue: 'Pages Review',
       groupData: 'Data Analysis',
-      writeWarning: 'Mutates Wiki content',
+      writeWarning: 'Mutates Pages content',
       dangerTag: 'Write',
       statusNoKb: 'No knowledge base is linked',
       kbMetricRag: 'RAG KBs',
-      kbMetricWiki: 'Wiki KBs',
+      kbMetricWiki: 'Knowledge Pages',
       statusInactive: '{count} ticked tool(s) cannot take effect with the current config',
       effectiveLabel: 'Effective Tools',
       effectiveDesc: 'Computed from the current config — these are the tools the agent will actually be able to call',
@@ -5673,7 +5672,7 @@
       defaultNamePattern: 'My {label}',
       kbMismatch: {
         ragQa: 'RAG retrieval not enabled',
-        wikiQa: 'Wiki not enabled',
+        wikiQa: 'Pages not enabled',
         hybridRagWiki: 'No retrieval surface enabled',
         dataAnalysis: 'Requires RAG (FAQ not supported)',
         quickAnswer: 'Quick Answer mode requires RAG retrieval',
@@ -6027,7 +6026,7 @@
       '24h': 'Daily'
     },
     resourceType: {
-      wikiSpace: 'Wiki Space',
+      wikiSpace: 'Pages Space',
       docCategory: 'Document Tag',
       book: 'Yuque Book'
     },

@@ -920,7 +920,7 @@
       kbIncompatibleWarn: '선택된 {count}개의 지식 베이스가 현재 유형과 호환되지 않습니다. 수동으로 조정해 주세요.',
       kbMismatch: {
         ragQa: 'RAG 검색 비활성화',
-        wikiQa: 'Wiki 비활성화',
+        wikiQa: '백과 비활성화',
         hybridRagWiki: '활성화된 검색 수단 없음',
         dataAnalysis: 'RAG 필요 (FAQ 미지원)',
         quickAnswer: '빠른 답변 모드는 RAG 검색이 필요합니다',
@@ -1053,40 +1053,40 @@
       dataSchemaDesc: '테이블 파일의 메타 정보 조회',
       requiresKb: '(지식베이스 설정 필요)',
       requiresRagKb: '(벡터/키워드 인덱싱이 활성화된 지식베이스가 필요합니다)',
-      requiresWikiKb: '(Wiki 기능이 활성화된 지식베이스가 필요합니다)',
-      wikiSearch: 'Wiki 검색',
-      wikiSearchDesc: 'Wiki 지식베이스에서 키워드/의미 기반 검색',
-      wikiReadPage: 'Wiki 페이지 읽기',
-      wikiReadPageDesc: '지정한 Wiki 페이지의 전체 내용을 읽습니다',
+      requiresWikiKb: '(백과 기능이 활성화된 지식베이스가 필요합니다)',
+      wikiSearch: '백과 검색',
+      wikiSearchDesc: '지식 백과에서 키워드/의미 기반 검색',
+      wikiReadPage: '백과 페이지 읽기',
+      wikiReadPageDesc: '지정한 백과 페이지의 전체 내용을 읽습니다',
       wikiReadSourceDoc: '원본 문서 읽기',
-      wikiReadSourceDocDesc: 'Wiki 페이지의 기반이 된 원본 문서를 깊이 있게 읽습니다',
-      wikiFlagIssue: 'Wiki 문제 표시',
+      wikiReadSourceDocDesc: '백과 페이지의 기반이 된 원본 문서를 깊이 있게 읽습니다',
+      wikiFlagIssue: '백과 문제 표시',
       wikiFlagIssueDesc: '사실 오류나 병합 충돌을 표시합니다',
-      wikiWritePage: 'Wiki 생성/덮어쓰기',
+      wikiWritePage: '백과 생성/덮어쓰기',
       wikiWritePageDesc: '새 페이지 생성 또는 기존 페이지 완전 덮어쓰기',
-      wikiReplaceText: 'Wiki 텍스트 교체',
-      wikiReplaceTextDesc: 'Wiki 페이지의 특정 텍스트 교체',
-      wikiRenamePage: 'Wiki 이름 변경',
-      wikiRenamePageDesc: 'Wiki 페이지 이름을 변경하고 연결된 링크를 자동 갱신',
-      wikiDeletePage: 'Wiki 삭제',
-      wikiDeletePageDesc: 'Wiki 페이지를 삭제하고 끊어진 링크를 자동 정리',
-      wikiReadIssue: 'Wiki 문제 보기',
-      wikiReadIssueDesc: '특정 Wiki 페이지 문제의 상세 조회',
-      wikiUpdateIssue: 'Wiki 문제 업데이트',
-      wikiUpdateIssueDesc: 'Wiki 페이지 문제의 처리 상태 업데이트',
+      wikiReplaceText: '백과 텍스트 교체',
+      wikiReplaceTextDesc: '백과 페이지의 특정 텍스트 교체',
+      wikiRenamePage: '백과 이름 변경',
+      wikiRenamePageDesc: '백과 페이지 이름을 변경하고 연결된 링크를 자동 갱신',
+      wikiDeletePage: '백과 삭제',
+      wikiDeletePageDesc: '백과 페이지를 삭제하고 끊어진 링크를 자동 정리',
+      wikiReadIssue: '백과 문제 보기',
+      wikiReadIssueDesc: '특정 백과 페이지 문제의 상세 조회',
+      wikiUpdateIssue: '백과 문제 업데이트',
+      wikiUpdateIssueDesc: '백과 페이지 문제의 처리 상태 업데이트',
       webSearch: '웹 검색',
       webFetch: '웹 페이지 가져오기',
       groupBase: '기본',
       groupRag: '지식베이스 검색 (RAG)',
-      groupWikiRead: 'Wiki 읽기',
-      groupWikiEdit: 'Wiki 편집',
-      groupWikiIssue: 'Wiki 점검',
+      groupWikiRead: '백과 읽기',
+      groupWikiEdit: '백과 편집',
+      groupWikiIssue: '백과 점검',
       groupData: '데이터 분석',
-      writeWarning: 'Wiki 내용을 변경합니다',
+      writeWarning: '백과 내용을 변경합니다',
       dangerTag: '쓰기',
       statusNoKb: '연결된 지식베이스가 없습니다',
       kbMetricRag: 'RAG 지식베이스',
-      kbMetricWiki: 'Wiki 지식베이스',
+      kbMetricWiki: '지식 백과',
       statusInactive: '{count}개의 체크된 도구가 현재 설정에서는 작동하지 않습니다',
       effectiveLabel: '최종 활성 도구',
       effectiveDesc: '현재 설정 기준 저장 시 에이전트가 실제 호출할 수 있는 도구 집합',
@@ -1287,7 +1287,7 @@
     citation: {
       notFound: '콘텐츠를 찾을 수 없습니다',
       loadFailed: '로드 실패',
-      noKbForWiki: '연결된 지식베이스를 식별할 수 없어 Wiki를 열 수 없습니다'
+      noKbForWiki: '연결된 지식베이스를 식별할 수 없어 백과를 열 수 없습니다'
     },
     tools: {
       searchKnowledge: '지식베이스 검색',
@@ -2195,10 +2195,9 @@
   },
   platform: {
     subtitle: '대규모 언어 모델 기반 엔터프라이즈 지식 프레임워크',
-    description: 'RAG 검색, 에이전트 추론, Wiki 지식베이스로 문서를 진정으로 이해하고 활용합니다',
+    description: 'RAG 검색, 에이전트 추론, 지식 그래프로 문서를 진정으로 이해하고 활용합니다',
     rag: 'RAG 강화 생성',
     agent: 'ReAct 에이전트',
-    wiki: 'Wiki 지식베이스',
     hybridSearch: '하이브리드 검색',
     multimodalParsing: '멀티모달 문서 파싱',
     hybridSearchEngine: '하이브리드 검색 + 지식 그래프',
@@ -2206,13 +2205,13 @@
     independentTenant: '독립 워크스페이스',
     fullApiAccess: '전체 API 접근',
     knowledgeBaseManagement: '지식베이스 관리',
-    carousel: {
+    highlights: {
       agenticRagTitle: 'Agentic RAG',
       agenticRagDesc: 'ReAct 추론 + 도구 호출 + 다단계 사고',
       hybridSearchTitle: '하이브리드 검색 전략',
       hybridSearchDesc: 'BM25 + 벡터 + 지식 그래프',
-      wikiTitle: 'Wiki 지식베이스',
-      wikiDesc: '문서를 구조화된 상호 연결 지식으로 정제',
+      knowledgeGraphTitle: '지식 그래프',
+      knowledgeGraphDesc: '개체-관계 추출 및 연관 추론',
       smartDocRetrievalTitle: '지능형 문서 검색',
       smartDocRetrievalDesc: 'PDF/Word/이미지 다중 형식 파싱'
     }
@@ -2595,7 +2594,7 @@
     dbVersionDescription: '현재 데이터베이스 마이그레이션 버전',
     dbMigrationFailedTag: '마이그레이션 실패',
     dbMigrationFailedTitle: '데이터베이스 마이그레이션 실패',
-    dbMigrationFailedDesc: '시작 시 데이터베이스 마이그레이션이 정상적으로 완료되지 않았습니다. 일부 테이블이나 인덱스가 생성되지 않았을 수 있으며, Wiki와 지식 그래프 기능 등이 동작하지 않을 수 있습니다. 먼저 아래 문제 해결 문서를 확인하여 직접 복구해 보고, 그래도 해결되지 않으면 이슈를 등록해 주세요.',
+    dbMigrationFailedDesc: '시작 시 데이터베이스 마이그레이션이 정상적으로 완료되지 않았습니다. 일부 테이블이나 인덱스가 생성되지 않았을 수 있으며, 백과와 지식 그래프 기능 등이 동작하지 않을 수 있습니다. 먼저 아래 문제 해결 문서를 확인하여 직접 복구해 보고, 그래도 해결되지 않으면 이슈를 등록해 주세요.',
     dbMigrationViewDocs: '문제 해결 문서 보기',
     dbMigrationReportIssue: '해결되지 않나요? 이슈 등록',
     keywordIndexEngineLabel: '키워드 인덱스 엔진',
@@ -2795,7 +2794,7 @@
           enrichment_concurrency: '요약, 이미지, 그래프 및 질문 생성의 프로세스별 보장 동시성입니다. 공유 탄력 풀도 사용할 수 있습니다. 최소 1, 서비스 재시작이 필요합니다.',
           maintenance_concurrency: '동기화, 일괄 작업 및 정리의 프로세스별 동시성으로 사용자 파이프라인과 격리됩니다. 최소 1, 서비스 재시작이 필요합니다.',
           shared_concurrency: '핵심 파싱과 콘텐츠 보강이 적체에 따라 공유하는 프로세스별 탄력 동시성입니다. 최소 1, 서비스 재시작이 필요합니다.',
-          wiki_concurrency: '상위 작업과 분리된 전용 Wiki 워커 풀의 프로세스별 동시성입니다. 최소값은 1이며 적용하려면 서비스를 재시작해야 합니다.'
+          wiki_concurrency: '상위 작업과 분리된 전용 백과 워커 풀의 프로세스별 동시성입니다. 최소값은 1이며 적용하려면 서비스를 재시작해야 합니다.'
         },
         tenant: {
           max_owned_per_user: '슈퍼유저가 아닌 사용자가 셀프 서비스로 소유할 수 있는 최대 워크스페이스 수입니다. 워크스페이스 생성 시마다 읽으며 저장 즉시 적용됩니다. 0은 내장 기본값 10을 사용하고, 음수는 제한을 완전히 해제합니다(공개 배포에는 권장하지 않음).',
@@ -2821,7 +2820,7 @@
           enrichment_concurrency: '콘텐츠 보강 보장 동시성',
           maintenance_concurrency: '유지 관리 동시성',
           shared_concurrency: '공유 탄력 동시성',
-          wiki_concurrency: 'Wiki 워커 동시성'
+          wiki_concurrency: '백과 워커 동시성'
         },
         tenant: {
           max_owned_per_user: '사용자당 최대 워크스페이스 수',
@@ -2966,8 +2965,8 @@
             indexDelete: '인덱스 삭제',
             kbClone: '지식 베이스 복제',
             kbDelete: '지식 베이스 삭제',
-            wikiIngest: 'Wiki 콘텐츠 생성',
-            wikiFinalize: 'Wiki 마무리'
+            wikiIngest: '백과 콘텐츠 생성',
+            wikiFinalize: '백과 마무리'
           }
         },
         failedNotice: {
@@ -3006,7 +3005,7 @@
           enrichment: '콘텐츠 보강',
           maintenance: '유지 관리 및 동기화',
           shared: '공유 탄력 풀',
-          wiki: 'Wiki 풀'
+          wiki: '백과 풀'
         },
         poolDescriptions: {
           core: '문서 및 수동 파싱 보장 용량',
@@ -3014,7 +3013,7 @@
           enrichment: '요약, 이미지, 그래프 및 질문 생성',
           maintenance: '데이터 소스 동기화, 일괄 작업 및 삭제 정리',
           shared: '적체에 따라 핵심 파싱 또는 보강이 공유',
-          wiki: 'Wiki 콘텐츠 생성 및 전체 마무리'
+          wiki: '백과 콘텐츠 생성 및 전체 마무리'
         },
         queueNames: {
           default: '문서 파싱',
@@ -3026,7 +3025,7 @@
           multimodal: '멀티모달 처리',
           graph: '그래프 추출',
           question: '질문 생성',
-          wiki: 'Wiki 처리'
+          wiki: '백과 처리'
         },
         queueDescriptions: {
           default: '문서 파싱, 수동 재파싱',
@@ -3323,10 +3322,10 @@
     noKnowledgeBases: '사용 가능한 지식베이스 없음',
     enterDescription: '설명 입력',
     rawOutputLabel: '원시 출력',
-    wikiWritePageTitle: 'Wiki 페이지 작성',
-    wikiReplaceTextTitle: 'Wiki 텍스트 교체',
-    wikiRenamePageTitle: 'Wiki 페이지 이름 변경',
-    wikiDeletePageTitle: 'Wiki 페이지 삭제',
+    wikiWritePageTitle: '백과 페이지 작성',
+    wikiReplaceTextTitle: '백과 텍스트 교체',
+    wikiRenamePageTitle: '백과 페이지 이름 변경',
+    wikiDeletePageTitle: '백과 페이지 삭제',
     wikiActionCreated: '생성됨',
     wikiActionUpdated: '업데이트됨',
     wikiActionRenamed: '이름 변경됨',
@@ -3527,7 +3526,7 @@
       embeddingPlaceholder: 'Embedding 모델을 선택해주세요',
       embeddingLocked: '지식베이스에 이미 파일이 있어 Embedding 모델을 변경할 수 없습니다',
       embeddingOptional: '(선택)',
-      embeddingWikiOptionalDesc: '선택 사항입니다. 설정하면 Wiki 디렉터리 분류의 유사도 매칭에 사용되어 새 페이지가 기존 폴더를 더 잘 재사용합니다. 설정하지 않으면 전체 디렉터리 트리를 기준으로 분류합니다.'
+      embeddingWikiOptionalDesc: '선택 사항입니다. 설정하면 백과 디렉터리 분류의 유사도 매칭에 사용되어 새 페이지가 기존 폴더를 더 잘 재사용합니다. 설정하지 않으면 전체 디렉터리 트리를 기준으로 분류합니다.'
     },
     faqExport: {
       exportButton: 'CSV 내보내기',
@@ -3729,8 +3728,8 @@
       pageActions: '페이지 작업',
       tabDocuments: '문서',
       tabGraph: '그래프',
-      tabGraphTip: 'Wiki 페이지 간의 링크 관계 그래프(페이지 링크 그래프)입니다. \'지식 베이스 설정 → 지식 그래프\'에서 구성하는 LLM 기반 엔티티-관계 지식 그래프와는 다른 개념입니다.',
-      searchPlaceholder: 'Wiki 페이지 검색...',
+      tabGraphTip: '백과 페이지 간의 링크 관계 그래프(페이지 링크 그래프)입니다. \'지식 베이스 설정 → 지식 그래프\'에서 구성하는 LLM 기반 엔티티-관계 지식 그래프와는 다른 개념입니다.',
+      searchPlaceholder: '백과 페이지 검색...',
       searchNoResults: '일치하는 페이지가 없습니다',
       viewModeToggle: '디렉터리 보기 전환',
       viewTree: '트리 보기',
@@ -3764,8 +3763,8 @@
       filterSynthesis: '종합',
       filterComparison: '비교',
       legendFamiliar: '자주 쓰는 자료',
-      emptyTitle: 'Wiki 페이지가 없습니다',
-      emptyDesc: 'Wiki를 활성화하고 문서를 업로드하면 지식 페이지가 자동 생성됩니다',
+      emptyTitle: '백과 페이지가 없습니다',
+      emptyDesc: '백과를 활성화하고 문서를 업로드하면 지식 페이지가 자동 생성됩니다',
       selectPageHint: '왼쪽에서 페이지를 선택하여 내용을 확인하세요',
       version: 'v{ver}',
       aliases: '별칭',
@@ -3777,8 +3776,8 @@
       loading: '로딩 중…',
       loadMoreShort: '더 보기',
       indexOverviewTag: '분류 목록',
-      indexEmpty: 'Wiki 페이지가 없습니다. 먼저 문서를 업로드하세요.',
-      graphNoData: '그래프 데이터가 없습니다. 먼저 문서를 업로드하세요. (여기는 Wiki 페이지 간의 링크 관계를 표시하며, "지식 베이스 설정 → 지식 그래프"에서 구성하는 엔티티-관계 그래프와는 다릅니다.)',
+      indexEmpty: '백과 페이지가 없습니다. 먼저 문서를 업로드하세요.',
+      graphNoData: '그래프 데이터가 없습니다. 먼저 문서를 업로드하세요. (여기는 백과 페이지 간의 링크 관계를 표시하며, "지식 베이스 설정 → 지식 그래프"에서 구성하는 엔티티-관계 그래프와는 다릅니다.)',
       showArrows: '화살표 표시',
       hideArrows: '화살표 숨기기',
       expandNeighbors: '이웃 확장',
@@ -3813,7 +3812,7 @@
       neighborsCenterUnreachable: '이웃 {visible}/{total} 표시됨 ({hidden}개 연결 불가: 끊긴 링크, 필터됨 또는 삭제됨)',
       neighborsOverviewHidden: '이웃 {visible}/{total} 표시됨 ({hidden}개는 개요 범위 밖 — 확장을 클릭하여 이곳으로 전환)',
       backToOverview: '개요로 돌아가기',
-      queueStatus: 'Wiki 대기열에 {count}개의 보류 중인 작업',
+      queueStatus: '백과 대기열에 {count}개의 보류 중인 작업',
       issueTitle: '이 페이지에는 {count}개의 대기 중인 지식 충돌 또는 오류가 있습니다',
       issueFixBtn: 'AI 자동 수정',
       issueMixed: '혼합된 정보',
@@ -3828,7 +3827,7 @@
       globalIssuesEmpty: '보류 중인 콘텐츠 문제가 없습니다',
       issuePagePrefix: '페이지: ',
       issueGoFix: '수정하러 가기',
-      fixAssistantTitle: 'Wiki 스마트 수정 도우미',
+      fixAssistantTitle: '백과 스마트 수정 도우미',
       issueFixSuggestions: '콘텐츠 최적화 제안 ({count})',
       issueFixSingle: '수정',
       fixStartError: '수정 도우미 시작 실패',
@@ -3840,8 +3839,8 @@
       description: '문서 업로드 후 처리 파이프라인을 구성합니다. 각 인덱싱 방식을 독립적으로 켜거나 끌 수 있습니다',
       searchTitle: 'RAG 검색',
       searchDesc: '문서를 청크 분할, 벡터화, 키워드 인덱싱하여 하이브리드 검색을 지원합니다',
-      wikiTitle: 'Wiki 지식베이스',
-      wikiDesc: '상호 연결된 Wiki 지식 페이지를 자동 생성하여 구조화된 지식 체계를 구축합니다',
+      wikiTitle: '지식 백과',
+      wikiDesc: '상호 연결된 백과 지식 페이지를 자동 생성하여 구조화된 지식 체계를 구축합니다',
       graphTitle: '지식 그래프',
       graphDesc: '엔티티와 관계를 추출하여 지식 그래프를 구축하고 그래프 검색을 지원합니다',
       atLeastOne: '최소 하나의 인덱싱 전략을 활성화해야 합니다',
@@ -3853,18 +3852,18 @@
       rebuildSkip: '데이터 소스에서 나중에 수동으로 재구축할 수 있습니다'
     },
     wiki: {
-      title: 'Wiki 설정',
+      title: '백과 설정',
       synthesisModelLabel: '합성 모델',
-      synthesisModelPlaceholder: 'Wiki 생성에 사용할 LLM 모델을 선택하세요',
+      synthesisModelPlaceholder: '백과 생성에 사용할 LLM 모델을 선택하세요',
       synthesisModelTip: '설정하지 않으면 요약 모델로 대체됩니다',
       extractionGranularityLabel: '추출 세분화 수준',
-      contentInstructionsLabel: 'Wiki 콘텐츠 생성 지침',
+      contentInstructionsLabel: '백과 콘텐츠 생성 지침',
       contentInstructionsTip: '요약, 페이지 및 인덱스의 강조점과 문체를 지정합니다. 인용 및 병합 규칙은 시스템에서 유지합니다.',
       contentInstructionsPlaceholder: '예: 책임자, 일정 및 위험을 우선적으로 표시…',
-      extractionInstructionsLabel: 'Wiki 추출 중점',
+      extractionInstructionsLabel: '백과 추출 중점',
       extractionInstructionsTip: '시스템 JSON 및 인용 규칙을 바꾸지 않고 우선할 엔티티와 개념을 지정합니다.',
       extractionInstructionsPlaceholder: '예: 제품, 버전, 조직, 담당자 및 핵심 기술 개념을 우선…',
-      extractionGranularityTip: '문서당 추출되는 Wiki 엔티티/개념 수를 제어합니다. 세밀할수록 인덱스가 간결하고, 거칠수록 포괄적입니다',
+      extractionGranularityTip: '문서당 추출되는 백과 엔티티/개념 수를 제어합니다. 세밀할수록 인덱스가 간결하고, 거칠수록 포괄적입니다',
       granularityFocused: '집중',
       granularityStandard: '표준',
       granularityExhaustive: '상세',
@@ -3880,7 +3879,7 @@
       typeLabel: '지식베이스 유형',
       typeDocument: '문서',
       typeFAQ: 'Q&A',
-      typeDescription: 'FAQ 유형은 구조화된 Q&A 데이터에 적합합니다. 문서 유형은 파일 파싱과 청킹을 지원합니다. Wiki 유형은 LLM을 통해 상호 연결된 지식 페이지를 자동으로 구축합니다.',
+      typeDescription: 'FAQ 유형은 구조화된 Q&A 데이터에 적합합니다. 문서 유형은 파일 파싱과 청킹을 지원합니다. 백과 유형은 LLM을 통해 상호 연결된 지식 페이지를 자동으로 구축합니다.',
       nameLabel: '지식베이스 이름',
       namePlaceholder: '지식베이스 이름을 입력해주세요',
       descriptionLabel: '지식베이스 설명',
@@ -3988,7 +3987,7 @@
         'kb.share_added': '공유 추가',
         'kb.share_permission_changed': '공유 권한 변경',
         'kb.share_removed': '공유 제거',
-        'wiki.content_changed': 'Wiki 콘텐츠 업데이트',
+        'wiki.content_changed': '백과 콘텐츠 업데이트',
         'faq.import_started': 'FAQ 가져오기 시작',
         'faq.import_completed': 'FAQ 가져오기 완료',
         'faq.import_failed': 'FAQ 가져오기 실패'
@@ -4017,7 +4016,7 @@
         data_source: '데이터 소스',
         knowledge_base_share: '공유',
         knowledge_move: '지식 이동',
-        wiki: 'Wiki'
+        wiki: '지식 백과'
       },
       drawer: {
         sectionSummary: '요약',
@@ -4186,7 +4185,7 @@
       knowledgeGraph: '지식 그래프 활성화됨',
       multimodal: '멀티모달 활성화됨',
       questionGeneration: '질문 생성 활성화됨',
-      wiki: 'Wiki'
+      wiki: '지식 백과'
     },
     detail: {
       title: '공유 지식베이스',
@@ -4570,7 +4569,7 @@
   },
   graphSettings: {
     title: '지식 그래프 설정',
-    description: '엔티티-관계 추출 기능을 구성하여 텍스트에서 자동으로 엔티티와 관계를 추출하여 지식 그래프를 구축합니다 (참고: Wiki의 \'페이지 링크 그래프\'와는 다릅니다. 후자는 Wiki 페이지 간의 참조 관계를 보여주며, 이쪽은 LLM이 추출한 엔티티-관계 그래프입니다)',
+    description: '엔티티-관계 추출 기능을 구성하여 텍스트에서 자동으로 엔티티와 관계를 추출하여 지식 그래프를 구축합니다 (참고: 백과의 \'페이지 링크 그래프\'와는 다릅니다. 후자는 백과 페이지 간의 참조 관계를 보여주며, 이쪽은 LLM이 추출한 엔티티-관계 그래프입니다)',
     enableLabel: '엔티티 관계 추출 활성화',
     enableDescription: '활성화하면 텍스트에서 자동으로 엔티티와 관계를 추출합니다',
     tagsLabel: '관계 유형',
@@ -6368,7 +6367,7 @@
         },
         agentType: {
           title: '에이전트 유형 선택',
-          desc: '프리셋은 시스템 프롬프트, 권장 도구, 지식 범위(Wiki 빌드, 데이터 분석 등)를 자동으로 채웁니다. 시나리오에 맞게 바꾸면 이름·설명도 함께 갱신됩니다.'
+          desc: '프리셋은 시스템 프롬프트, 권장 도구, 지식 범위(백과 빌드, 데이터 분석 등)를 자동으로 채웁니다. 시나리오에 맞게 바꾸면 이름·설명도 함께 갱신됩니다.'
         },
         mode: {
           title: '실행 모드 선택',
@@ -6432,7 +6431,7 @@
         },
         indexing: {
           title: '색인 기능',
-          desc: '벡터·키워드 검색이 기본으로 켜져 있습니다. Wiki·지식 그래프도 선택할 수 있습니다. 검색 방식은 하나 이상 유지하세요.'
+          desc: '벡터·키워드 검색이 기본으로 켜져 있습니다. 백과·지식 그래프도 선택할 수 있습니다. 검색 방식은 하나 이상 유지하세요.'
         },
         name: {
           title: '이름 입력',
