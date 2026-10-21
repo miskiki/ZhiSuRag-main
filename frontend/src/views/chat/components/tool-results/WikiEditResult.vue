@@ -149,7 +149,7 @@ const headerTitle = computed(() => {
     case 'wiki_replace_text': return t('chat.wikiReplaceTextTitle');
     case 'wiki_rename_page': return t('chat.wikiRenamePageTitle');
     case 'wiki_delete_page': return t('chat.wikiDeletePageTitle');
-    default: return 'Wiki';
+    default: return '百科';
   }
 });
 </script>

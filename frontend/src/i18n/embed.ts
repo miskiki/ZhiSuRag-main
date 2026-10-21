@@ -197,10 +197,10 @@ const messages = {
       "knowledgeBaseCount": "共 {count} 个知识库",
       "noKnowledgeBases": "没有可用的知识库",
       "rawOutputLabel": "原始输出",
-      "wikiWritePageTitle": "Wiki 页面写入",
-      "wikiReplaceTextTitle": "Wiki 文本替换",
-      "wikiRenamePageTitle": "Wiki 页面重命名",
-      "wikiDeletePageTitle": "Wiki 页面删除",
+      "wikiWritePageTitle": "百科页面写入",
+      "wikiReplaceTextTitle": "百科文本替换",
+      "wikiRenamePageTitle": "百科页面重命名",
+      "wikiDeletePageTitle": "百科页面删除",
       "wikiActionCreated": "已创建",
       "wikiActionUpdated": "已更新",
       "wikiActionRenamed": "已重命名",
@@ -364,7 +364,7 @@ const messages = {
         "notFound": "未找到内容",
         "loadFailed": "加载失败",
         "chunkId": "片段ID",
-        "noKbForWiki": "无法识别关联的知识库，无法打开 Wiki"
+        "noKbForWiki": "无法识别关联的知识库，无法打开百科"
       },
       "toolSummary": {
         "getDocument": "获取文档：{title}",
@@ -706,10 +706,10 @@ const messages = {
       "noKnowledgeBases": "No knowledge bases available",
       "enterDescription": "Enter description",
       "rawOutputLabel": "Raw output",
-      "wikiWritePageTitle": "Wiki Page Write",
-      "wikiReplaceTextTitle": "Wiki Text Replace",
-      "wikiRenamePageTitle": "Wiki Page Rename",
-      "wikiDeletePageTitle": "Wiki Page Delete",
+      "wikiWritePageTitle": "Knowledge Page Write",
+      "wikiReplaceTextTitle": "Pages Text Replace",
+      "wikiRenamePageTitle": "Knowledge Page Rename",
+      "wikiDeletePageTitle": "Knowledge Page Delete",
       "wikiActionCreated": "Created",
       "wikiActionUpdated": "Updated",
       "wikiActionRenamed": "Renamed",
@@ -873,7 +873,7 @@ const messages = {
         "notFound": "Content not found",
         "loadFailed": "Failed to load",
         "chunkId": "Chunk ID",
-        "noKbForWiki": "Unable to identify associated knowledge base. Cannot open Wiki."
+        "noKbForWiki": "Unable to identify associated knowledge base. Cannot open Pages."
       },
       "toolSummary": {
         "getDocument": "Get document: {title}",

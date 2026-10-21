@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.4] - 2026-10-21
+
+De-Wiki follow-up sweep. Differences vs [0.7.3]: clears the remaining user-facing "Wiki" wording that the [0.7.3] rename (which only searched capital-W "Wiki" and missed lowercase occurrences) left behind — most visibly the knowledge-base breadcrumb tabs "文档 / Wiki / 图谱" now read "文档 / 百科 / 图谱". Text-only changes: no API, route, tool id, component, or backend behavior changes.
+
+### Fixed
+
+- **FIXED**: **KB breadcrumb tab "Wiki" → "百科"** — the tab switcher in the knowledge-base page breadcrumb (Documents / Wiki / Graph) was still hardcoded "Wiki"; it now goes through i18n as a new `wikiBrowser.tabWiki` key: 百科 (zh), Pages (en), 백과 (ko), Страницы знаний (ru).
+- **FIXED**: **Lowercase "wiki" leftovers in all four locale bundles** — en: search placeholder ("Search knowledge pages…"), empty states ("No knowledge pages yet"), "Create knowledge page", index-strategy description, delete-page confirm, edit placeholder syntax hint, API-key ingest hint; ko/ru: the same keys plus "위키 페이지 만들기"/"Создать вики-страницу" and the Feishu `wikiSpace` resource label (now aligned with zh "知识库空间"). Feishu/Lark "Wiki" product-name strings stay unchanged, as in [0.7.3].
+- **FIXED**: **Embed widget copy** — wiki tool-result card titles and the "cannot open" toast now read 百科页面写入 / Knowledge Page Write … instead of "Wiki 页面写入" / "Wiki Page Write"; the KB-activity default label "Wiki content changed" → "Pages content changed"; the wiki edit-result fallback header "Wiki" → "百科"; the chunking sample text now says 百科知识图谱.
+
 ## [0.7.3] - 2026-10-21
 
 Interface rebrand and de-Wiki release. Differences vs [0.7.2]: the login showcase carousel, "Wiki" wording across the UI, and the agent web-search badge are gone; built-in agents and presets are renamed; built-in agent / preset YAML files are now bind-mounted so future renames need only a container restart. No API, database, or backend behavior changes.

@@ -2327,7 +2327,7 @@ async function createNewSession(value: string): Promise<void> {
                 <span class="breadcrumb-tab-sep">/</span>
                 <span :class="['breadcrumb-tab', { active: activeKbTab === 'wiki', indexing: wikiIsIndexing }]"
                   @click="activeKbTab = 'wiki'">
-                  Wiki
+                  {{ $t('knowledgeEditor.wikiBrowser.tabWiki') }}
                   <t-tooltip v-if="wikiIsIndexing" :content="wikiIndexingTip" placement="bottom">
                     <t-loading size="small" class="breadcrumb-tab-indicator" />
                   </t-tooltip>

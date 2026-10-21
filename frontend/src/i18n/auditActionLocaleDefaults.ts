@@ -68,7 +68,7 @@ const KB_ACTIVITY_ACTION_LABELS_EN: Record<string, string> = {
   'kb.share_added': 'Share added',
   'kb.share_permission_changed': 'Share permission changed',
   'kb.share_removed': 'Share removed',
-  'wiki.content_changed': 'Wiki content changed',
+  'wiki.content_changed': 'Pages content changed',
   'faq.import_started': 'FAQ import started',
   'faq.import_completed': 'FAQ import completed',
   'faq.import_failed': 'FAQ import failed',
