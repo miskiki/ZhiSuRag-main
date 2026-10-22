@@ -1,4 +1,15 @@
 ﻿export default {
+  authScene: {
+    welcome: '다시 만나 반갑습니다',
+    subtitle: '당신의 지식을 더 가까이.',
+    pauseMotion: '애니메이션 일시 정지',
+    resumeMotion: '애니메이션 재생',
+    preferences: '페이지 설정',
+    language: '언어 변경',
+    accountAccess: '계정 접속',
+    accountLogin: '계정 로그인',
+    motto: '지식을 연결하고 지혜를 키웁니다',
+  },
   platformApiKeys: {
     title: '플랫폼 API 키',
     description: '워크스페이스 간 자동화를 위한 플랫폼 자격 증명입니다. 워크스페이스 API에는 X-Tenant-ID를 사용하세요.',

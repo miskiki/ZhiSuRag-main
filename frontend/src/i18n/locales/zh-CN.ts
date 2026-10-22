@@ -1,4 +1,15 @@
 ﻿export default {
+  authScene: {
+    welcome: '欢迎回来',
+    subtitle: '让你的知识，触手可及。',
+    pauseMotion: '暂停动效',
+    resumeMotion: '开启动效',
+    preferences: '页面偏好设置',
+    language: '切换语言',
+    accountAccess: '账号入口',
+    accountLogin: '账号登录',
+    motto: '以知识为枢 · 以智慧为源',
+  },
   platformApiKeys: {
     title: '平台 API Key',
     description: '为跨空间自动化创建平台级凭据；调用空间接口时通过 X-Tenant-ID 指定目标空间。',

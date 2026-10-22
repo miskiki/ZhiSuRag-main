@@ -1,4 +1,15 @@
 ﻿export default {
+  authScene: {
+    welcome: 'Welcome back',
+    subtitle: 'Your knowledge, within reach.',
+    pauseMotion: 'Pause motion',
+    resumeMotion: 'Resume motion',
+    preferences: 'Page preferences',
+    language: 'Change language',
+    accountAccess: 'Account access',
+    accountLogin: 'Sign in',
+    motto: 'Knowledge connects · Wisdom grows',
+  },
   menu: {
     knowledgeBase: 'Knowledge Base',
     agents: 'Agents',

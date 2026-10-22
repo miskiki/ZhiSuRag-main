@@ -1,4 +1,15 @@
 ﻿export default {
+  authScene: {
+    welcome: 'С возвращением',
+    subtitle: 'Ваши знания всегда рядом.',
+    pauseMotion: 'Остановить анимацию',
+    resumeMotion: 'Включить анимацию',
+    preferences: 'Настройки страницы',
+    language: 'Сменить язык',
+    accountAccess: 'Доступ к аккаунту',
+    accountLogin: 'Вход',
+    motto: 'Знания объединяют · Мудрость растёт',
+  },
   platformApiKeys: {
     title: 'Платформенные API-ключи',
     description: 'Учетные данные для автоматизации между рабочими пространствами. Для API пространства используйте X-Tenant-ID.',
