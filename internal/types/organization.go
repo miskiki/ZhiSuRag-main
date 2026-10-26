@@ -401,6 +401,15 @@ type UpdateSharePermissionRequest struct {
 }
 
 // OrganizationResponse represents an organization in API responses
+// OrganizationMemberPreview is the compact member row rendered on a space
+// card: one entry per member workspace, represented by its representative
+// user. No email or natural-person details are included.
+type OrganizationMemberPreview struct {
+	TenantID uint64 `json:"tenant_id"`
+	Name     string `json:"name"`
+	Avatar   string `json:"avatar,omitempty"`
+}
+
 type OrganizationResponse struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -420,6 +429,7 @@ type OrganizationResponse struct {
 	Searchable              bool       `json:"searchable"`
 	MemberLimit             int        `json:"member_limit"` // 0 = unlimited
 	MemberCount             int        `json:"member_count"`
+	MemberPreviews          []OrganizationMemberPreview `json:"member_previews"`
 	ShareCount              int        `json:"share_count"`                // 共享到该组织的知识库数量
 	AgentShareCount         int        `json:"agent_share_count"`          // 共享到该组织的智能体数量
 	PendingJoinRequestCount int        `json:"pending_join_request_count"` // 待审批加入申请数（仅管理员可见）

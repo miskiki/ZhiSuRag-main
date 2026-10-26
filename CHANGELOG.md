@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.0] - 2026-10-27
+
+Workspace collaboration and navigation release. Adds the real-data workbench, shared-space interior pages and compact management dialogs, shared built-in models, a top workspace switcher, and tighter admin-only settings boundaries. No database migrations or breaking API changes.
+
+### New Features
+
+- **NEW**: **Workbench landing page** — `/platform/workbench` is now the default post-login landing page. It provides real aggregate statistics, recent knowledge bases, suggested agents, shared-space activity, and a five-item sidebar (工作台 / 智能对话 / 知识库 / 智能体 / 共享空间) while keeping “开启新对话” under the workspace section. Activity is composed from audit logs, agent creation, shares, and member events; no demo rows are hardcoded.
+- **NEW**: **Shared-space collaboration surfaces** — space cards now show up to five real member avatars, member count/limit, invite status, and owner/admin management entries. A new shared-space interior page lists directly shared and agent-carried knowledge bases, shared agents, and read-only member cards.
+- **NEW**: **Compact space management dialogs** — shared-space invite and shared-resource management now use dedicated 480px / 720px dialogs instead of the 90vw settings panel. Members can copy or refresh invite codes/links, review approval and searchability, and manage knowledge-base/agent shares. The personal workspace card now opens a dedicated 720px dialog with space information and member management.
+- **NEW**: **Shared built-in models** — system administrators can mark chat/embedding models as shared to all workspaces and choose one default per type. Member workspaces select shared models without re-entering API keys; dead-end “go to global settings” guidance now points to the system administrator.
+- **NEW**: **Top workspace switcher** — the workspace name in the sidebar header is now a switcher matching the prototype, with memberships, roles, home badge, and workspace creation in one popup.
+- **NEW**: **Sidebar storage and recent sessions** — storage usage is shown above the avatar with live refresh after uploads/deletes and on workspace switches. Recent sessions are collapsed to three rows with a “view all” dialog that keeps existing sorting, pinning, and renaming behavior.
+
+### Improvements
+
+- **IMPROVED**: **Settings access boundaries** — viewer/contributor accounts no longer see the “空间设置” shortcut, “空间信息”, or “成员管理” sections. Admin/owner accounts keep them; account-level settings remain available to everyone. Deep links to hidden workspace sections fall back to role-denied handling.
+- **IMPROVED**: **Navigation stability** — full-screen settings and command-palette overlays are now closed before sidebar navigation, and the settings overlay closes automatically when the route leaves `/platform/settings`. A short navigation lock drops rapid duplicate clicks that previously stacked multiple route loads.
+- **IMPROVED**: **Responsive dialogs** — management dialogs attach to `body`, stay inside the viewport at 390px width, and expose dialog semantics (`role`, `aria-modal`, labelled titles).
+- **IMPROVED**: **Four-language coverage** — all new workbench, shared-space, invite, share, personal-workspace, and permission strings are present in zh-CN, en-US, ko-KR, and ru-RU.
+
+### Fixed
+
+- **FIXED**: **Settings overlay could survive route changes** — a global settings modal left `showSettingsModal` true after navigation, leaving a fixed mask over the new page until refresh.
+- **FIXED**: **Narrow-screen dialog offset** — dialogs rendered inside a horizontally scrolled route could appear off-screen; body teleport keeps them centered.
+- **FIXED**: **Workbench activity grouping** — document events are merged by knowledge base across the ten-minute wall-clock boundary instead of dropping events at bucket edges.
+
+### Infrastructure & Build
+
+- **BUILD**: Version bumped to 1.13.0 (`VERSION`, `frontend/package.json`, `frontend/package-lock.json`); frontend production assets rebuilt for the running nginx container.
+- **BUILD**: No database migrations; existing APIs remain compatible.
+
 ## [0.7.4] - 2026-10-21
 
 De-Wiki follow-up sweep. Differences vs [0.7.3]: clears the remaining user-facing "Wiki" wording that the [0.7.3] rename (which only searched capital-W "Wiki" and missed lowercase occurrences) left behind — most visibly the knowledge-base breadcrumb tabs "文档 / Wiki / 图谱" now read "文档 / 百科 / 图谱". Text-only changes: no API, route, tool id, component, or backend behavior changes.

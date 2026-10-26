@@ -73,6 +73,7 @@ import {
   ROOT_FOLDER_PATH,
 } from './folderTree';
 import { useI18n } from 'vue-i18n';
+import { notifyStorageChanged } from '@/utils/storageEvents';
 import { useMarqueeSelect } from '@/hooks/useMarqueeSelect';
 import type { ParserEngineInfo } from '@/api/system';
 const route = useRoute();
@@ -1616,6 +1617,7 @@ const showUploadResultMessages = (
   totalCount: number,
   mode: 'document' | 'folder',
 ) => {
+  if (successCount > 0) notifyStorageChanged();
   if (mode === 'folder') {
     if (failCount === 0) {
       MessagePlugin.success(t('knowledgeBase.uploadAllSuccess', { count: successCount }));
@@ -2102,6 +2104,7 @@ const confirmBatchDelete = async () => {
     const res: any = await batchDeleteKnowledge(kbId.value, ids);
     if (res?.success) {
       MessagePlugin.success(t('knowledgeBase.batchDeleteSuccess', { count: ids.length }));
+      notifyStorageChanged();
       clearSelection();
       batchMode.value = false;
       resetPage();

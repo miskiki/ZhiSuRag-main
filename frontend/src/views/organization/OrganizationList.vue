@@ -1,7 +1,8 @@
 <template>
   <div class="org-list-container">
-    <ListSpaceSidebar mode="organization" v-model="spaceSelection" :count-all="organizations.length"
-      :count-created="createdCount" :count-joined="joinedCount" />
+    <ListSpaceSidebar mode="organization" v-model="spaceSelection"
+      :count-all="organizations.length + (personalWorkspaceEligible ? 1 : 0)"
+      :count-created="createdCount + (personalWorkspaceInCreated ? 1 : 0)" :count-joined="joinedCount" />
     <div class="org-list-content">
       <div class="header" style="--wails-draggable: drag">
         <div class="header-title" style="--wails-draggable: drag">
@@ -47,8 +48,70 @@
           </div>
         </div>
 
-        <!-- 卡片网格 -->
-        <div v-if="filteredOrganizations.length > 0" class="org-card-wrap">
+        <!-- 卡片网格：个人工作空间固定排在最前，共享空间按原分组展示 -->
+        <div v-if="filteredOrganizations.length > 0 || showPersonalWorkspace" class="org-card-wrap">
+          <template v-if="showPersonalWorkspace">
+            <div v-if="spaceSelection === 'all'" class="org-section-header personal-section-header">
+              <t-icon name="user" size="14px" />
+              <span>{{ $t('organization.personalWorkspace.sectionTitle') }}</span>
+              <span class="org-section-count">1</span>
+            </div>
+            <div class="org-card personal-workspace-card" role="link" tabindex="0"
+              @click="openPersonalWorkspace" @keydown.enter.prevent="openPersonalWorkspace">
+              <div class="card-header">
+                <div class="card-header-left">
+                  <div class="org-avatar">
+                    <SpaceAvatar :name="personalWorkspaceName" size="small" />
+                  </div>
+                  <div class="card-title-block">
+                    <span class="card-title" :title="personalWorkspaceName">{{ personalWorkspaceName }}</span>
+                    <span class="personal-workspace-tag">{{ $t('organization.personalWorkspace.tag') }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="card-content">
+                <div class="card-description">
+                  {{ personalWorkspaceDescription || $t('organization.noDescription') }}
+                </div>
+              </div>
+              <div class="org-members-row">
+                <OrgMemberStack :members="personalMemberPreviews" :count="personalMemberCount" :limit="0" />
+                <div class="org-members-row__right">
+                  <button v-if="canManagePersonalWorkspace" type="button" class="org-manage-btn"
+                    @click.stop="openPersonalMembers">
+                    <t-icon name="usergroup" size="13px" />
+                    {{ $t('organization.card.manage') }}
+                  </button>
+                </div>
+              </div>
+              <div class="card-bottom" role="button" tabindex="0" @click.stop="openPersonalSettings"
+                @keydown.enter.stop.prevent="openPersonalSettings">
+                <div class="bottom-left">
+                  <div class="feature-badges">
+                    <t-tooltip :content="$t('organization.share.sharedKnowledgeBase')" placement="top">
+                      <div class="feature-badge stat-kb">
+                        <t-icon name="folder" size="14px" />
+                        <span class="badge-count">{{ personalKbCount }}</span>
+                      </div>
+                    </t-tooltip>
+                    <t-tooltip :content="$t('organization.share.sharedAgents')" placement="top">
+                      <div class="feature-badge stat-agent">
+                        <img src="@/assets/img/agent-green.svg" class="stat-agent-icon" alt="" aria-hidden="true" />
+                        <span class="badge-count">{{ personalAgentCount }}</span>
+                      </div>
+                    </t-tooltip>
+                  </div>
+                </div>
+                <div class="bottom-right">
+                  <div class="relation-role-tag owner">
+                    <t-icon name="usergroup" size="14px" />
+                    <span>{{ personalRoleLabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+
           <template v-for="(org, index) in filteredOrganizations" :key="org.id">
             <!-- 我创建的：仅在 all 视图下出现；created/joined 子视图自身已经
                  隐含了语义，再加标题反而冗余。-->
@@ -75,7 +138,8 @@
                 :name="isOrgSectionCollapsed('joined') ? 'chevron-right' : 'chevron-down'" size="14px" />
             </div>
             <div v-show="!isOrgRowHidden(org)" class="org-card"
-            :class="{ 'joined-org': !org.is_owner }" @click="handleCardClick(org)">
+            :class="{ 'joined-org': !org.is_owner }" role="link" tabindex="0"
+            @click="handleCardClick(org)" @keydown.enter.prevent="handleCardClick(org)">
             <!-- 装饰：协作网络感图形 -->
             <div class="card-decoration">
               <svg class="card-deco-svg" width="56" height="40" viewBox="0 0 56 40" fill="none"
@@ -134,16 +198,28 @@
               </div>
             </div>
 
-            <!-- 卡片底部（与知识库卡片风格统一：小标签、无日期、智能体用主题色） -->
-            <div class="card-bottom">
+            <!-- 成员行：头像堆叠 + 人数 / 上限；只有 owner/admin 能直接进入成员管理 -->
+            <div class="org-members-row">
+              <OrgMemberStack :members="org.member_previews || []" :count="org.member_count || 0"
+                :limit="org.member_limit || 0" />
+              <div class="org-members-row__right">
+                <span class="org-invite-chip" :class="inviteStatus(org)">
+                  {{ $t(`organization.card.inviteStatus.${inviteStatus(org)}`) }}
+                </span>
+                <button v-if="canAdminOrg(org)" type="button" class="org-manage-btn"
+                  @click.stop="openMembers(org)">
+                  <t-icon name="usergroup" size="13px" />
+                  {{ $t('organization.card.manage') }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 卡片底部（与知识库卡片风格统一：小标签、无日期、智能体用主题色）。
+                 横线以下点击进入设置；横线以上进入空间内部页。 -->
+            <div class="card-bottom" role="button" tabindex="0" @click.stop="handleSettings(org)"
+              @keydown.enter.stop.prevent="handleSettings(org)">
               <div class="bottom-left">
                 <div class="feature-badges">
-                  <t-tooltip :content="$t('organization.memberCount')" placement="top">
-                    <div class="feature-badge stat-member">
-                      <t-icon name="user" size="14px" />
-                      <span class="badge-count">{{ org.member_count || 0 }}</span>
-                    </div>
-                  </t-tooltip>
                   <t-tooltip :content="$t('organization.invite.knowledgeBases')" placement="top">
                     <div class="feature-badge stat-kb">
                       <t-icon name="folder" size="14px" />
@@ -176,8 +252,11 @@
           </template>
         </div>
 
+        <OrgCollaborationGuide v-if="filteredOrganizations.length > 0"
+          @join="handleJoinOrganization" />
+
         <!-- 空状态（按筛选显示不同文案） -->
-        <div v-else-if="!loading" class="empty-state">
+        <div v-else-if="!loading && !showPersonalWorkspace" class="empty-state">
           <img class="empty-img" src="@/assets/img/upload.svg" alt="">
           <span class="empty-txt">{{ emptyStateTitle }}</span>
           <span class="empty-desc">{{ emptyStateDesc }}</span>
@@ -203,7 +282,11 @@
 
     <!-- Organization Settings Modal (用于创建和编辑组织) -->
     <OrganizationSettingsModal :visible="showSettingsModal" :org-id="settingsOrgId" :mode="settingsMode"
-      @update:visible="showSettingsModal = $event" />
+      :initial-section="settingsInitialSection" @update:visible="showSettingsModal = $event" />
+
+    <PersonalWorkspaceDialog :visible="personalDialogVisible" :initial-tab="personalDialogTab"
+      @update:visible="personalDialogVisible = $event" @updated="loadPersonalWorkspaceStats"
+      @more-settings="openPersonalFullSettings" />
 
     <!-- Delete Confirm Dialog -->
     <t-dialog v-model:visible="deleteVisible" dialogClassName="del-org-dialog" :closeBtn="false" :cancelBtn="null"
@@ -480,6 +563,7 @@ import { ref, reactive, onMounted, onUnmounted, computed, watch, nextTick } from
 import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useOrganizationStore } from '@/stores/organization'
+import { useUIStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import type { Organization, OrganizationPreview, SearchableOrganizationItem } from '@/api/organization'
 import { previewOrganization, submitJoinRequest } from '@/api/organization'
@@ -488,7 +572,15 @@ import { copyWithToast } from '@/utils/clipboard'
 import OrganizationSettingsModal from './OrganizationSettingsModal.vue'
 import SpaceAvatar from '@/components/SpaceAvatar.vue'
 import ListSpaceSidebar from '@/components/ListSpaceSidebar.vue'
+import OrgMemberStack from './components/OrgMemberStack.vue'
+import OrgCollaborationGuide from './components/OrgCollaborationGuide.vue'
+import PersonalWorkspaceDialog from './components/PersonalWorkspaceDialog.vue'
 import { shouldShowOrgRelationTag } from '@/utils/card-list-badge'
+import { useRoleLabel } from '@/composables/useRoleLabel'
+import { listMembers as listTenantMembers } from '@/api/tenant/members'
+import { listKnowledgeBases } from '@/api/knowledge-base'
+import { listAgents } from '@/api/agent'
+import type { OrganizationMemberPreview } from '@/api/organization'
 
 type OrgWithUI = Organization
 
@@ -497,6 +589,8 @@ const route = useRoute()
 const router = useRouter()
 const orgStore = useOrganizationStore()
 const authStore = useAuthStore()
+const uiStore = useUIStore()
+const { formatRole } = useRoleLabel()
 
 // 后端 /api/v1/organizations 下的写操作（创建、加入、申请加入、邀请、审批、改设置等）
 // 在路由层都要求当前空间角色 ≥ admin。前端只用于 UI 渲染，安全边界仍在服务端。
@@ -518,6 +612,9 @@ const inviteRequestMessage = ref('')
 const showSettingsModal = ref(false)
 const settingsOrgId = ref('')
 const settingsMode = ref<'create' | 'edit'>('edit')
+const settingsInitialSection = ref('basic')
+const personalDialogVisible = ref(false)
+const personalDialogTab = ref<'info' | 'members'>('info')
 const deleteVisible = ref(false)
 const leaveVisible = ref(false)
 const deletingOrg = ref<Organization | null>(null)
@@ -709,6 +806,89 @@ const organizations = computed<OrgWithUI[]>(() => orgStore.organizations)
 const createdCount = computed(() => organizations.value.filter(o => o.is_owner).length)
 const joinedCount = computed(() => organizations.value.filter(o => !o.is_owner).length)
 
+// ---- 个人工作空间：当前激活的工作空间（tenant），与共享空间（organization）分开建模 ----
+const personalMemberCount = ref(0)
+const personalMemberPreviews = ref<OrganizationMemberPreview[]>([])
+const personalKbCount = ref(0)
+const personalAgentCount = ref(0)
+const personalStatsLoading = ref(false)
+let personalStatsRequest = 0
+
+const personalWorkspaceName = computed(() =>
+  authStore.currentTenantName || authStore.tenant?.name || '',
+)
+const personalWorkspaceDescription = computed(() => authStore.tenant?.description || '')
+const personalRole = computed(() => authStore.currentTenantRole)
+const personalRoleLabel = computed(() => formatRole(personalRole.value) || t('organization.role.viewer'))
+const personalWorkspaceEligible = computed(() => !!authStore.tenant && !!personalRole.value)
+const personalWorkspaceInCreated = computed(
+  () => personalWorkspaceEligible.value && personalRole.value === 'owner',
+)
+const showPersonalWorkspace = computed(() => {
+  if (!personalWorkspaceEligible.value) return false
+  if (spaceSelection.value === 'joined') return false
+  if (spaceSelection.value === 'created' && !personalWorkspaceInCreated.value) return false
+  return true
+})
+const canManagePersonalWorkspace = computed(() => authStore.hasRole('admin'))
+
+const loadPersonalWorkspaceStats = async () => {
+  const tenantId = Number(authStore.tenant?.id || 0)
+  if (!tenantId) {
+    personalMemberCount.value = 0
+    personalMemberPreviews.value = []
+    personalKbCount.value = 0
+    personalAgentCount.value = 0
+    return
+  }
+  const requestId = ++personalStatsRequest
+  personalStatsLoading.value = true
+  try {
+    const [memberRes, kbRes, agentRes] = await Promise.all([
+      listTenantMembers(tenantId, { page: 1, page_size: 5 }),
+      listKnowledgeBases(),
+      listAgents({ creator: 'all' }),
+    ])
+    if (requestId !== personalStatsRequest) return
+    const members = memberRes.data?.members || []
+    personalMemberCount.value = memberRes.data?.total ?? members.length
+    personalMemberPreviews.value = members.map((member) => ({
+      tenant_id: tenantId,
+      name: member.username,
+      avatar: member.avatar,
+    }))
+    const kbData: any = kbRes
+    personalKbCount.value = Array.isArray(kbData?.data) ? kbData.data.length : 0
+    const agentData: any = agentRes
+    personalAgentCount.value = Array.isArray(agentData?.data) ? agentData.data.length : 0
+  } catch (err) {
+    console.warn('[organization-list] personal workspace stats failed', err)
+  } finally {
+    if (requestId === personalStatsRequest) personalStatsLoading.value = false
+  }
+}
+
+const openPersonalWorkspace = () => {
+  router.push('/platform/knowledge-bases')
+}
+
+const openPersonalSettings = () => {
+  personalDialogTab.value = 'info'
+  personalDialogVisible.value = true
+}
+
+const openPersonalMembers = () => {
+  personalDialogTab.value = 'members'
+  personalDialogVisible.value = true
+}
+
+const openPersonalFullSettings = (tab: 'info' | 'members') => {
+  personalDialogVisible.value = false
+  const section = tab === 'members' ? 'members' : 'tenant'
+  uiStore.openSettings(section)
+  router.push({ path: '/platform/settings', query: { section } })
+}
+
 const filteredOrganizations = computed(() => {
   if (spaceSelection.value === 'created') return organizations.value.filter(o => o.is_owner)
   if (spaceSelection.value === 'joined') return organizations.value.filter(o => !o.is_owner)
@@ -802,19 +982,36 @@ function handleJoinOrganization() {
 }
 
 function handleCardClick(org: OrgWithUI) {
-  // 如果弹窗正在显示，不触发设置
+  // 如果菜单正在显示，不触发跳转
   if (organizationMenuVisibility[org.id]) {
     return
   }
-  settingsOrgId.value = org.id
-  settingsMode.value = 'edit'
-  showSettingsModal.value = true
+  router.push({ name: 'organizationDetail', params: { id: org.id } })
 }
 
 function handleSettings(org: OrgWithUI) {
   organizationMenuVisibility[org.id] = false
   settingsOrgId.value = org.id
   settingsMode.value = 'edit'
+  settingsInitialSection.value = 'basic'
+  showSettingsModal.value = true
+}
+
+function canAdminOrg(org: OrgWithUI): boolean {
+  return !!(org.is_owner || org.my_role === 'admin') && canManageOrg.value
+}
+
+function inviteStatus(org: OrgWithUI): 'approval' | 'search' | 'invite' {
+  if (org.require_approval) return 'approval'
+  if (org.searchable) return 'search'
+  return 'invite'
+}
+
+function openMembers(org: OrgWithUI) {
+  organizationMenuVisibility[org.id] = false
+  settingsOrgId.value = org.id
+  settingsMode.value = 'edit'
+  settingsInitialSection.value = 'members'
   showSettingsModal.value = true
 }
 
@@ -1090,8 +1287,13 @@ async function joinBySearchOrg() {
 }
 
 // Lifecycle
+watch(() => authStore.effectiveTenantId, () => {
+  void loadPersonalWorkspaceStats()
+})
+
 onMounted(async () => {
   void orgStore.fetchOrganizations()
+  void loadPersonalWorkspaceStats()
   window.addEventListener('openOrganizationDialog', handleOrganizationDialogEvent)
 
   // 检查 URL 中是否有邀请码
@@ -1604,6 +1806,90 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
+}
+
+.personal-workspace-card {
+  background: linear-gradient(135deg, #fbfdfb, var(--wy-panel, var(--td-bg-color-container)));
+  box-shadow: inset 3px 0 0 var(--wy-accent, var(--td-brand-color));
+}
+
+.personal-workspace-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-top: 3px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--wy-soft, var(--td-brand-color-light));
+  color: var(--wy-accent, var(--td-brand-color));
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.personal-section-header {
+  cursor: default;
+}
+
+.org-members-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.org-members-row__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.org-invite-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: #f0f4f1;
+  color: #6b8072;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &.approval {
+    background: #fbf3e3;
+    color: #9a7b3f;
+  }
+
+  &.search {
+    background: #e9f6ef;
+    color: #22845e;
+  }
+}
+
+.org-manage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--wy-line, var(--td-component-stroke));
+  border-radius: 6px;
+  background: var(--wy-panel, var(--td-bg-color-container));
+  color: var(--wy-accent, var(--td-brand-color));
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+
+  &:hover {
+    background: var(--wy-soft, var(--td-brand-color-light));
+    border-color: var(--wy-accent, var(--td-brand-color));
+  }
 }
 
 .card-bottom {

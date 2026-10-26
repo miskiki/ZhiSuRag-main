@@ -450,6 +450,13 @@ func (s *organizationService) ListTenantMembers(ctx context.Context, orgID strin
 	return s.orgRepo.ListTenantMembers(ctx, orgID)
 }
 
+// ListTenantMembersByOrgIDs batches member rows for the list-page previews.
+func (s *organizationService) ListTenantMembersByOrgIDs(
+	ctx context.Context, orgIDs []string,
+) (map[string][]*types.OrganizationTenantMember, error) {
+	return s.orgRepo.ListTenantMembersByOrgIDs(ctx, orgIDs)
+}
+
 // GetTenantMember returns the (org, tenant) membership row.
 func (s *organizationService) GetTenantMember(ctx context.Context, orgID string, tenantID uint64) (*types.OrganizationTenantMember, error) {
 	member, err := s.orgRepo.GetTenantMember(ctx, orgID, tenantID)

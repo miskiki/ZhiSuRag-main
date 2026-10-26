@@ -851,6 +851,8 @@ interface Props {
   visible: boolean
   orgId?: string
   mode?: 'view' | 'edit' | 'create'
+  /** Optional landing section, e.g. 'members' from a card's 管理 button. */
+  initialSection?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -1848,7 +1850,7 @@ watch(() => props.visible, (newVal) => {
   if (newVal) {
     lockBackgroundScroll()
     void scrollContentToTop()
-    currentSection.value = 'basic'
+    currentSection.value = isCreateMode.value ? 'basic' : (props.initialSection || 'basic')
     memberSearchQuery.value = ''
     joinRequestSearchQuery.value = ''
     approvePopupRequestId.value = null

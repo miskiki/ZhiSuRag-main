@@ -2,7 +2,7 @@
     <div class="aside_box" :class="{ 'aside_box--collapsed': uiStore.sidebarCollapsed }">
         <!-- 展开时：Logo + 搜索/折叠按钮同行 -->
         <div class="logo_row" v-if="!uiStore.sidebarCollapsed">
-            <div class="logo_box" @click="router.push('/platform/knowledge-bases')" style="cursor: pointer;">
+            <div class="logo_box" @click="router.push('/platform/workbench')" style="cursor: pointer;">
                 <svg class="wenyuan-brand-mark" viewBox="0 0 42 44" fill="none" aria-hidden="true">
                     <path d="m3 8 17 8 18-8v25l-18 8L3 33V8Z" stroke="currentColor" />
                     <path d="M20 16v25M3 8 20 1l18 7M8 16l7 3v13l-7-3V16Zm17 3 8-3v13l-8 3V19Z" stroke="currentColor" />
@@ -56,10 +56,14 @@
 
         <!-- 空间选择器：仅在用户可切换空间时显示 -->
         <TenantSelector v-if="canAccessAllTenants && !uiStore.sidebarCollapsed" />
-        <div v-if="!canAccessAllTenants && !uiStore.sidebarCollapsed && authStore.tenant" class="wenyuan-workspace-caption">
-            <span class="wenyuan-workspace-symbol" aria-hidden="true"><t-icon name="system-sum" size="15px" /></span>
-            <span :title="authStore.selectedTenantName || authStore.tenant.name">{{ authStore.selectedTenantName || authStore.tenant.name }}</span>
-        </div>
+        <WorkspaceSwitcher v-else-if="!uiStore.sidebarCollapsed && authStore.tenant" />
+
+        <!-- 开启新对话：工作空间下方的独立入口，与五项导航分离 -->
+        <button v-if="!uiStore.sidebarCollapsed" type="button" class="wenyuan-new-chat"
+            @click="handleNewChat">
+            <t-icon name="add" size="16px" />
+            <span>{{ t('menu.startNewChat') }}</span>
+        </button>
 
         <!-- 折叠时右侧拖拽展开手柄 -->
         <div v-if="uiStore.sidebarCollapsed" class="sidebar-drag-handle" @mousedown="onDragHandleMouseDown" />
@@ -85,8 +89,7 @@
                     </div>
                 </t-tooltip>
             </div>
-            <div class="menu_box" :class="{ 'menu_box--sticky': item.children && !uiStore.sidebarCollapsed }"
-                v-for="(item, index) in topMenuItems" :key="index">
+            <div class="menu_box" v-for="(item, index) in topMenuItems" :key="index">
                 <t-tooltip :content="item.title" placement="right" :disabled="!uiStore.sidebarCollapsed">
                     <div @click="handleMenuClick(item.path)" @mouseenter="mouseenteMenu(item.path)"
                         @mouseleave="mouseleaveMenu(item.path)" :data-guide="`nav-${item.path}`"
@@ -94,7 +97,7 @@
                         <div class="menu_item-box">
                             <div class="menu_icon">
                                 <img class="icon"
-                                    :src="getImgSrc(item.icon == 'zhishiku' ? knowledgeIcon : item.icon == 'agent' ? agentIcon : item.icon == 'organization' ? organizationIcon : item.icon == 'logout' ? logoutIcon : item.icon == 'setting' ? settingIcon : prefixIcon)"
+                                    :src="getImgSrc(item.icon == 'home' ? homeIcon : item.icon == 'zhishiku' ? knowledgeIcon : item.icon == 'agent' ? agentIcon : item.icon == 'organization' ? organizationIcon : item.icon == 'logout' ? logoutIcon : item.icon == 'setting' ? settingIcon : prefixIcon)"
                                     alt="">
                             </div>
                             <template v-if="!uiStore.sidebarCollapsed">
@@ -111,6 +114,10 @@
 
             <!-- 历史会话：按来源筛选后统一按日期分组展示 -->
             <div class="submenu" v-if="!uiStore.sidebarCollapsed">
+                <div v-if="!batchMode" class="session-list-heading">
+                    <span>{{ t('menu.recentSessions') }}</span>
+                    <t-icon name="time" size="13px" />
+                </div>
                 <!-- Stable, always-mounted source filter: reserving its row here
                      (instead of embedding it in the first date group, which
                      appears/disappears while a bucket loads) prevents the
@@ -142,7 +149,7 @@
                         <div class="submenu_empty">{{ t('menu.noSessions') }}</div>
                     </template>
                     <template v-else>
-                        <template v-for="group in filteredGroupedSessions" :key="group.key">
+                        <template v-for="group in displayedSessionGroups" :key="group.key">
                             <div v-if="group.label" class="timeline_header session-list-row session-list-row--flat">
                                 <span class="session-list-row__body">
                                     <span class="timeline_header-label">{{ group.label }}</span>
@@ -167,6 +174,12 @@
                                 </div>
                             </div>
                         </template>
+                        <div v-if="showViewAllSessions" class="session-view-all">
+                            <button type="button" @click="openSessionsModal">
+                                <span>{{ t('menu.viewAllSessions', { n: totalSessionCount }) }}</span>
+                                <t-icon name="chevron-right" size="13px" />
+                            </button>
+                        </div>
                         <div v-if="activeBucket?.loading && filteredGroupedSessions.length > 0"
                             class="session-list-loading session-list-row session-list-row--flat">
                             <span class="session-list-row__body">
@@ -197,10 +210,38 @@
             </div>
         </div>
 
+        <!-- 存储用量：位于头像上方，数据来自当前空间的 /auth/me -->
+        <SidebarStorageUsage v-if="!uiStore.sidebarCollapsed" />
+
         <!-- 下半部分：用户菜单 -->
         <div class="menu_bottom">
             <UserMenu />
         </div>
+
+        <t-dialog v-model:visible="sessionsModalVisible" :header="t('menu.allSessions')" :footer="false"
+            width="480px" class="all-sessions-dialog">
+            <div class="all-sessions-body">
+                <template v-for="group in filteredGroupedSessions" :key="group.key">
+                    <div v-if="group.label" class="all-sessions-group">{{ group.label }}</div>
+                    <div v-for="subitem in group.items" :key="subitem.id" class="all-sessions-row">
+                        <SessionSidebarRow :item="subitem" :batch-mode="false" :active-path="currentSecondpath"
+                            :selected-ids="[]" :menu-options="buildSessionMenuOptions(subitem)"
+                            @navigate="onModalNavigate(subitem.path)"
+                            @menu-click="handleSessionMenuClick($event, subitem)"
+                            @rename-submit="renameSessionTitle(subitem, $event.title)"
+                            @hover-in="mouseenteBotDownr(subitem.id)" @hover-out="mouseleaveBotDown" />
+                    </div>
+                </template>
+                <div v-if="activeBucket && bucketHasMore(activeBucket)" class="all-sessions-more">
+                    <t-button variant="text" size="small" :loading="activeBucket.loading" @click="loadMoreSessions">
+                        {{ t('menu.loadMoreSessions') }}
+                    </t-button>
+                </div>
+                <p v-else-if="filteredGroupedSessions.length > 0" class="all-sessions-end">
+                    {{ t('menu.allSessionsEnd') }}
+                </p>
+            </div>
+        </t-dialog>
 
     </div>
 </template>
@@ -213,6 +254,8 @@ import { getSessionsList, batchDelSessions, deleteAllSessions, getSession } from
 import { useChatResourcesStore } from '@/stores/chatResources';
 import { listAllIMChannels } from '@/api/agent/index';
 import SessionSidebarRow from './SessionSidebarRow.vue';
+import SidebarStorageUsage from './SidebarStorageUsage.vue';
+import WorkspaceSwitcher from './WorkspaceSwitcher.vue';
 import {
     clearSession,
     removeSession,
@@ -316,6 +359,10 @@ let bucketRequestToken = 0;
 const sessionListBooting = ref(false);
 const currentSecondpath = ref('');
 const scrollContainer = ref<HTMLElement | null>(null);
+// The sidebar shows only the newest few sessions; the dialog below loads the
+// rest on demand without changing bucket ordering or pin/rename behaviour.
+const SESSION_PREVIEW_LIMIT = 3;
+const sessionsModalVisible = ref(false);
 const imPlatforms = ref<string[]>([]);
 const embedChannelNames = ref<Record<string, string>>({});
 const activeSessionBucketKey = ref(DEFAULT_SESSION_BUCKET_KEY);
@@ -405,6 +452,7 @@ const isInOrganizationList = computed<boolean>(() => route.name === 'organizatio
 
 // 统一的菜单项激活状态判断
 const isMenuItemActive = (itemPath: string): boolean => {
+    if (itemPath === 'workbench') return route.name === 'workbench'
     const currentRoute = route.name;
 
     switch (itemPath) {
@@ -415,7 +463,7 @@ const isMenuItemActive = (itemPath: string): boolean => {
         case 'agents':
             return currentRoute === 'agentList';
         case 'organizations':
-            return currentRoute === 'organizationList';
+            return currentRoute === 'organizationList' || currentRoute === 'organizationDetail';
         case 'creatChat':
             return currentRoute === 'kbCreatChat' || currentRoute === 'globalCreatChat';
         case 'settings':
@@ -444,13 +492,13 @@ const getIconActiveState = (itemPath: string) => {
 // 分离上下两部分菜单（使用 visibleMenuArr 以便 lite 模式过滤 logout）
 const topMenuItems = computed<MenuItem[]>(() => {
     return (visibleMenuArr.value as unknown as MenuItem[]).filter((item: MenuItem) =>
-        item.path === 'knowledge-bases' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat'
+        item.path === 'workbench' || item.path === 'knowledge-bases' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat'
     );
 });
 
 const bottomMenuItems = computed<MenuItem[]>(() => {
     return (visibleMenuArr.value as unknown as MenuItem[]).filter((item: MenuItem) => {
-        if (item.path === 'knowledge-bases' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat') {
+        if (item.path === 'workbench' || item.path === 'knowledge-bases' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat') {
             return false;
         }
         return true;
@@ -489,6 +537,48 @@ const filteredGroupedSessions = computed(() => {
     );
 });
 
+const displayedSessionGroups = computed(() => {
+    const groups = filteredGroupedSessions.value;
+    const result: typeof groups = [];
+    let remaining = SESSION_PREVIEW_LIMIT;
+    for (const group of groups) {
+        if (remaining <= 0) break;
+        const items = group.items.slice(0, remaining);
+        if (!items.length) continue;
+        result.push({ ...group, items });
+        remaining -= items.length;
+    }
+    return result;
+});
+
+const totalSessionCount = computed(() => {
+    const bucket = activeBucket.value;
+    return Math.max(bucket?.total ?? 0, bucket?.items.length ?? 0);
+});
+
+const showViewAllSessions = computed(
+    () => !batchMode.value && totalSessionCount.value > SESSION_PREVIEW_LIMIT,
+);
+
+const openSessionsModal = () => {
+    sessionsModalVisible.value = true;
+};
+
+const loadMoreSessions = async () => {
+    const bucket = activeBucket.value;
+    if (!bucket || bucket.loading || !bucketHasMore(bucket)) return;
+    await loadBucketPage(activeSessionBucketKey.value);
+};
+
+const onModalNavigate = (path: string) => {
+    sessionsModalVisible.value = false;
+    void gotopage(path);
+};
+
+watch(activeSessionBucketKey, () => {
+    sessionsModalVisible.value = false;
+});
+
 const refreshSessionListScrollability = async () => {
     await nextTick();
     const container = scrollContainer.value;
@@ -497,6 +587,9 @@ const refreshSessionListScrollability = async () => {
 
 /** 列表未撑满滚动区时自动续页（按当前可见 DOM 测量，避免折叠导致误判） */
 const ensureBucketFillsViewport = async (key: string) => {
+    // The collapsed preview intentionally shows only a few rows; extra pages
+    // are loaded by the "view all" dialog rather than silently in the sidebar.
+    if (!sessionsModalVisible.value) return;
     const MAX_ITERATIONS = 20;
     for (let i = 0; i < MAX_ITERATIONS; i++) {
         await nextTick();
@@ -904,6 +997,7 @@ const getMessageList = async () => {
 
 // 滚动到底时为当前筛选来源加载下一页
 const checkScrollBottom = async () => {
+    if (!sessionsModalVisible.value) return;
     const container = scrollContainer.value;
     const key = activeSessionBucketKey.value;
     const bucket = sessionBuckets.value[key];
@@ -1037,6 +1131,7 @@ watch([() => route.name, () => route.params], (newvalue, oldvalue) => {
         loadCurrentKbInfo((newvalue[1] as any)?.kbId as string);
     }
 });
+let homeIcon = ref('home.svg');
 let knowledgeIcon = ref('zhishiku-green.svg');
 let prefixIcon = ref('prefixIcon.svg');
 let logoutIcon = ref('logout.svg');
@@ -1046,11 +1141,15 @@ let organizationIcon = ref('organization.svg');
 let pathPrefix = ref(route.name)
 const getIcon = (path: string) => {
     // 根据当前路由状态更新所有图标
+    const workbenchActiveState = route.name === 'workbench';
     const kbActiveState = getIconActiveState('knowledge-bases');
     const creatChatActiveState = getIconActiveState('creatChat');
     const settingsActiveState = getIconActiveState('settings');
     const agentsActiveState = route.name === 'agentList';
     const organizationsActiveState = route.name === 'organizationList';
+
+    // 工作台图标：只在工作台页面显示绿色
+    homeIcon.value = workbenchActiveState ? 'home-green.svg' : 'home.svg';
 
     // 知识库图标：只在知识库页面显示绿色
     knowledgeIcon.value = kbActiveState.isKbActive ? 'zhishiku-green.svg' : 'zhishiku.svg';
@@ -1071,8 +1170,31 @@ const getIcon = (path: string) => {
     logoutIcon.value = 'logout.svg';
 }
 getIcon(typeof route.name === 'string' ? route.name as string : (route.name ? String(route.name) : ''))
+// 导航前收起所有全局覆盖层：设置面板和命令面板都是 fixed 全屏层，
+// 若路由在它们仍打开时变化，会留下挡住侧栏的透明遮罩，表现为“点不动/卡住”。
+const prepareNavigation = () => {
+    uiStore.closeSettings()
+    commandPaletteStore.closePalette()
+}
+
+// 快速连点不同菜单会同时触发多条路由和页面级请求，短锁只丢弃重复的
+// 连点，不影响正常单击后的交互。
+let navLockUntil = 0
+const handleNewChat = () => {
+    prepareNavigation()
+    usemenuStore.requestNewChat()
+    if (route.name === 'globalCreatChat') return
+    router.push('/platform/creatChat')
+}
+
 const handleMenuClick = async (path: string) => {
-    if (path === 'knowledge-bases') {
+    const now = Date.now()
+    if (now < navLockUntil) return
+    navLockUntil = now + 180
+    prepareNavigation()
+    if (path === 'workbench') {
+        router.push('/platform/workbench')
+    } else if (path === 'knowledge-bases') {
         // 知识库菜单项：如果在知识库内部，跳转到当前知识库文件页；否则跳转到知识库列表
         const kbId = await getCurrentKbId()
         if (kbId) {
@@ -1108,6 +1230,7 @@ const getCurrentKbId = async (): Promise<string | null> => {
 }
 
 const gotopage = async (path: string) => {
+    prepareNavigation()
     pathPrefix.value = path;
     // 处理退出登录
     if (path === 'logout') {
@@ -1363,6 +1486,37 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
         &::-webkit-scrollbar-thumb:hover {
             background-color: var(--td-scrollbar-hover-color, rgba(0, 0, 0, 0.32));
         }
+    }
+
+    .session-list-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 12px 4px;
+        color: var(--wy-muted);
+        font-size: 10px;
+        letter-spacing: 0.6px;
+    }
+
+    .session-view-all {
+        padding: 2px 12px 8px;
+    }
+
+    .session-view-all button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 8px 0;
+        border: 0;
+        background: none;
+        color: var(--wy-accent);
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    .session-view-all button:hover {
+        color: var(--td-brand-color-hover);
     }
 
     .menu_bottom {
@@ -1998,5 +2152,42 @@ html[theme-mode="dark"] .aside_box .menu_item_active .menu_icon img.icon {
         background-color: var(--td-error-color);
         border-color: var(--td-error-color);
     }
+}
+</style>
+
+<style lang="less">
+.all-sessions-dialog {
+    border-radius: 12px;
+}
+
+.all-sessions-body {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 0 2px;
+}
+
+.all-sessions-group {
+    padding: 10px 8px 6px;
+    color: var(--wy-muted);
+    font-size: 10px;
+    letter-spacing: 0.4px;
+}
+
+.all-sessions-row {
+    padding: 2px 0;
+}
+
+.all-sessions-more {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 4px;
+}
+
+.all-sessions-end {
+    margin: 0;
+    padding: 12px 0 4px;
+    color: var(--wy-muted);
+    font-size: 10px;
+    text-align: center;
 }
 </style>

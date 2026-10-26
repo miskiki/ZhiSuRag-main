@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  SETTINGS_ACCOUNT_SECTIONS,
   SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE,
   SETTINGS_SECTION_MIN_ROLE,
   SYSTEM_ADMIN_SETTINGS_SECTIONS,
 } from './settingsAccess'
 
 test('management shortcuts are stricter than read-only settings pages', () => {
-  assert.equal(SETTINGS_SECTION_MIN_ROLE.members, 'viewer')
+  assert.equal(SETTINGS_SECTION_MIN_ROLE.members, 'admin')
+  assert.equal(SETTINGS_SECTION_MIN_ROLE.tenant, 'admin')
   assert.equal(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE.members, 'owner')
   assert.equal(SETTINGS_SECTION_MIN_ROLE.models, 'viewer')
   assert.equal(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE.models, 'admin')
@@ -19,4 +21,30 @@ test('system administration settings stay explicitly system-admin-only', () => {
     [...SYSTEM_ADMIN_SETTINGS_SECTIONS],
     ['system-global', 'runtime-queues', 'platform-api-keys', 'system-audit-log', 'account-management'],
   )
+})
+
+
+test('account sections stay available without a workspace role', () => {
+  assert.deepEqual(
+    [...SETTINGS_ACCOUNT_SECTIONS],
+    ['general', 'userprofile', 'mymemory', 'sessions'],
+  )
+
+  const workspaceAndConfigSections = [
+    'tenant',
+    'members',
+    'chathistory',
+    'memory',
+    'models',
+    'ollama',
+    'websearch',
+    'vectorstore',
+    'parser',
+    'storage',
+    'sandbox',
+    'mcp',
+  ]
+  for (const key of workspaceAndConfigSections) {
+    assert.equal(SETTINGS_ACCOUNT_SECTIONS.has(key), false, `${key} must not survive without a role`)
+  }
 })

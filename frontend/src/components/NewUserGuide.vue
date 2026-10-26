@@ -48,11 +48,13 @@ const steps = computed<SpotlightGuideStep[]>(() => [
   },
   {
     key: canManageModels.value ? 'models' : 'modelsReadOnly',
+    // 非系统管理员不打开模型设置页（那一页对他整体隐藏），改为居中说明。
     target: canManageModels.value
       ? '[data-guide="settings-add-model"], [data-guide="settings-models"]'
-      : '[data-guide="settings-models"]',
+      : undefined,
     placement: 'left',
     before: () => {
+      if (!canManageModels.value) return
       uiStore.openSettings('models')
       settingsOpenedByGuide = true
     },

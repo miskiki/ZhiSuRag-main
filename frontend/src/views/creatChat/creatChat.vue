@@ -46,7 +46,7 @@
                     </div>
                 </transition>
             </div>
-            <InputField ref="inputFieldRef" @send-msg="sendMsg"></InputField>
+            <InputField :key="usemenuStore.newChatNonce" ref="inputFieldRef" @send-msg="sendMsg"></InputField>
         </div>
     </div>
 

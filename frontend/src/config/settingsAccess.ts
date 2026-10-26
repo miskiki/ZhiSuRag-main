@@ -11,6 +11,8 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
   general: 'viewer',
   ollama: 'admin',
   weknoracloud: 'admin',
+  // Additional PLATFORM_MANAGED_SECTIONS gate below restricts writes (and
+  // therefore visibility) to system administrators.
   models: 'viewer',
   websearch: 'admin',
   chathistory: 'admin',
@@ -21,8 +23,10 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
   mcp: 'admin',
   system: 'viewer',
   userprofile: 'viewer',
-  tenant: 'viewer',
-  members: 'viewer',
+  // 空间信息与成员名册归 workspace 管理入口：viewer / contributor
+  // 不渲染，避免只能看不能管的“假入口”；admin+ 仍可查看。
+  tenant: 'admin',
+  members: 'admin',
   mymemory: 'viewer',
   memory: 'admin',
   // v2.16 多端会话管理：个人资产（本人操作本人会话），全员可见自己的
@@ -33,6 +37,19 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
  * A management-labelled avatar shortcut has a stricter threshold than the
  * corresponding read-only Settings page.
  */
+/**
+ * Account-level sections that belong to the signed-in person rather than a
+ * workspace. They stay usable while memberships/roles are still loading (and
+ * for users who have no workspace yet); every workspace-scoped section is
+ * hidden in that state.
+ */
+export const SETTINGS_ACCOUNT_SECTIONS = new Set<string>([
+  'general',
+  'userprofile',
+  'mymemory',
+  'sessions',
+])
+
 export const SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE = {
   members: 'owner',
   models: 'admin',

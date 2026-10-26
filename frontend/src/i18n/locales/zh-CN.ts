@@ -1580,6 +1580,38 @@
     emptyDesc: '创建一个共享空间或通过邀请码加入现有共享空间',
     createdByMe: '我创建的',
     joinedByMe: '我加入的',
+    card: {
+      members: '{count} 位成员',
+      membersWithLimit: '{count} / {limit} 位成员',
+      full: '已满',
+      manage: '管理',
+      inviteStatus: {
+        approval: '需审批',
+        search: '可搜索加入',
+        invite: '邀请制'
+      }
+    },
+    collab: {
+      title: '一个空间，连接整个团队',
+      desc: '共享知识库、复用智能体，让团队的每一次积累都有价值。',
+      action: '了解协作方式',
+      dialogTitle: '协作连接方式',
+      intro: '管理者与成员按下面的方式连接、加入并协作：',
+      inviteTitle: '邀请链接 / 邀请码',
+      inviteDesc: '空间所有者或管理员在卡片「管理」→ 空间设置的邀请块中复制邀请码或邀请链接；对方打开链接或输入邀请码即可申请加入。',
+      addMemberTitle: '直接添加成员空间',
+      addMemberDesc: '管理员在「成员管理」中搜索空间并直接添加，适用于已知协作方的场景。',
+      searchTitle: '搜索加入',
+      searchDesc: '空间开启「可搜索」后，对方可以在「加入空间」中搜索到该空间并提交申请。',
+      approvalTitle: '审批加入',
+      approvalDesc: '开启「加入需审批」时，管理员在「加入申请」中通过或拒绝申请；未开启则申请后直接加入。',
+      rolesTitle: '角色与权限',
+      rolesDesc: '管理员可管理空间与成员，编辑者可维护共享内容，查看者仅可浏览。',
+      manageTitle: '成员管理',
+      manageDesc: '管理员可以在成员管理中调整角色、移出成员、复制邀请信息，成员上限以空间设置为准。',
+      join: '去加入空间',
+      close: '知道了'
+    },
     emptyCreated: '您还没有创建任何共享空间',
     emptyCreatedDesc: '点击「创建共享空间」创建一个新的共享空间',
     emptyJoined: '您还没有加入任何共享空间',
@@ -1736,6 +1768,50 @@
     detail: {
       removeMemberConfirm: '确定要移除成员「{name}」吗？',
       removeMember: '移除成员'
+    },
+    personalWorkspace: {
+      sectionTitle: '我的工作空间',
+      tag: '个人工作空间',
+      moreSettings: '更多空间设置',
+      addedToSpace: '成员已加入当前空间'
+    },
+    spaceDetail: {
+      back: '全部共享空间',
+      knowledge: '知识库',
+      agents: '智能体',
+      members: '成员',
+      invite: '邀请成员',
+      manage: '管理空间',
+      manageShares: '管理共享',
+      useAgent: '在对话中使用',
+      fromAgent: '来自智能体「{name}」',
+      itemCount: '{n} 份文档',
+      joinedAt: '加入于 {date}',
+      emptyKnowledgeTitle: '这个空间还没有共享知识库',
+      emptyKnowledgeDesc: '源空间把知识库共享到这里后，会显示在这里。',
+      emptyAgentsTitle: '这个空间还没有共享智能体',
+      emptyAgentsDesc: '源空间共享智能体后，成员可以在这里直接使用。',
+      emptyMembersTitle: '暂无成员',
+      emptyMembersDesc: '邀请其他空间加入后，成员会显示在这里。',
+      loadFailed: '无法加载空间内容，请重试。',
+      notFound: '空间不存在，或你不是该空间的成员。',
+      retry: '重试',
+      agentDisabled: '已停用',
+      inviteDialog: {
+        noCode: '暂无可用邀请码，点击刷新生成',
+        expiredHint: '邀请码已过期，请刷新后再分享',
+        more: '更多邀请设置'
+      },
+      sharesDialog: {
+        title: '管理共享',
+        addTip: '需要新增共享？请到知识库或智能体设置中选择「共享到共享空间」。',
+        refresh: '刷新',
+        emptyKbTitle: '还没有共享知识库',
+        emptyKbDesc: '知识库拥有者可在知识库设置中共享到本空间。',
+        emptyAgentTitle: '还没有共享智能体',
+        emptyAgentDesc: '智能体拥有者可在智能体设置中共享到本空间。',
+        summary: '{kb} 个知识库 · {agents} 个智能体'
+      }
     },
     role: {
       admin: '管理员',
@@ -2292,10 +2368,78 @@
     languageDescription: '选择界面显示语言',
     languageSaved: '语言设置已保存'
   },
+  workbench: {
+    greeting: '你好，{name}',
+    greetingAnonymous: '你好',
+    subtitle: '新的一天，从一个好问题开始。',
+    loadFailed: '工作台数据加载失败，请重试。',
+    retry: '重试',
+    stale: '当前展示的可能是缓存数据，点击刷新。',
+    hero: {
+      title: '让知识流动，让灵感生长。',
+      subtitle: '连接每一份积累，把散落的信息变成触手可及的答案。',
+      explore: '开始探索',
+      manage: '管理知识库'
+    },
+    stats: {
+      ariaLabel: '工作空间概况',
+      knowledgeBases: '知识库',
+      documents: '已收录文档',
+      agents: '可用智能体',
+      spaces: '协作空间'
+    },
+    knowledge: {
+      title: '继续你的探索',
+      viewAll: '全部知识库',
+      noDescription: '还没有描述',
+      itemCount: '{n} 份文档',
+      emptyTitle: '还没有知识库',
+      emptyDesc: '创建第一个知识库，让积累开始生长。',
+      create: '创建知识库',
+      openList: '打开知识库'
+    },
+    agents: {
+      title: '为你准备的智能伙伴',
+      viewAll: '全部智能体',
+      builtin: '内置智能体',
+      custom: '自定义智能体',
+      emptyTitle: '还没有智能体',
+      emptyDesc: '创建智能体，把知识、提示词与工具组合起来。',
+      openList: '打开智能体'
+    },
+    activity: {
+      title: '空间动态',
+      today: '今天',
+      recent: '最近',
+      someone: '成员',
+      empty: '还没有空间动态。创建知识库、上传文档或邀请成员后，这里会显示最近的协作记录。',
+      kbCreated: '{actor} 创建了知识库「{name}」',
+      documentAdded: '{actor} 向「{name}」添加了 {count} 份文档',
+      kbShared: '{actor} 将「{name}」共享到了空间「{org}」',
+      agentCreated: '{actor} 创建了智能体「{name}」',
+      memberJoined: '{actor} 邀请了 {name} 加入工作空间',
+      fallback: '空间有新的协作动态'
+    },
+    tip: {
+      title: '一点小灵感',
+      text: '好的答案，始于好的问题。试着带上背景与目标，让智枢更懂你的想法。',
+      action: '试着聊聊',
+      prompt: '帮我把一个想法整理成清晰的行动方案'
+    },
+    footer: { motto: '以知识为枢 · 以智慧为源' },
+    time: {
+      justNow: '刚刚',
+      minutesAgo: '{n} 分钟前',
+      hoursAgo: '{n} 小时前',
+      yesterday: '昨天',
+      daysAgo: '{n} 天前'
+    }
+  },
   model: {
     modelName: '模型名称',
     defaultTag: '默认',
     addModelInSettings: '前往全局设置添加模型',
+    contactAdminForSharedModel: '暂无可用模型，请联系系统管理员启用共享模型',
     loadFailed: '加载模型列表失败',
     selectModelPlaceholder: '请选择模型',
     searchPlaceholder: '搜索模型...',
@@ -2308,6 +2452,12 @@
       sectionSource: '模型来源',
       sectionProvider: '接入配置',
       sectionAdvanced: '高级选项',
+      sectionSharing: '共享与默认',
+      shareAllSpacesLabel: '共享到所有空间',
+      shareAllSpacesDesc: '开启后，所有空间的成员都能直接选用该模型，无需再填写 Base URL 或 API Key。',
+      shareAllSpacesLockedHint: '取消共享前请确认没有其他空间正在使用该模型；仍被引用时系统会拒绝取消。',
+      setDefaultLabel: '设为默认模型',
+      setDefaultDesc: '新建智能体或知识库时优先预选该模型；同一空间同一类型只保留一个默认。',
       sourceLabel: '模型来源',
       sourceLocal: 'Ollama',
       sourceRemote: 'API',
@@ -5422,7 +5572,8 @@
     },
     roleDenied: {
       title: '权限不足',
-      desc: '你当前的角色无权访问此设置项。请联系本空间的管理员获取所需角色。'
+      desc: '你当前的角色无权访问此设置项。请联系本空间的管理员获取所需角色。',
+      modelsDesc: '模型接入由系统管理员统一管理。你可以在智能体、对话和知识库中直接选用已共享的模型；如需新增模型，请联系系统管理员启用共享模型。'
     },
     capabilityUnavailable: '当前部署不支持此功能，已返回可用页面。',
     platformManagedReadOnly: '平台统一配置：模型、数据与扩展及检索参数由系统管理员统一修改，当前为只读视图。',
@@ -6459,6 +6610,7 @@
     },
     tenantModels: {
       needChatModelFirst: '请先添加对话模型（KnowledgeQA），再创建智能体。',
+      needChatModelFirstNoPermission: '当前空间还没有可用的对话模型。模型由系统管理员统一接入，请联系系统管理员启用共享模型后再创建智能体。',
       stepsAgent: {
         done: {
           title: '然后创建智能体',
@@ -6582,6 +6734,20 @@
     }
   },
   menu: {
+    workbench: '工作台',
+    chat: '智能对话',
+    startNewChat: '开启新对话',
+    recentSessions: '最近对话',
+    viewAllSessions: '查看全部（{n}）',
+    allSessions: '全部对话',
+    loadMoreSessions: '加载更多',
+    allSessionsEnd: '已显示全部对话',
+    storage: {
+      title: '存储用量',
+      unlimited: '无限制',
+      used: '已用 {used}',
+      usedOf: '{used} / {quota}'
+    },
     knowledgeBase: '知识库',
     agents: '智能体',
     organizations: '共享空间',

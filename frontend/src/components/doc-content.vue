@@ -19,6 +19,7 @@ import { sanitizeHTML, safeMarkdownToHTML, createSafeImage, isValidImageURL, hyd
 import { normalizeSpuriousTablePrefixes } from '@/utils/markdownTableNormalize';
 import { openMermaidFullscreen } from '@/utils/mermaidViewer';
 import { diffWikiLines, type WikiDiffLine } from '@/utils/wikiLineDiff';
+import { notifyStorageChanged } from '@/utils/storageEvents';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth';
 import DocumentPreview from '@/components/document-preview.vue';
@@ -1459,6 +1460,7 @@ const handleDeleteQuestion = async (item: any, chunkIndex: number, question: Gen
   try {
     await deleteGeneratedQuestion(item.id, question.id);
     MessagePlugin.success(t('common.deleteSuccess'));
+    notifyStorageChanged();
 
     // 更新本地数据
     const metadata = typeof item.metadata === 'string' ? JSON.parse(item.metadata) : item.metadata;

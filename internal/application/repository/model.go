@@ -77,6 +77,34 @@ func (r *modelRepository) Delete(ctx context.Context, tenantID uint64, id string
 	).Delete(&types.Model{}).Error
 }
 
+// CountReferences counts knowledge bases and custom agents outside
+// excludeTenantID that bind this model. Used before un-sharing a builtin
+// model: other workspaces may rely on it, so flipping is_builtin off would
+// break their runtime.
+func (r *modelRepository) CountReferences(
+	ctx context.Context, modelID string, excludeTenantID uint64,
+) (int64, int64, error) {
+	var kbCount int64
+	if err := scopeKnowledgeBasesByModelID(
+		r.db.WithContext(ctx).Model(&types.KnowledgeBase{}).
+			Where("tenant_id != ?", excludeTenantID),
+		modelID,
+	).Count(&kbCount).Error; err != nil {
+		return 0, 0, err
+	}
+
+	var agentCount int64
+	if err := scopeCustomAgentsByModelID(
+		r.db.WithContext(ctx).Model(&types.CustomAgent{}).
+			Where("tenant_id != ?", excludeTenantID),
+		modelID,
+	).Count(&agentCount).Error; err != nil {
+		return 0, 0, err
+	}
+
+	return kbCount, agentCount, nil
+}
+
 // ClearDefaultByType clears the default flag for all models of a specific type
 // This is a batch operation that updates all matching records in one query
 func (r *modelRepository) ClearDefaultByType(

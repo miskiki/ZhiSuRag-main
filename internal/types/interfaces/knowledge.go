@@ -303,6 +303,10 @@ type KnowledgeRepository interface {
 	// whether the transition took place (false when the row's parse_status
 	// was no longer "processing", e.g. user cancelled / deleted in flight).
 	SetFinalizing(ctx context.Context, id string, expectedSubtasks int) (bool, error)
+	// CountKnowledgeByTenantID counts every non-deleted knowledge entry in a tenant.
+	CountKnowledgeByTenantID(ctx context.Context, tenantID uint64) (int64, error)
+	// CountKnowledgeByKnowledgeBaseIDs groups knowledge counts by KB in one query.
+	CountKnowledgeByKnowledgeBaseIDs(ctx context.Context, tenantID uint64, kbIDs []string) (map[string]int64, error)
 	// CountKnowledgeByKnowledgeBaseID counts the number of knowledge items in a knowledge base.
 	CountKnowledgeByKnowledgeBaseID(ctx context.Context, tenantID uint64, kbID string) (int64, error)
 	// CountKnowledgeByStatus counts the number of knowledge items with the specified parse status.

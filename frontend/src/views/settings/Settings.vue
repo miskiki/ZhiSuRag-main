@@ -90,7 +90,7 @@
                     <t-icon name="lock-on" size="48px" />
                   </div>
                   <div class="role-denied-title">{{ $t('settings.roleDenied.title') }}</div>
-                  <div class="role-denied-desc">{{ $t('settings.roleDenied.desc') }}</div>
+                  <div class="role-denied-desc">{{ roleDeniedDesc }}</div>
                 </div>
                 <template v-else>
                   <!-- 常规设置 -->
@@ -261,6 +261,7 @@ import {
 } from '@/config/integrations'
 import {
   PLATFORM_MANAGED_SECTIONS,
+  SETTINGS_ACCOUNT_SECTIONS,
   SETTINGS_SECTION_MIN_ROLE,
   SYSTEM_ADMIN_SETTINGS_SECTIONS,
 } from '@/config/settingsAccess'
@@ -285,6 +286,14 @@ const currentSection = ref<string>('general')
 const currentSubSection = ref<string>('')
 const expandedMenus = ref<string[]>([])
 
+// 模型管理是平台级配置。普通用户被告知“联系本空间管理员”仍会被再次拒绝
+// （空间管理员也没有模型管理权限），所以这里直接指向系统管理员。
+const roleDeniedDesc = computed(() =>
+  currentSection.value === 'models'
+    ? t('settings.roleDenied.modelsDesc')
+    : t('settings.roleDenied.desc'),
+)
+
 type NavItem = {
   key: string
   icon: string
@@ -303,17 +312,17 @@ type NavGroup = {
 // internal/router/router.go 的守卫矩阵对齐。
 // 以「页面里至少有 1 个有意义的写操作所要求的最低角色」为基准，把基础设
 // 施配置（models 写、ollama 下载、websearch 写、parser/storage/vector/mcp
-// CRUD、chat-history 配置）统一收到 admin；只读类（general / system info /
-// tenant-info / members 名册）保留 viewer 可见；最高敏感的 reset api
-// key 是 owner-only。改这张表前请在 router.go 里复核对应路由组。
+// CRUD、chat-history 配置）统一收到 admin；空间信息 / 成员名册同属
+// workspace 管理入口，也归 admin+；账户类（general / userprofile /
+// system info）保留 viewer 可见；最高敏感的 reset api key 是 owner-only。
+// 改这张表前请在 router.go 里复核对应路由组。
 //
 // 特别说明：
 // - chathistory 页面唯一的「启用消息索引」开关 PUT /tenants/kv/chat-history-config
 //   后端走 g.Admin()。给 viewer/contributor 看到入口、点开开关、保存时
 //   403，体验很差，所以入口本身归 admin。
-// - models 列表 viewer 可读，页面内的「+ 添加模型 / 编辑 / 删除」按钮在
-//   ModelSettings.vue 里另用 hasRole('admin') 自己 gate，所以入口保留
-//   viewer 是合理的（contributor 也能浏览模型列表）。
+// - models / ollama 等平台托管配置已在 PLATFORM_MANAGED_SECTIONS 中对
+//   非系统管理员整体隐藏（见 canSeeSection），不再保留 viewer 只读入口。
 const SYSTEM_ADMIN_SECTIONS = SYSTEM_ADMIN_SETTINGS_SECTIONS
 
 const normalizeSettingsSection = (section: string) => {
@@ -361,6 +370,9 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 
 const canSeeSection = (key: string): boolean => {
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
+  // Personal account sections do not depend on workspace membership. Keeping
+  // them visible also means "个人设置" never dead-ends while roles load.
+  if (SETTINGS_ACCOUNT_SECTIONS.has(key) || key === 'system') return true
   // v2.12：平台统一配置八分区对非系统管理员**整体隐藏**（此前为只读可见，
   // 用户反馈「只能看不能改的选项很难受」——产品语言统一为「看得见 = 管得了」）。
   // 隐藏判断先于角色/超管 bypass；空间侧的模型/实例「选用」在知识库设置、
@@ -422,11 +434,10 @@ const navItems = computed(() => {
     { key: 'members', icon: 'usergroup', label: t('tenantMember.title') },
     ...integrationItems,
   ]
-  // currentTenantRole 为空表示「membership 还没加载」—— 比起渲染整套
-  // viewer 入口然后角色一返回又消失，先卡住不渲染更稳，跟原先 members
-  // 入口的策略一致。
+  // currentTenantRole 为空表示「membership 还没加载 / 用户还没有空间」。
+  // 此时只保留账户级入口；空间信息、成员、配置类一律不渲染。
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
-    return [] as NavItem[]
+    return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) || it.key === 'system') && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))
 })
@@ -529,6 +540,18 @@ const handleSubMenuClick = (parentKey: string, childKey: string) => {
 const visible = computed(() => {
   return route.path === '/platform/settings' || uiStore.showSettingsModal
 })
+
+// 设置面板是 fixed 全屏层。若路由已经离开设置页（浏览器前进/后退、
+// 编程式跳转、左侧菜单），必须同步收起 store 里的开关；否则遮罩会
+// 留在新页面上挡住点击，用户只能刷新恢复。
+watch(
+  () => route.path,
+  (path) => {
+    if (path !== '/platform/settings' && uiStore.showSettingsModal) {
+      uiStore.closeSettings()
+    }
+  },
+)
 
 // 关闭弹窗
 const handleClose = () => {

@@ -866,6 +866,7 @@ import { ref, reactive, watch, onMounted, computed, nextTick, onUnmounted, h } f
 import { MessagePlugin, DialogPlugin, Icon as TIcon } from 'tdesign-vue-next'
 import type { FormRules, FormInstanceFunctions } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
+import { notifyStorageChanged } from '@/utils/storageEvents'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useOrganizationStore } from '@/stores/organization'
@@ -1789,6 +1790,7 @@ const handleBatchDelete = async () => {
   try {
     await deleteFAQEntries(props.kbId, selectedIds)
     MessagePlugin.success(t('knowledgeEditor.faq.batchDeleteSuccess', { count: selectedIds.length }))
+    notifyStorageChanged()
     selectedRowKeys.value = []
     await loadEntries()
   } catch (error: any) {
@@ -1876,6 +1878,7 @@ const handleMenuDelete = async (entry: FAQEntry) => {
   try {
     await deleteFAQEntries(props.kbId, [entry.id])
     MessagePlugin.success(t('knowledgeEditor.faqImport.deleteSuccess'))
+    notifyStorageChanged()
     await loadEntries()
   } catch (error: any) {
     MessagePlugin.error(error?.message || t('common.operationFailed'))
@@ -2133,6 +2136,7 @@ const startPolling = (taskId: string) => {
               saveLastCompletedTaskId(importState.taskId)
             }
             MessagePlugin.success(progressData.message || t('knowledgeEditor.faqImport.importSuccess'))
+            notifyStorageChanged()
             // 清除筛选条件，确保用户能看到所有新导入的数据
             selectedTagIds.value = []
             tagFilterCleared.value = false
@@ -2423,6 +2427,7 @@ const handleImport = async () => {
     } else {
       // 如果没有返回任务ID，可能是旧版本API，使用同步方式
       MessagePlugin.success(t('knowledgeEditor.faqImport.importSuccess'))
+      notifyStorageChanged()
       importVisible.value = false
       await loadEntries()
       importState.importing = false

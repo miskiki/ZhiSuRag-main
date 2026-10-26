@@ -390,6 +390,34 @@
         </div>
       </section>
 
+      <!--
+        Section 4 — 共享与默认。模型接入收归系统管理员后，这一节负责把
+        「一个空间配好」升级为「所有空间可选用」；默认模型决定智能体/知识库
+        创建时预选哪一个。
+      -->
+      <section v-if="isSystemAdmin" class="setting-drawer__section">
+        <h4 class="setting-drawer__section-title">{{ $t('model.editor.sectionSharing') }}</h4>
+
+        <div class="form-item">
+          <label class="form-label">{{ $t('model.editor.shareAllSpacesLabel') }}</label>
+          <div class="vision-toggle">
+            <t-switch v-model="formData.isBuiltin" />
+            <span class="form-desc form-desc--inline">{{ $t('model.editor.shareAllSpacesDesc') }}</span>
+          </div>
+          <p v-if="isEdit && props.modelData?.isBuiltin" class="form-desc">
+            {{ $t('model.editor.shareAllSpacesLockedHint') }}
+          </p>
+        </div>
+
+        <div class="form-item">
+          <label class="form-label">{{ $t('model.editor.setDefaultLabel') }}</label>
+          <div class="vision-toggle">
+            <t-switch v-model="formData.isDefault" />
+            <span class="form-desc form-desc--inline">{{ $t('model.editor.setDefaultDesc') }}</span>
+          </div>
+        </div>
+      </section>
+
     </t-form>
   </SettingDrawer>
 </template>
@@ -406,6 +434,7 @@ import {
 } from '@/api/model'
 import { useI18n } from 'vue-i18n'
 import { useUIStore } from '@/stores/ui'
+import { useAuthStore } from '@/stores/auth'
 import {
   defaultThinkingControl,
   resolveThinkingControl,
@@ -436,6 +465,8 @@ interface ModelFormData {
   supportsDimensionOverride?: boolean
   interfaceType?: 'ollama' | 'openai'
   isDefault: boolean
+  /** 共享到所有空间（后端 is_builtin）：仅系统管理员可切换 */
+  isBuiltin: boolean
   supportsVision?: boolean
   /** 后台任务对该模型的并发上限；0/undefined 表示沿用全局默认。仅 chat/embedding/vllm 生效。 */
   maxConcurrency?: number
@@ -459,6 +490,8 @@ interface Props {
 
 const { t, te } = useI18n()
 const uiStore = useUIStore()
+const authStore = useAuthStore()
+const isSystemAdmin = computed(() => authStore.isSystemAdmin)
 
 const props = withDefaults(defineProps<Props>(), {
   visible: false,
@@ -875,6 +908,7 @@ const formData = ref<ModelFormData>({
   supportsDimensionOverride: false,
   interfaceType: 'ollama',
   isDefault: false,
+  isBuiltin: false,
   supportsVision: false,
   maxConcurrency: undefined,
   thinkingControl: defaultThinkingControl('generic', ''),
@@ -1116,6 +1150,7 @@ const resetForm = () => {
     supportsDimensionOverride: false,
     interfaceType: undefined,
     isDefault: false,
+    isBuiltin: false,
     supportsVision: false,
     maxConcurrency: undefined,
     thinkingControl: defaultThinkingControl('generic', ''),

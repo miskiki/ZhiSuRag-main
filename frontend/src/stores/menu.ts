@@ -21,9 +21,10 @@ const createMenuChildren = () => reactive<MenuChild[]>([])
 
 export const useMenuStore = defineStore('menuStore', () => {
   const menuArr = reactive<MenuItem[]>([
+    { title: '', titleKey: 'menu.workbench', icon: 'home', path: 'workbench' },
     {
       title: '',
-      titleKey: 'menu.newChat',
+      titleKey: 'menu.chat',
       icon: 'prefixIcon',
       path: 'creatChat',
       childrenPath: 'chat',
@@ -43,6 +44,9 @@ export const useMenuStore = defineStore('menuStore', () => {
   const firstImageFiles = ref<any[]>([])
   const firstAttachmentFiles = ref<any[]>([])
   const prefillQuery = ref('')
+  // Bumped when the sidebar's 「开启新对话」 is pressed while already on the
+  // new-chat page; creatChat keys its input on it to reset local state.
+  const newChatNonce = ref(0)
 
   const applyMenuTranslations = () => {
     menuArr.forEach(item => {
@@ -133,6 +137,10 @@ export const useMenuStore = defineStore('menuStore', () => {
     firstAttachmentFiles.value = attachmentFiles
   }
 
+  const requestNewChat = () => {
+    newChatNonce.value += 1
+  }
+
   const setPrefillQuery = (q: string) => {
     prefillQuery.value = q
   }
@@ -153,6 +161,8 @@ export const useMenuStore = defineStore('menuStore', () => {
     firstImageFiles,
     firstAttachmentFiles,
     prefillQuery,
+    newChatNonce,
+    requestNewChat,
     clearMenuArr,
     updatemenuArr,
     updataMenuChildren,

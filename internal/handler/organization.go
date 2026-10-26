@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -167,8 +169,26 @@ func (h *OrganizationHandler) ListMyOrganizations(c *gin.Context) {
 	}
 
 	response := make([]types.OrganizationResponse, 0, len(orgs))
+	orgIDs := make([]string, 0, len(orgs))
 	for _, org := range orgs {
-		response = append(response, h.toOrgResponse(ctx, org, userID))
+		response = append(response, h.toOrgResponseBase(ctx, org, userID))
+		orgIDs = append(orgIDs, org.ID)
+	}
+	// One batch query supplies member counts + card previews for every space,
+	// instead of resolving each card's roster separately.
+	if membersByOrg, memberErr := h.orgService.ListTenantMembersByOrgIDs(ctx, orgIDs); memberErr != nil {
+		logger.Warnf(ctx, "ListTenantMembersByOrgIDs: %v", memberErr)
+		// Batch previews are best-effort; keep the counters correct even when
+		// the batch query fails by falling back to the single-org query.
+		for i := range response {
+			if members, err := h.orgService.ListTenantMembers(ctx, response[i].ID); err == nil {
+				applyOrganizationMemberSummary(&response[i], members, 0)
+			}
+		}
+	} else {
+		for i := range response {
+			applyOrganizationMemberSummary(&response[i], membersByOrg[response[i].ID], 5)
+		}
 	}
 
 	resp := types.ListOrganizationsResponse{
@@ -1760,7 +1780,7 @@ func (h *OrganizationHandler) SetSharedAgentDisabledByMe(c *gin.Context) {
 }
 
 // toOrgResponse converts an organization to response format
-func (h *OrganizationHandler) toOrgResponse(ctx context.Context, org *types.Organization, currentUserID string) types.OrganizationResponse {
+func (h *OrganizationHandler) toOrgResponseBase(ctx context.Context, org *types.Organization, currentUserID string) types.OrganizationResponse {
 	currentTenantID := types.MustTenantIDFromContext(ctx)
 	// Post-Plan-3 the canonical "is the caller the owner side?" check
 	// is tenant-based: org.OwnerTenantID is the pinned column; legacy
@@ -1787,11 +1807,6 @@ func (h *OrganizationHandler) toOrgResponse(ctx context.Context, org *types.Orga
 		InviteCodeValidityDays: org.InviteCodeValidityDays,
 		CreatedAt:              org.CreatedAt,
 		UpdatedAt:              org.UpdatedAt,
-	}
-
-	// Get member count (per-tenant)
-	if members, err := h.orgService.ListTenantMembers(ctx, org.ID); err == nil {
-		resp.MemberCount = len(members)
 	}
 
 	// Get shared knowledge base count for this organization
@@ -1828,6 +1843,76 @@ func (h *OrganizationHandler) toOrgResponse(ctx context.Context, org *types.Orga
 	}
 
 	return resp
+}
+
+// toOrgResponse is the single-org variant. It resolves the roster once and
+// fills both the count and the preview stack.
+func (h *OrganizationHandler) toOrgResponse(ctx context.Context, org *types.Organization, currentUserID string) types.OrganizationResponse {
+	resp := h.toOrgResponseBase(ctx, org, currentUserID)
+	if members, err := h.orgService.ListTenantMembers(ctx, org.ID); err == nil {
+		applyOrganizationMemberSummary(&resp, members, 5)
+	}
+	return resp
+}
+
+// applyOrganizationMemberSummary fills member_count and up to `limit` avatar
+// previews. Ordering is deterministic: role high→low, then newest join first.
+func applyOrganizationMemberSummary(
+	resp *types.OrganizationResponse, members []*types.OrganizationTenantMember, limit int,
+) {
+	if resp == nil {
+		return
+	}
+	resp.MemberCount = len(members)
+	if limit <= 0 || len(members) == 0 {
+		resp.MemberPreviews = []types.OrganizationMemberPreview{}
+		return
+	}
+	sorted := append([]*types.OrganizationTenantMember(nil), members...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		left, right := sorted[i], sorted[j]
+		if left == nil || right == nil {
+			return left != nil
+		}
+		if orgRoleRank(left.Role) != orgRoleRank(right.Role) {
+			return orgRoleRank(left.Role) > orgRoleRank(right.Role)
+		}
+		return orgMemberJoinedAt(left).After(orgMemberJoinedAt(right))
+	})
+	previews := make([]types.OrganizationMemberPreview, 0, limit)
+	for _, member := range sorted {
+		if member == nil || len(previews) >= limit {
+			continue
+		}
+		preview := types.OrganizationMemberPreview{TenantID: member.TenantID}
+		if member.RepresentativeUser != nil {
+			preview.Name = member.RepresentativeUser.Username
+			preview.Avatar = member.RepresentativeUser.Avatar
+		}
+		previews = append(previews, preview)
+	}
+	resp.MemberPreviews = previews
+}
+
+func orgRoleRank(role types.OrgMemberRole) int {
+	switch role {
+	case types.OrgRoleAdmin:
+		return 3
+	case types.OrgRoleEditor:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func orgMemberJoinedAt(member *types.OrganizationTenantMember) time.Time {
+	if member == nil {
+		return time.Time{}
+	}
+	if member.JoinedAt != nil {
+		return *member.JoinedAt
+	}
+	return member.CreatedAt
 }
 
 // SearchTenantsForInvite searches candidate tenants for inviting to organization.

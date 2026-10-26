@@ -216,6 +216,33 @@ func (r *organizationRepository) ListTenantMembersByTenantForOrgs(ctx context.Co
 	return out, nil
 }
 
+// ListTenantMembersByOrgIDs returns member rows grouped by organization for
+// the given org IDs. Used by the shared-space card list so one query (plus
+// GORM's single users preload) supplies member counts and avatar previews
+// instead of one query per card.
+func (r *organizationRepository) ListTenantMembersByOrgIDs(
+	ctx context.Context, orgIDs []string,
+) (map[string][]*types.OrganizationTenantMember, error) {
+	out := make(map[string][]*types.OrganizationTenantMember, len(orgIDs))
+	if len(orgIDs) == 0 {
+		return out, nil
+	}
+	var members []*types.OrganizationTenantMember
+	if err := r.db.WithContext(ctx).
+		Preload("RepresentativeUser").
+		Where("organization_id IN ?", orgIDs).
+		Order("created_at ASC").
+		Find(&members).Error; err != nil {
+		return nil, err
+	}
+	for _, m := range members {
+		if m != nil {
+			out[m.OrganizationID] = append(out[m.OrganizationID], m)
+		}
+	}
+	return out, nil
+}
+
 // CountTenantMembers counts the number of tenant members in an organization.
 func (r *organizationRepository) CountTenantMembers(ctx context.Context, orgID string) (int64, error) {
 	var count int64

@@ -11,6 +11,20 @@
     motto: 'Knowledge connects · Wisdom grows',
   },
   menu: {
+    workbench: 'Workbench',
+    chat: 'Chat',
+    startNewChat: 'Start new chat',
+    recentSessions: 'Recent chats',
+    viewAllSessions: 'View all ({n})',
+    allSessions: 'All chats',
+    loadMoreSessions: 'Load more',
+    allSessionsEnd: 'All chats loaded',
+    storage: {
+      title: 'Storage',
+      unlimited: 'Unlimited',
+      used: 'Used {used}',
+      usedOf: '{used} / {quota}'
+    },
     knowledgeBase: 'Knowledge Base',
     agents: 'Agents',
     organizations: 'Shared Spaces',
@@ -124,6 +138,7 @@
     },
     tenantModels: {
       needChatModelFirst: 'Add a chat model (KnowledgeQA) before creating an agent.',
+      needChatModelFirstNoPermission: 'This workspace has no chat model yet. Models are managed by the system administrator — ask them to share a model, then create your agent.',
       steps: {
         intro: {
           title: 'Configure models first',
@@ -1373,7 +1388,8 @@
     },
     roleDenied: {
       title: 'Insufficient permissions',
-      desc: 'Your role can\'t access this settings page. Ask an admin of this workspace to grant the required role.'
+      desc: 'Your role can\'t access this settings page. Ask an admin of this workspace to grant the required role.',
+      modelsDesc: 'Model access is managed by the system administrator. You can pick any already shared model in agents, chats and knowledge bases; to add a new one, ask the system administrator to share it.'
     },
     capabilityUnavailable: 'This feature is not supported by the current deployment. You have been returned to an available page.',
     platformManagedReadOnly: 'Platform-managed configuration: models, data & extensions, and retrieval parameters are managed by the system administrator. You have read-only access.',
@@ -4093,10 +4109,78 @@
       testFailed: 'Test failed'
     }
   },
+  workbench: {
+    greeting: 'Hello, {name}',
+    greetingAnonymous: 'Hello',
+    subtitle: 'A new day, starting with a good question.',
+    loadFailed: 'Could not load the workbench. Please try again.',
+    retry: 'Retry',
+    stale: 'Showing cached data. Refresh to update.',
+    hero: {
+      title: 'Let knowledge flow, let ideas grow.',
+      subtitle: 'Connect everything you have accumulated and turn scattered information into answers you can reach.',
+      explore: 'Start exploring',
+      manage: 'Manage knowledge bases'
+    },
+    stats: {
+      ariaLabel: 'Workspace overview',
+      knowledgeBases: 'Knowledge bases',
+      documents: 'Documents',
+      agents: 'Agents',
+      spaces: 'Shared spaces'
+    },
+    knowledge: {
+      title: 'Continue exploring',
+      viewAll: 'All knowledge bases',
+      noDescription: 'No description yet',
+      itemCount: '{n} documents',
+      emptyTitle: 'No knowledge bases yet',
+      emptyDesc: 'Create your first knowledge base and start accumulating.',
+      create: 'Create knowledge base',
+      openList: 'Open knowledge bases'
+    },
+    agents: {
+      title: 'Your intelligent partners',
+      viewAll: 'All agents',
+      builtin: 'Built-in agent',
+      custom: 'Custom agent',
+      emptyTitle: 'No agents yet',
+      emptyDesc: 'Create an agent by combining knowledge, prompts and tools.',
+      openList: 'Open agents'
+    },
+    activity: {
+      title: 'Space activity',
+      today: 'Today',
+      recent: 'Recent',
+      someone: 'A member',
+      empty: 'No activity yet. Create a knowledge base, upload documents or invite members and recent collaboration will appear here.',
+      kbCreated: '{actor} created knowledge base “{name}”',
+      documentAdded: '{actor} added {count} documents to “{name}”',
+      kbShared: '{actor} shared “{name}” to “{org}”',
+      agentCreated: '{actor} created agent “{name}”',
+      memberJoined: '{actor} invited {name} to the workspace',
+      fallback: 'New collaboration activity in this space'
+    },
+    tip: {
+      title: 'A little inspiration',
+      text: 'Good answers start with good questions. Add context and goals so the assistant understands you better.',
+      action: 'Try a prompt',
+      prompt: 'Help me turn an idea into a clear action plan'
+    },
+    footer: { motto: 'Knowledge as the pivot · Wisdom as the source' },
+    time: {
+      justNow: 'just now',
+      minutesAgo: '{n} min ago',
+      hoursAgo: '{n} hr ago',
+      yesterday: 'yesterday',
+      daysAgo: '{n} days ago'
+    }
+  },
   model: {
     modelName: 'Model Name',
     defaultTag: 'Default',
     addModelInSettings: 'Go to global settings to add models',
+    contactAdminForSharedModel: 'No models available — ask the system administrator to share one',
     loadFailed: 'Failed to load model list',
     selectModelPlaceholder: 'Select a model',
     searchPlaceholder: 'Search models...',
@@ -4108,6 +4192,12 @@
       sectionSource: 'Source',
       sectionProvider: 'Provider Settings',
       sectionAdvanced: 'Advanced Options',
+      sectionSharing: 'Sharing & Default',
+      shareAllSpacesLabel: 'Share with all workspaces',
+      shareAllSpacesDesc: 'When enabled, members of every workspace can select this model directly — no Base URL or API key needed.',
+      shareAllSpacesLockedHint: 'Before turning sharing off, make sure no other workspace still uses this model; the system refuses to un-share while it is referenced.',
+      setDefaultLabel: 'Set as default model',
+      setDefaultDesc: 'Pre-select this model when creating agents and knowledge bases. Only one default per type is kept in a workspace.',
       sourceLabel: 'Model Source',
       sourceLocal: 'Ollama',
       sourceRemote: 'API',
@@ -4919,10 +5009,86 @@
     emptyDesc: 'Create a shared space or join an existing one with an invite code',
     createdByMe: 'Created by me',
     joinedByMe: 'Joined',
+    card: {
+      members: '{count} members',
+      membersWithLimit: '{count} / {limit} members',
+      full: 'Full',
+      manage: 'Manage',
+      inviteStatus: {
+        approval: 'Approval required',
+        search: 'Searchable',
+        invite: 'Invite only'
+      }
+    },
+    collab: {
+      title: 'One space, one team',
+      desc: 'Share knowledge bases and reuse agents so every team effort counts.',
+      action: 'How collaboration works',
+      dialogTitle: 'How collaboration connects',
+      intro: 'Managers and members connect, join and collaborate in these ways:',
+      inviteTitle: 'Invite link / code',
+      inviteDesc: 'Owners or admins copy the invite code or link from the space card Manage → space settings invite section; the other side opens the link or enters the code to request access.',
+      addMemberTitle: 'Add a member workspace',
+      addMemberDesc: 'Admins can search for a workspace in Member management and add it directly.',
+      searchTitle: 'Join by search',
+      searchDesc: 'When a space is searchable, others can find it in Join space and submit a request.',
+      approvalTitle: 'Join approval',
+      approvalDesc: 'When approval is required, admins approve or reject requests in Join requests; otherwise access is granted immediately.',
+      rolesTitle: 'Roles and permissions',
+      rolesDesc: 'Admins manage the space and members, editors maintain shared content, viewers can browse.',
+      manageTitle: 'Member management',
+      manageDesc: 'Admins can change roles, remove members and copy invite details; the member cap follows the space settings.',
+      join: 'Go to Join space',
+      close: 'Got it'
+    },
     emptyCreated: 'You have not created any shared space yet',
     emptyCreatedDesc: 'Click "Create Shared Space" to create a new one',
     emptyJoined: 'You have not joined any shared space yet',
     emptyJoinedDesc: 'Join an existing shared space with an invite code',
+    personalWorkspace: {
+      sectionTitle: 'My workspace',
+      tag: 'Personal workspace',
+      moreSettings: 'More workspace settings',
+      addedToSpace: 'Member added to this workspace'
+    },
+    spaceDetail: {
+      back: 'All shared spaces',
+      knowledge: 'Knowledge bases',
+      agents: 'Agents',
+      members: 'Members',
+      invite: 'Invite members',
+      manage: 'Manage space',
+      manageShares: 'Manage shares',
+      useAgent: 'Use in chat',
+      fromAgent: 'From agent “{name}”',
+      itemCount: '{n} documents',
+      joinedAt: 'Joined {date}',
+      emptyKnowledgeTitle: 'No shared knowledge bases yet',
+      emptyKnowledgeDesc: 'Knowledge bases shared into this space will appear here.',
+      emptyAgentsTitle: 'No shared agents yet',
+      emptyAgentsDesc: 'Agents shared by their source workspace can be used here.',
+      emptyMembersTitle: 'No members yet',
+      emptyMembersDesc: 'Invite another workspace and its members will appear here.',
+      loadFailed: 'Could not load this space. Please try again.',
+      notFound: 'This space does not exist, or you are not a member of it.',
+      retry: 'Retry',
+      agentDisabled: 'Disabled',
+      inviteDialog: {
+        noCode: 'No active invite code. Refresh to generate one.',
+        expiredHint: 'This invite code has expired. Refresh it before sharing.',
+        more: 'More invite settings'
+      },
+      sharesDialog: {
+        title: 'Manage shares',
+        addTip: 'Need to share more? Choose “Share to shared space” in the knowledge base or agent settings.',
+        refresh: 'Refresh',
+        emptyKbTitle: 'No shared knowledge bases yet',
+        emptyKbDesc: 'Knowledge base owners can share one into this space from its settings.',
+        emptyAgentTitle: 'No shared agents yet',
+        emptyAgentDesc: 'Agent owners can share one into this space from its settings.',
+        summary: '{kb} knowledge bases · {agents} agents'
+      }
+    },
     role: {
       admin: 'Admin',
       editor: 'Editor',

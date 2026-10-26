@@ -19,9 +19,19 @@
 
 ## 如何添加内置模型
 
-ZhiShu 支持两种方式添加内置模型：**推荐**使用 YAML 声明式配置（自动幂等下发），保留 SQL 直插作为兼容路径。
+ZhiShu 支持三种方式添加内置模型：**日常运行时接入推荐**在管理界面打开「共享到所有空间」；**随部署下发**推荐使用 YAML 声明式配置（自动幂等下发）；保留 SQL 直插作为兼容路径。
 
-### 方式一（推荐）：YAML 配置文件
+### 方式一（推荐）：管理界面开启共享
+
+系统管理员在「设置 → 模型管理」新建或编辑模型时，打开「共享到所有空间」并保存，该行的 `is_builtin` 即为 `true`，所有空间无需额外配置即可直接选用，不需要各自填写 Base URL / API Key。
+
+- 该开关仅系统管理员可见、可改；普通空间成员与空间管理员只能选用。
+- 取消共享时，如果其他空间的智能体或知识库仍在引用该模型，后端会拒绝操作，避免运行时出现 “model not found”。
+- 同一弹窗里的「设为默认模型」决定新建智能体 / 知识库时预选哪一个；空间自己的默认优先于共享模型的默认。
+
+> YAML 适合随部署一起下发的模型清单；界面共享适合日常运行时接入，两者的 `is_builtin` 语义一致。
+
+### 方式二（推荐用于部署下发）：YAML 配置文件
 
 #### 文件位置
 
@@ -165,7 +175,7 @@ services:
 
 仓库提供了 `config/builtin_models.yaml.example` 作为起点，复制为 `config/builtin_models.yaml` 后按需修改。
 
-### 方式二：直接 SQL 插入
+### 方式三：直接 SQL 插入
 
 支持的 provider：`generic`（自定义）、`openai`、`aliyun`、`zhipu`、`volcengine`、`hunyuan`、`deepseek`、`minimax`、`mimo`、`siliconflow`、`jina`、`openrouter`、`requesty`、`gemini`、`modelscope`、`moonshot`、`qianfan`、`qiniu`、`longcat`、`gpustack`
 

@@ -27,15 +27,27 @@
         </div>
       </t-option>
       
-      <!-- 添加模型选项（在底部） -->
+      <!-- 添加模型选项（在底部）。非系统管理员没有模型管理权限，改为
+           说明如何获得可选用模型，避免点进一个无权限页面。 -->
       <t-option
-        v-if="!disabled"
+        v-if="!disabled && isSystemAdmin"
         value="__add_model__"
         class="add-model-option"
       >
         <div class="model-option add">
           <t-icon name="add" class="add-icon" />
           <span class="model-name">{{ $t('model.addModelInSettings') }}</span>
+        </div>
+      </t-option>
+      <t-option
+        v-else-if="!disabled && models.length === 0"
+        value="__contact_admin__"
+        disabled
+        class="add-model-option"
+      >
+        <div class="model-option contact">
+          <t-icon name="help-circle" class="add-icon" />
+          <span class="model-name">{{ $t('model.contactAdminForSharedModel') }}</span>
         </div>
       </t-option>
     </t-select>
@@ -48,6 +60,7 @@ import { listModels, type ModelConfig } from '@/api/model'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import { filterModelsByType } from './modelSelectorFilter'
+import { useAuthStore } from '@/stores/auth'
 
 interface Props {
   modelType: 'KnowledgeQA' | 'Embedding' | 'Rerank' | 'VLLM' | 'ASR'
@@ -75,6 +88,8 @@ const emit = defineEmits<{
 const models = ref<ModelConfig[]>([])
 const loading = ref(false)
 const { t } = useI18n()
+const authStore = useAuthStore()
+const isSystemAdmin = computed(() => authStore.isSystemAdmin)
 
 const placeholderText = computed(() => {
   return props.placeholder || t('model.selectModelPlaceholder')
@@ -129,6 +144,8 @@ const handleModelChange = (value?: string) => {
     emit('add-model')
     return
   }
+  // 非管理员的提示项不可选；兜底忽略，避免把占位值写进选中项。
+  if (value === '__contact_admin__') return
   emit('update:selectedModelId', value || '')
 }
 
@@ -188,6 +205,16 @@ onMounted(() => {
     .model-name {
       color: var(--td-brand-color);
       font-weight: 500;
+    }
+  }
+
+  &.contact {
+    .model-name {
+      color: var(--td-text-color-placeholder);
+      white-space: normal;
+    }
+    .add-icon {
+      color: var(--td-text-color-placeholder);
     }
   }
 }

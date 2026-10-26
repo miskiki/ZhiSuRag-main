@@ -1,5 +1,12 @@
 import { get, post, put, del } from '@/utils/request'
 
+/** Compact member preview rendered on a shared-space card. */
+export interface OrganizationMemberPreview {
+  tenant_id: number
+  name: string
+  avatar?: string
+}
+
 // Organization types
 export interface Organization {
   id: string
@@ -24,6 +31,8 @@ export interface Organization {
   /** Max members; 0 = unlimited */
   member_limit?: number
   member_count?: number
+  /** Up to five member-workspace representatives for the card avatar stack. */
+  member_previews?: OrganizationMemberPreview[]
   share_count?: number
   agent_share_count?: number
   pending_join_request_count?: number
@@ -109,6 +118,8 @@ export interface SourceFromAgentInfo {
 /** Item from GET /organizations/:id/shared-knowledge-bases (space-scoped list including mine and agent-carried) */
 export type OrganizationSharedKnowledgeBaseItem = SharedKnowledgeBase & {
   is_mine: boolean
+  /** Effective permission for the caller in the space view, when provided. */
+  my_permission?: 'admin' | 'editor' | 'viewer'
   /** Present when the KB is from a shared agent's config (not directly shared to the space) */
   source_from_agent?: SourceFromAgentInfo
 }
@@ -315,6 +326,13 @@ export interface SharedAgentInfo {
   web_search_ready: boolean
   /** 当前用户是否已停用该共享智能体（仅影响本人对话下拉显示） */
   disabled_by_me?: boolean
+  /** Agent scope summary for list display (space view) */
+  scope_kb?: string
+  scope_kb_count?: number
+  scope_web_search?: boolean
+  scope_mcp?: string
+  scope_mcp_count?: number
+  agent_avatar?: string
 }
 
 /** Item from GET /organizations/:id/shared-agents (space-scoped list including mine) */

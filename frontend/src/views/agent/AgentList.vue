@@ -1542,8 +1542,14 @@ const openCreateModal = () => {
 // 创建智能体
 const handleCreateAgent = () => {
   if (!isReadyForAgent.value) {
-    MessagePlugin.warning(t('contextualGuide.tenantModels.needChatModelFirst'))
-    uiStore.openSettings('models')
+    // 模型由系统管理员统一接入：非管理员打开模型设置只会看到无权限页，
+    // 直接告诉他该找谁解决。
+    if (authStore.isSystemAdmin) {
+      MessagePlugin.warning(t('contextualGuide.tenantModels.needChatModelFirst'))
+      uiStore.openSettings('models')
+    } else {
+      MessagePlugin.info(t('contextualGuide.tenantModels.needChatModelFirstNoPermission'))
+    }
     return
   }
   markContextualGuideDone('agentList')

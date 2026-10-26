@@ -175,10 +175,10 @@
           </div>
           <div class="setting-control">
             <div class="usage-control">
-              <span class="usage-text">{{ getUsagePercentage() }}%</span>
+              <span class="usage-text">{{ usagePercentage }}%</span>
               <!-- t-progress: theme = 形态（line/plump/circle）；颜色用 status -->
-              <t-progress :percentage="getUsagePercentage()" :show-info="false" size="small"
-                :status="getUsagePercentage() > 80 ? 'warning' : 'success'" style="flex: 1;" />
+              <t-progress :percentage="usagePercentage" :show-info="false" size="small"
+                :status="usagePercentage > 80 ? 'warning' : 'success'" style="flex: 1;" />
             </div>
           </div>
         </div>
@@ -251,6 +251,7 @@ import {
 } from '@/api/tenant/members'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
+import { formatBytes, getUsagePercentage } from '@/utils/storage'
 import { useRoleLabel, useHomeTenant } from '@/composables/useRoleLabel'
 import {
   navigateAfterTenantSwitch,
@@ -648,25 +649,9 @@ const formatDate = (dateStr: string | undefined) => {
   }
 }
 
-const formatBytes = (bytes: number) => {
-  if (bytes === 0) return '0 B'
-
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
-}
-
-const getUsagePercentage = () => {
-  if (!tenantInfo.value?.storage_quota || tenantInfo.value.storage_quota === 0) {
-    return 0
-  }
-
-  const used = tenantInfo.value.storage_used || 0
-  const percentage = (used / tenantInfo.value.storage_quota) * 100
-  return Math.min(Math.round(percentage * 100) / 100, 100)
-}
+const usagePercentage = computed(() =>
+  getUsagePercentage(tenantInfo.value?.storage_used || 0, tenantInfo.value?.storage_quota || 0),
+)
 
 // Lifecycle
 onMounted(() => {

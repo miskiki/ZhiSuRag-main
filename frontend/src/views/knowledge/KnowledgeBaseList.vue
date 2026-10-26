@@ -798,6 +798,7 @@ import ShareKnowledgeBaseDialog from '@/components/ShareKnowledgeBaseDialog.vue'
 import ListSpaceSidebar from '@/components/ListSpaceSidebar.vue'
 import ResourceOriginBadge from '@/components/ResourceOriginBadge.vue'
 import { shouldShowResourceOriginBadge } from '@/utils/card-list-badge'
+import { notifyStorageChanged } from '@/utils/storageEvents'
 import ContextualGuide from '@/components/ContextualGuide.vue'
 import { isContextualGuideDone, markContextualGuideDone } from '@/config/contextualGuides'
 import { useTenantModelReadiness } from '@/composables/useTenantModelReadiness'
@@ -1539,6 +1540,7 @@ const confirmDelete = () => {
   deleteKnowledgeBase(deletingKb.value.id).then((res: any) => {
     if (res.success) {
       MessagePlugin.success(t('knowledgeList.messages.deleted'))
+      notifyStorageChanged()
       deleteVisible.value = false
       deletingKb.value = null
       fetchList(true)

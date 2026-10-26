@@ -1,13 +1,9 @@
 <template>
   <div class="tenant-selector" ref="selectorRef">
     <div class="tenant-trigger" @click="toggleDropdown">
-      <div class="tenant-info">
-        <div class="tenant-label">{{ $t('tenant.currentTenant') }}</div>
-        <div class="tenant-name-row">
-          <span class="tenant-name">{{ currentTenantName }}</span>
-          <t-icon name="swap" class="tenant-switch-icon" />
-        </div>
-      </div>
+      <span class="tenant-trigger-mark" aria-hidden="true"><t-icon name="system-sum" size="15px" /></span>
+      <span class="tenant-trigger-name" :title="currentTenantName">{{ currentTenantName }}</span>
+      <t-icon name="chevron-down" class="tenant-switch-icon" />
     </div>
 
     <Transition name="dropdown">
@@ -319,52 +315,48 @@ onUnmounted(() => {
 .tenant-trigger {
   display: flex;
   align-items: center;
+  gap: 9px;
   padding: 10px 12px;
+  border: 1px solid var(--wy-line, var(--td-component-stroke));
   border-radius: 8px;
+  background: color-mix(in srgb, var(--wy-panel, var(--td-bg-color-container)) 72%, transparent);
   cursor: pointer;
-  transition: all 0.2s;
-  background: var(--td-bg-color-secondarycontainer);
-  border: .5px solid var(--td-component-stroke);
+  transition: border-color 0.2s, background 0.2s;
 
   &:hover {
-    background: var(--td-bg-color-container-hover);
-    border-color: var(--td-component-border);
+    border-color: var(--wy-accent, var(--td-brand-color));
+    background: var(--wy-panel, var(--td-bg-color-container));
   }
 }
 
-.tenant-info {
+.tenant-trigger-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--wy-soft, var(--td-brand-color-light));
+  color: var(--wy-accent, var(--td-brand-color));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tenant-trigger-name {
   flex: 1;
   min-width: 0;
-}
-
-.tenant-label {
-  font-size: 11px;
-  color: var(--td-text-color-placeholder);
-  margin-bottom: 2px;
-  font-weight: 500;
-}
-
-.tenant-name-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tenant-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--td-text-color-primary);
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--wy-sub, var(--td-text-color-secondary));
+  font-size: 12px;
   text-overflow: ellipsis;
-  flex: 1;
+  white-space: nowrap;
 }
 
 .tenant-switch-icon {
-  font-size: 14px;
-  color: var(--td-brand-color);
   flex-shrink: 0;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--wy-muted, var(--td-text-color-placeholder));
 }
 
 .tenant-overlay {

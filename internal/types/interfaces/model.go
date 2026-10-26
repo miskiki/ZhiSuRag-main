@@ -46,6 +46,16 @@ type ModelService interface {
 	GetASRModel(ctx context.Context, modelId string) (asr.ASR, error)
 }
 
+// ModelSharingService is the optional capability handlers use to toggle the
+// platform-wide is_builtin flag. Kept separate from ModelService so existing
+// test doubles do not need to implement it.
+type ModelSharingService interface {
+	// SetModelSharing toggles the platform-wide is_builtin flag. System
+	// administrators only; un-sharing is refused while other workspaces
+	// still reference the model.
+	SetModelSharing(ctx context.Context, id string, shared bool) (*types.Model, error)
+}
+
 // ModelRepository defines the model repository interface
 type ModelRepository interface {
 	// Create creates a model
@@ -66,4 +76,10 @@ type ModelRepository interface {
 	// ClearDefaultByType clears the default flag for all models of a specific type
 	// optionally excluding a specific model ID.
 	ClearDefaultByType(ctx context.Context, tenantID uint, modelType types.ModelType, excludeID string) error
+	// CountReferences counts KBs and custom agents in workspaces other than
+	// excludeTenantID that bind this model. Used to refuse un-sharing a
+	// builtin model that other workspaces still depend on.
+	CountReferences(
+		ctx context.Context, modelID string, excludeTenantID uint64,
+	) (kbCount int64, agentCount int64, err error)
 }

@@ -93,11 +93,50 @@ func (s *modelService) resolveWeKnoraCloudCredentials(ctx context.Context, param
 	return
 }
 
+// applyDefaultSelection keeps at most one default model per (workspace, type).
+// An explicit is_default=true clears its siblings; on creation, a model also
+// becomes the default when the workspace has none yet, so the agent/KB pickers
+// have something to pre-select instead of always falling back to list order.
+func (s *modelService) applyDefaultSelection(
+	ctx context.Context, model *types.Model, previous *types.Model,
+) error {
+	if model.IsDefault {
+		return s.repo.ClearDefaultByType(ctx, uint(model.TenantID), model.Type, model.ID)
+	}
+	if previous != nil {
+		// The caller explicitly turned the default flag off — respect it.
+		return nil
+	}
+
+	existing, err := s.repo.List(ctx, model.TenantID, model.Type, "")
+	if err != nil {
+		return err
+	}
+	for _, m := range existing {
+		if m.TenantID == model.TenantID && m.IsDefault && m.ID != model.ID {
+			return nil
+		}
+	}
+	model.IsDefault = true
+	return nil
+}
+
 // CreateModel creates a new model in the repository
 // For local models, it initiates an asynchronous download process
 // Remote models are immediately set to active status
 func (s *modelService) CreateModel(ctx context.Context, model *types.Model) error {
 	logger.Infof(ctx, "Creating model: %s, type: %s, source: %s", model.Name, model.Type, model.Source)
+
+	// Sharing a model with every workspace is a platform-level decision; the
+	// HTTP routes are SystemAdmin-only, but keep the check at the service
+	// boundary so any future caller cannot bypass it.
+	if model.IsBuiltin && !types.IsSystemAdminFromContext(ctx) {
+		return apperrors.NewForbiddenError("only system administrators can share a model with all workspaces")
+	}
+
+	if err := s.applyDefaultSelection(ctx, model, nil); err != nil {
+		return err
+	}
 
 	// Handle remote models (e.g., OpenAI, Azure)
 	if model.Source == types.ModelSourceRemote {
@@ -233,21 +272,38 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 	tenantID := types.MustTenantIDFromContext(ctx)
 	existingModel, err := s.repo.GetByID(ctx, tenantID, model.ID)
 	if err != nil {
-		logger.ErrorWithFields(ctx, err, map[string]interface{}{
-			"model_id": model.ID,
-		})
+		logger.ErrorWithFields(ctx, err, map[string]interface{}{"model_id": model.ID})
 		return err
 	}
-	if existingModel != nil && existingModel.IsBuiltin {
-		if !types.IsSystemAdminFromContext(ctx) {
-			logger.Warnf(ctx, "Non-system-admin attempted to update builtin model: %s", model.ID)
-			return apperrors.NewForbiddenError("only system administrators can update builtin models")
-		}
+	if existingModel == nil {
+		return ErrModelNotFound
+	}
+
+	existingBuiltin := existingModel.IsBuiltin
+	if existingBuiltin && !types.IsSystemAdminFromContext(ctx) {
+		logger.Warnf(ctx, "Non-system-admin attempted to update builtin model: %s", model.ID)
+		return apperrors.NewForbiddenError("only system administrators can update builtin models")
+	}
+
+	// Never let a caller retarget the row to another workspace, and keep
+	// omitted type/source from blanking a working configuration. Sharing is
+	// changed through SetModelSharing only, so a partial update cannot flip it.
+	model.TenantID = existingModel.TenantID
+	model.IsBuiltin = existingModel.IsBuiltin
+	if model.Type == "" {
+		model.Type = existingModel.Type
+	}
+	if model.Source == "" {
+		model.Source = existingModel.Source
+	}
+	if existingBuiltin {
 		// A UI edit is an explicit runtime override. Clear YAML ownership so
 		// the startup reconciler does not silently replace the saved values.
-		model.TenantID = existingModel.TenantID
-		model.IsBuiltin = true
 		model.ManagedBy = ""
+	}
+
+	if err := s.applyDefaultSelection(ctx, model, existingModel); err != nil {
+		return err
 	}
 
 	// Update model in repository
@@ -262,6 +318,54 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 
 	logger.Infof(ctx, "Model updated successfully: %s", model.ID)
 	return nil
+}
+
+// SetModelSharing toggles the platform-wide is_builtin flag, which is what
+// makes a model visible to (and usable from) every workspace. Kept separate
+// from UpdateModel so a partial update can never flip sharing by accident.
+// Un-sharing is refused while other workspaces still bind the model, because
+// their agents/KBs would start failing with "model not found".
+func (s *modelService) SetModelSharing(
+	ctx context.Context, id string, shared bool,
+) (*types.Model, error) {
+	if !types.IsSystemAdminFromContext(ctx) {
+		return nil, apperrors.NewForbiddenError(
+			"only system administrators can change model sharing")
+	}
+
+	tenantID := types.MustTenantIDFromContext(ctx)
+	existing, err := s.repo.GetByID(ctx, tenantID, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil {
+		return nil, ErrModelNotFound
+	}
+	if existing.IsBuiltin == shared {
+		return existing, nil
+	}
+	if !shared {
+		kbCount, agentCount, countErr := s.repo.CountReferences(ctx, id, existing.TenantID)
+		if countErr != nil {
+			return nil, countErr
+		}
+		if kbCount > 0 || agentCount > 0 {
+			return nil, apperrors.NewBadRequestError(
+				"model is still used by other workspaces; stop sharing is not allowed")
+		}
+	}
+
+	existing.IsBuiltin = shared
+	if shared {
+		// A runtime-created shared model is not YAML-owned; never let the
+		// startup reconciler claim it.
+		existing.ManagedBy = ""
+	}
+	if err := s.repo.Update(ctx, existing); err != nil {
+		return nil, err
+	}
+	logger.Infof(ctx, "Model sharing updated: id=%s shared=%v", id, shared)
+	return existing, nil
 }
 
 // UpdateModelCredentials writes one or more credential fields on the model's

@@ -49,6 +49,12 @@ type CreateModelRequest struct {
 	Source      types.ModelSource     `json:"source"      binding:"required"`
 	Description string                `json:"description"`
 	Parameters  types.ModelParameters `json:"parameters"  binding:"required"`
+	// IsDefault marks this model as the default for its type inside the
+	// caller's workspace (and as the platform-wide fallback when shared).
+	IsDefault bool `json:"is_default"`
+	// IsBuiltin shares the model with every workspace. Routes are
+	// SystemAdmin-only; the service enforces the same rule again.
+	IsBuiltin bool `json:"is_builtin"`
 }
 
 // CreateModel godoc
@@ -101,9 +107,15 @@ func (h *ModelHandler) CreateModel(c *gin.Context) {
 		Source:      req.Source,
 		Description: secutils.SanitizeForLog(req.Description),
 		Parameters:  req.Parameters,
+		IsDefault:   req.IsDefault,
+		IsBuiltin:   req.IsBuiltin,
 	}
 
 	if err := h.service.CreateModel(ctx, model); err != nil {
+		if appErr, ok := errors.IsAppError(err); ok {
+			c.Error(appErr)
+			return
+		}
 		logger.ErrorWithFields(ctx, err, nil)
 		c.Error(errors.NewInternalServerError(err.Error()))
 		return
@@ -530,6 +542,9 @@ type UpdateModelRequest struct {
 	Parameters  types.ModelParameters `json:"parameters"`
 	Source      types.ModelSource     `json:"source"`
 	Type        types.ModelType       `json:"type"`
+	// Pointer so an omitted field keeps the stored value instead of clearing it.
+	IsDefault *bool `json:"is_default"`
+	IsBuiltin *bool `json:"is_builtin"`
 }
 
 // UpdateModel godoc
@@ -575,6 +590,33 @@ func (h *ModelHandler) UpdateModel(c *gin.Context) {
 		logger.ErrorWithFields(ctx, err, nil)
 		c.Error(errors.NewInternalServerError(err.Error()))
 		return
+	}
+
+	// Sharing is a dedicated operation so a partial edit can never flip it.
+	// Applied before the field update: if un-sharing is refused because other
+	// workspaces still use the model, nothing else is persisted either.
+	if req.IsBuiltin != nil && *req.IsBuiltin != model.IsBuiltin {
+		sharingService, ok := h.service.(interfaces.ModelSharingService)
+		if !ok {
+			logger.Error(ctx, "model service does not support sharing updates")
+			c.Error(errors.NewInternalServerError("model sharing is unavailable"))
+			return
+		}
+		shared, shareErr := sharingService.SetModelSharing(ctx, id, *req.IsBuiltin)
+		if shareErr != nil {
+			if shareErr == service.ErrModelNotFound {
+				c.Error(errors.NewNotFoundError("Model not found"))
+				return
+			}
+			if appErr, ok := errors.IsAppError(shareErr); ok {
+				c.Error(appErr)
+				return
+			}
+			logger.ErrorWithFields(ctx, shareErr, nil)
+			c.Error(errors.NewInternalServerError(shareErr.Error()))
+			return
+		}
+		model.IsBuiltin = shared.IsBuiltin
 	}
 
 	// Update model fields if they are provided in the request
@@ -627,6 +669,9 @@ func (h *ModelHandler) UpdateModel(c *gin.Context) {
 
 	model.Source = req.Source
 	model.Type = req.Type
+	if req.IsDefault != nil {
+		model.IsDefault = *req.IsDefault
+	}
 
 	logger.Infof(ctx, "Updating model, ID: %s, Name: %s", id, model.Name)
 	if err := h.service.UpdateModel(ctx, model); err != nil {

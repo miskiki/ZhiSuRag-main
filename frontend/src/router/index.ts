@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { DEFAULT_PLATFORM_LANDING } from '@/config/routes'
 import type { RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
@@ -48,7 +49,7 @@ const router = createRouter({
   routes: [
     {
       path: "/",
-      redirect: "/platform/knowledge-bases",
+      redirect: DEFAULT_PLATFORM_LANDING,
     },
     {
       path: "/login",
@@ -96,7 +97,7 @@ const router = createRouter({
     {
       path: "/platform",
       name: "Platform",
-      redirect: "/platform/knowledge-bases",
+      redirect: DEFAULT_PLATFORM_LANDING,
       component: () => import("../views/platform/index.vue"),
       meta: { requiresInit: true, requiresAuth: true },
       children: [
@@ -108,6 +109,12 @@ const router = createRouter({
           path: "settings",
           name: "settings",
           component: () => import("../views/settings/Settings.vue"),
+          meta: { requiresInit: true, requiresAuth: true }
+        },
+        {
+          path: "workbench",
+          name: "workbench",
+          component: () => import("../views/workbench/WorkbenchPage.vue"),
           meta: { requiresInit: true, requiresAuth: true }
         },
         {
@@ -178,6 +185,12 @@ const router = createRouter({
           path: "organizations",
           name: "organizationList",
           component: () => import("../views/organization/OrganizationList.vue"),
+          meta: { requiresInit: true, requiresAuth: true, requiredCapability: 'organizations' }
+        },
+        {
+          path: "organizations/:id",
+          name: "organizationDetail",
+          component: () => import("../views/organization/OrganizationDetail.vue"),
           meta: { requiresInit: true, requiresAuth: true, requiredCapability: 'organizations' }
         },
         // Compatibility redirects for /platform/system/* URLs. System
@@ -341,7 +354,7 @@ router.beforeEach(async (to, from, next) => {
       }
     }
     if (authStore.hasValidTenant) {
-      next('/platform/knowledge-bases')
+      next(DEFAULT_PLATFORM_LANDING)
     } else {
       next()
     }
@@ -352,7 +365,7 @@ router.beforeEach(async (to, from, next) => {
   if (to.meta.requiresAuth === false || to.meta.requiresInit === false) {
     // 如果已登录用户访问登录页面，重定向到知识库列表页面
     if (to.path === '/login' && authStore.isLoggedIn) {
-      next(authStore.hasValidTenant ? '/platform/knowledge-bases' : '/onboarding/workspace')
+      next(authStore.hasValidTenant ? DEFAULT_PLATFORM_LANDING : '/onboarding/workspace')
       return
     }
     next()
@@ -405,7 +418,7 @@ router.beforeEach(async (to, from, next) => {
   const requiredCapability = to.meta.requiredCapability as DeploymentCapabilityKey | undefined
   if (requiredCapability && !deploymentCapabilities.isSupported(requiredCapability)) {
     MessagePlugin.warning(i18n.global.t('settings.capabilityUnavailable'))
-    next('/platform/knowledge-bases')
+    next(DEFAULT_PLATFORM_LANDING)
     return
   }
 
@@ -415,7 +428,7 @@ router.beforeEach(async (to, from, next) => {
   // the bounce. This is UI-only; the server enforces the real check.
   if (to.meta.requiresSystemAdmin === true) {
     if (!authStore.isSystemAdmin) {
-      next('/platform/knowledge-bases')
+      next(DEFAULT_PLATFORM_LANDING)
       return
     }
   }

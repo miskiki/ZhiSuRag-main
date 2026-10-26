@@ -40,19 +40,24 @@ const uiStore = useUIStore()
 const active = ref(false)
 let settingsOpenedByGuide = false
 
-const steps: SpotlightGuideStep[] = [
+const steps = computed<SpotlightGuideStep[]>(() => [
   { key: 'intro' },
   {
     key: 'addModel',
-    target: '[data-guide="settings-add-model"], [data-guide="settings-models"]',
+    // 非系统管理员没有模型管理页入口，不设目标 → 以居中说明卡片展示，
+    // 而不是把他送进一个“无权限”页面。
+    target: canManageModels.value
+      ? '[data-guide="settings-add-model"], [data-guide="settings-models"]'
+      : undefined,
     placement: 'left',
     before: () => {
+      if (!canManageModels.value) return
       uiStore.openSettings('models')
       settingsOpenedByGuide = true
     },
   },
   { key: 'done' },
-]
+])
 
 let openTimer: ReturnType<typeof setTimeout> | null = null
 

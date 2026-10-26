@@ -6,6 +6,7 @@
                 <div class="wenyuan-breadcrumb">
                     <span>智枢文渊</span><span aria-hidden="true">/</span>
                     <span class="wenyuan-breadcrumb-current">{{
+                        route.name === 'workbench' ? $t('menu.workbench') :
                         route.path.includes('/knowledge-bases') ? $t('menu.knowledgeBase') :
                         route.path.includes('/agents') ? $t('menu.agents') :
                         route.path.includes('/organizations') ? $t('menu.organizations') :

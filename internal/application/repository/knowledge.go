@@ -670,6 +670,46 @@ func (r *knowledgeRepository) CountKnowledgeByKnowledgeBaseID(
 	return count, err
 }
 
+// CountKnowledgeByTenantID counts every non-deleted knowledge entry in a
+// tenant. Used by the workbench overview; the table is tenant-scoped and the
+// soft-delete predicate is applied by GORM.
+func (r *knowledgeRepository) CountKnowledgeByTenantID(
+	ctx context.Context, tenantID uint64,
+) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Model(&types.Knowledge{}).
+		Where("tenant_id = ?", tenantID).
+		Count(&count).Error
+	return count, err
+}
+
+// CountKnowledgeByKnowledgeBaseIDs groups knowledge counts by KB in one
+// query. Missing KBs are absent from the map (callers default to 0).
+func (r *knowledgeRepository) CountKnowledgeByKnowledgeBaseIDs(
+	ctx context.Context, tenantID uint64, kbIDs []string,
+) (map[string]int64, error) {
+	out := make(map[string]int64, len(kbIDs))
+	if len(kbIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		KnowledgeBaseID string
+		Total           int64
+	}
+	var rows []row
+	if err := r.db.WithContext(ctx).Model(&types.Knowledge{}).
+		Select("knowledge_base_id, COUNT(*) AS total").
+		Where("tenant_id = ? AND knowledge_base_id IN ?", tenantID, kbIDs).
+		Group("knowledge_base_id").
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.KnowledgeBaseID] = row.Total
+	}
+	return out, nil
+}
+
 // CountKnowledgeByStatus counts the number of knowledge items with the specified parse status
 func (r *knowledgeRepository) CountKnowledgeByStatus(
 	ctx context.Context,

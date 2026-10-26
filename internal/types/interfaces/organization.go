@@ -29,6 +29,9 @@ type OrganizationService interface {
 	RemoveTenantMember(ctx context.Context, orgID string, memberTenantID uint64, operatorUserID string, operatorTenantID uint64) error
 	UpdateTenantMemberRole(ctx context.Context, orgID string, memberTenantID uint64, role types.OrgMemberRole, operatorUserID string, operatorTenantID uint64) error
 	ListTenantMembers(ctx context.Context, orgID string) ([]*types.OrganizationTenantMember, error)
+	// ListTenantMembersByOrgIDs returns member rows grouped by organization,
+	// with representative users preloaded, for list-page previews.
+	ListTenantMembersByOrgIDs(ctx context.Context, orgIDs []string) (map[string][]*types.OrganizationTenantMember, error)
 	GetTenantMember(ctx context.Context, orgID string, tenantID uint64) (*types.OrganizationTenantMember, error)
 
 	// Invite Code
@@ -71,6 +74,7 @@ type OrganizationRepository interface {
 	RemoveTenantMember(ctx context.Context, orgID string, tenantID uint64) error
 	UpdateTenantMemberRole(ctx context.Context, orgID string, tenantID uint64, role types.OrgMemberRole) error
 	ListTenantMembers(ctx context.Context, orgID string) ([]*types.OrganizationTenantMember, error)
+	ListTenantMembersByOrgIDs(ctx context.Context, orgIDs []string) (map[string][]*types.OrganizationTenantMember, error)
 	GetTenantMember(ctx context.Context, orgID string, tenantID uint64) (*types.OrganizationTenantMember, error)
 	ListTenantMembersByTenantForOrgs(ctx context.Context, tenantID uint64, orgIDs []string) (map[string]*types.OrganizationTenantMember, error)
 	CountTenantMembers(ctx context.Context, orgID string) (int64, error)

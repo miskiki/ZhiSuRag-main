@@ -1578,6 +1578,38 @@
     emptyDesc: '초대 코드를 사용하여 공유 공간을 만들거나 기존 공유 공간에 참여하세요.',
     createdByMe: '내가 생성한',
     joinedByMe: '내가 참여한',
+    card: {
+      members: '{count}명의 멤버',
+      membersWithLimit: '{count} / {limit}명의 멤버',
+      full: '정원 마감',
+      manage: '관리',
+      inviteStatus: {
+        approval: '승인 필요',
+        search: '검색 가입',
+        invite: '초대 전용'
+      }
+    },
+    collab: {
+      title: '하나의 공간, 하나의 팀',
+      desc: '지식베이스를 공유하고 에이전트를 재사용해 팀의 모든 노력이 가치를 갖도록 합니다.',
+      action: '협업 방식 보기',
+      dialogTitle: '협업 연결 방식',
+      intro: '관리자와 멤버는 다음 방식으로 연결되고 참여하며 협업합니다:',
+      inviteTitle: '초대 링크 / 초대 코드',
+      inviteDesc: '공간 소유자나 관리자가 카드의 「관리」→ 공간 설정의 초대 영역에서 초대 코드나 링크를 복사합니다. 상대방은 링크를 열거나 코드를 입력해 참여를 요청합니다.',
+      addMemberTitle: '멤버 공간 직접 추가',
+      addMemberDesc: '관리자가 「멤버 관리」에서 공간을 검색해 바로 추가할 수 있습니다.',
+      searchTitle: '검색으로 참여',
+      searchDesc: '공간이 「검색 가능」으로 설정되면 상대방이 「공간 참여」에서 검색해 신청할 수 있습니다.',
+      approvalTitle: '참여 승인',
+      approvalDesc: '「참여 승인 필요」가 켜져 있으면 관리자가 「참여 신청」에서 승인하거나 거절합니다. 꺼져 있으면 신청 후 바로 참여됩니다.',
+      rolesTitle: '역할과 권한',
+      rolesDesc: '관리자는 공간과 멤버를 관리하고, 편집자는 공유 콘텐츠를 유지하며, 뷰어는 열람만 할 수 있습니다.',
+      manageTitle: '멤버 관리',
+      manageDesc: '관리자는 멤버 관리에서 역할을 변경하고 멤버를 내보내며 초대 정보를 복사할 수 있습니다. 멤버 상한은 공간 설정을 따릅니다.',
+      join: '공간 참여하러 가기',
+      close: '확인'
+    },
     emptyCreated: '아직 공유 공간를 만들지 않았습니다.',
     emptyCreatedDesc: '새 공유 공간을 만들려면 "공유 공간 만들기"를 클릭하세요.',
     emptyJoined: '아직 공유 공간에 참여하지 않았습니다.',
@@ -1734,6 +1766,50 @@
     detail: {
       removeMemberConfirm: '"{name}" 구성원을 삭제하시겠습니까?',
       removeMember: '회원 삭제'
+    },
+    personalWorkspace: {
+      sectionTitle: '내 워크스페이스',
+      tag: '개인 워크스페이스',
+      moreSettings: '추가 워크스페이스 설정',
+      addedToSpace: '멤버가 현재 워크스페이스에 추가되었습니다'
+    },
+    spaceDetail: {
+      back: '모든 공유 공간',
+      knowledge: '지식베이스',
+      agents: '에이전트',
+      members: '멤버',
+      invite: '멤버 초대',
+      manage: '공간 관리',
+      manageShares: '공유 관리',
+      useAgent: '대화에서 사용',
+      fromAgent: '에이전트 「{name}」에서 제공',
+      itemCount: '{n}개 문서',
+      joinedAt: '{date} 참여',
+      emptyKnowledgeTitle: '아직 공유된 지식베이스가 없습니다',
+      emptyKnowledgeDesc: '소스 공간에서 이 공간으로 공유한 지식베이스가 여기에 표시됩니다.',
+      emptyAgentsTitle: '아직 공유된 에이전트가 없습니다',
+      emptyAgentsDesc: '소스 공간에서 공유한 에이전트를 여기에서 바로 사용할 수 있습니다.',
+      emptyMembersTitle: '아직 멤버가 없습니다',
+      emptyMembersDesc: '다른 공간을 초대하면 멤버가 여기에 표시됩니다.',
+      loadFailed: '공간 내용을 불러오지 못했습니다. 다시 시도해 주세요.',
+      notFound: '공간이 존재하지 않거나 이 공간의 멤버가 아닙니다.',
+      retry: '다시 시도',
+      agentDisabled: '사용 중지됨',
+      inviteDialog: {
+        noCode: '사용 가능한 초대 코드가 없습니다. 새로 고쳐 생성하세요.',
+        expiredHint: '초대 코드가 만료되었습니다. 공유하기 전에 새로 고쳐 주세요.',
+        more: '추가 초대 설정'
+      },
+      sharesDialog: {
+        title: '공유 관리',
+        addTip: '더 공유하려면 지식베이스 또는 에이전트 설정에서 「공유 공간에 공유」를 선택하세요.',
+        refresh: '새로 고침',
+        emptyKbTitle: '아직 공유된 지식베이스가 없습니다',
+        emptyKbDesc: '지식베이스 소유자가 해당 설정에서 이 공간으로 공유할 수 있습니다.',
+        emptyAgentTitle: '아직 공유된 에이전트가 없습니다',
+        emptyAgentDesc: '에이전트 소유자가 해당 설정에서 이 공간으로 공유할 수 있습니다.',
+        summary: '지식베이스 {kb}개 · 에이전트 {agents}개'
+      }
     },
     role: {
       admin: '관리자',
@@ -2290,10 +2366,78 @@
     languageDescription: '인터페이스 표시 언어 선택',
     languageSaved: '언어 설정이 저장되었습니다'
   },
+  workbench: {
+    greeting: '안녕하세요, {name}',
+    greetingAnonymous: '안녕하세요',
+    subtitle: '좋은 하루는 좋은 질문에서 시작됩니다.',
+    loadFailed: '워크벤치 데이터를 불러오지 못했습니다. 다시 시도해 주세요.',
+    retry: '다시 시도',
+    stale: '캐시된 데이터일 수 있습니다. 새로고침해 주세요.',
+    hero: {
+      title: '지식이 흐르고, 영감이 자랍니다.',
+      subtitle: '쌓인 모든 것을 연결해 흩어진 정보를 바로 쓸 수 있는 답으로 바꿉니다.',
+      explore: '탐색 시작',
+      manage: '지식베이스 관리'
+    },
+    stats: {
+      ariaLabel: '워크스페이스 개요',
+      knowledgeBases: '지식베이스',
+      documents: '수집된 문서',
+      agents: '사용 가능한 에이전트',
+      spaces: '협업 공간'
+    },
+    knowledge: {
+      title: '이어서 탐색하기',
+      viewAll: '모든 지식베이스',
+      noDescription: '설명 없음',
+      itemCount: '{n}개 문서',
+      emptyTitle: '아직 지식베이스가 없습니다',
+      emptyDesc: '첫 지식베이스를 만들어 지식을 쌓아 보세요.',
+      create: '지식베이스 만들기',
+      openList: '지식베이스 열기'
+    },
+    agents: {
+      title: '당신을 위한 지능형 파트너',
+      viewAll: '모든 에이전트',
+      builtin: '내장 에이전트',
+      custom: '사용자 정의 에이전트',
+      emptyTitle: '아직 에이전트가 없습니다',
+      emptyDesc: '지식, 프롬프트, 도구를 조합해 에이전트를 만들어 보세요.',
+      openList: '에이전트 열기'
+    },
+    activity: {
+      title: '공간 활동',
+      today: '오늘',
+      recent: '최근',
+      someone: '멤버',
+      empty: '아직 공간 활동이 없습니다. 지식베이스를 만들거나 문서를 업로드하거나 멤버를 초대하면 최근 협업 기록이 표시됩니다.',
+      kbCreated: '{actor}님이 지식베이스 「{name}」을(를) 만들었습니다',
+      documentAdded: '{actor}님이 「{name}」에 문서 {count}개를 추가했습니다',
+      kbShared: '{actor}님이 「{name}」을(를) 공간 「{org}」에 공유했습니다',
+      agentCreated: '{actor}님이 에이전트 「{name}」을(를) 만들었습니다',
+      memberJoined: '{actor}님이 {name}님을 워크스페이스에 초대했습니다',
+      fallback: '공간에 새로운 협업 활동이 있습니다'
+    },
+    tip: {
+      title: '작은 영감',
+      text: '좋은 답은 좋은 질문에서 시작됩니다. 배경과 목표를 함께 알려 주세요.',
+      action: '이야기해 보기',
+      prompt: '아이디어를 명확한 실행 계획으로 정리해 주세요'
+    },
+    footer: { motto: '지식을 축으로 · 지혜를 근원으로' },
+    time: {
+      justNow: '방금',
+      minutesAgo: '{n}분 전',
+      hoursAgo: '{n}시간 전',
+      yesterday: '어제',
+      daysAgo: '{n}일 전'
+    }
+  },
   model: {
     modelName: '모델 이름',
     defaultTag: '기본값',
     addModelInSettings: '전역 설정에서 모델 추가하기',
+    contactAdminForSharedModel: '사용 가능한 모델이 없습니다. 시스템 관리자에게 공유 모델 활성화를 요청하세요',
     loadFailed: '모델 목록 로드 실패',
     selectModelPlaceholder: '모델을 선택해주세요',
     searchPlaceholder: '모델 검색...',
@@ -2306,6 +2450,12 @@
       sectionSource: '모델 소스',
       sectionProvider: '연결 설정',
       sectionAdvanced: '고급 옵션',
+      sectionSharing: '공유 및 기본값',
+      shareAllSpacesLabel: '모든 워크스페이스에 공유',
+      shareAllSpacesDesc: '활성화하면 모든 워크스페이스의 구성원이 Base URL이나 API Key를 입력하지 않고도 이 모델을 바로 선택할 수 있습니다.',
+      shareAllSpacesLockedHint: '공유를 해제하기 전에 다른 워크스페이스에서 이 모델을 사용 중이지 않은지 확인하세요. 참조가 남아 있으면 시스템이 해제를 거부합니다.',
+      setDefaultLabel: '기본 모델로 설정',
+      setDefaultDesc: '에이전트나 지식베이스를 만들 때 이 모델을 우선 선택합니다. 워크스페이스별·유형별로 기본 모델은 하나만 유지됩니다.',
       sourceLabel: '모델 소스',
       sourceLocal: 'Ollama',
       sourceRemote: 'API',
@@ -5420,7 +5570,8 @@
     },
     roleDenied: {
       title: '권한 없음',
-      desc: '현재 역할로는 이 설정 페이지에 접근할 수 없습니다. 이 워크스페이스의 관리자에게 필요한 역할을 요청하세요.'
+      desc: '현재 역할로는 이 설정 페이지에 접근할 수 없습니다. 이 워크스페이스의 관리자에게 필요한 역할을 요청하세요.',
+      modelsDesc: '모델 연결은 시스템 관리자가 통합 관리합니다. 에이전트, 대화, 지식베이스에서 이미 공유된 모델을 바로 선택할 수 있으며, 새 모델이 필요하면 시스템 관리자에게 공유를 요청하세요.'
     },
     capabilityUnavailable: '현재 배포에서는 이 기능을 지원하지 않습니다. 사용 가능한 페이지로 돌아갔습니다.',
     platformManagedReadOnly: '플랫폼 통합 설정: 모델, 데이터 및 확장, 검색 파라미터는 시스템 관리자가 관리합니다. 현재 읽기 전용입니다.',
@@ -6457,6 +6608,7 @@
     },
     tenantModels: {
       needChatModelFirst: '에이전트를 만들기 전에 대화 모델(KnowledgeQA)을 추가하세요.',
+      needChatModelFirstNoPermission: '현재 워크스페이스에 사용 가능한 대화 모델이 없습니다. 모델은 시스템 관리자가 통합 관리하므로, 공유 모델을 활성화한 뒤 에이전트를 만들어 주세요.',
       stepsAgent: {
         done: {
           title: '이후 에이전트 생성',
@@ -6580,6 +6732,20 @@
     }
   },
   menu: {
+    workbench: '워크벤치',
+    chat: '스마트 대화',
+    startNewChat: '새 대화 시작',
+    recentSessions: '최근 대화',
+    viewAllSessions: '전체 보기 ({n})',
+    allSessions: '전체 대화',
+    loadMoreSessions: '더 불러오기',
+    allSessionsEnd: '모든 대화를 불러왔습니다',
+    storage: {
+      title: '저장 공간',
+      unlimited: '무제한',
+      used: '사용 {used}',
+      usedOf: '{used} / {quota}'
+    },
     knowledgeBase: '지식베이스',
     agents: '에이전트',
     organizations: '공유 공간',
