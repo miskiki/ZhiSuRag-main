@@ -212,7 +212,7 @@
           </t-form-item>
           <t-form-item :label="$t('settings.sandbox.dockerTlsCertPath')"
             :help="$t('settings.sandbox.dockerTlsCertPathHelp')">
-            <t-input v-model="docker.tls_cert_path" placeholder="/etc/weknora/docker-certs"
+            <t-input v-model="docker.tls_cert_path" placeholder="/etc/zhishu/docker-certs"
               @input="onFieldInput('tls_cert_path')" />
           </t-form-item>
         </template>

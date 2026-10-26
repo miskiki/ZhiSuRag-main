@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.1] - 2026-10-27
+
+Settings visibility and brand-cleanup patch.
+
+### Changed
+
+- **CHANGED**: **Platform / version info removed for every role** — the Settings “平台” group, its “版本信息” entry, the SystemInfo content block, and `?section=system` deep-link access are all removed. Account, workspace, and system-administration sections are unaffected for roles that can access them.
+- **CHANGED**: **Visible WeKnora branding replaced** — user-facing “WeKnora Cloud / WeKnoraCloud” labels now read 智枢云 (zh) or “ZhiShu Cloud” (en/ko/ru), including parser-engine labels, cloud-model names, and credential descriptions. Storage-prefix and sandbox certificate examples now use `zhishu` paths.
+- **CHANGED**: **Compatibility identifiers intentionally retained** — internal Go module paths, API routes (`/weknoracloud/...`), storage keys, event names, `aud=weknora`, `X-WeKnora-Signature`, the `weknora-widget.js` filename, and external ClawHub package `@lyingbug/weknora` are protocol/package identifiers. Renaming them without a coordinated backend/integration migration would break existing deployments.
+
+### Infrastructure & Build
+
+- **BUILD**: Version bumped to 1.13.1 (`VERSION`, `frontend/package.json`, `frontend/package-lock.json`); frontend production assets rebuilt.
+
 ## [1.13.0] - 2026-10-27
 
 Workspace collaboration and navigation release. Adds the real-data workbench, shared-space interior pages and compact management dialogs, shared built-in models, a top workspace switcher, and tighter admin-only settings boundaries. No database migrations or breaking API changes.

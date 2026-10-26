@@ -21,7 +21,6 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
   storage: 'admin',
   sandbox: 'admin',
   mcp: 'admin',
-  system: 'viewer',
   userprofile: 'viewer',
   // 空间信息与成员名册归 workspace 管理入口：viewer / contributor
   // 不渲染，避免只能看不能管的“假入口”；admin+ 仍可查看。

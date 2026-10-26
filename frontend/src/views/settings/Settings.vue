@@ -158,11 +158,6 @@
                     <SandboxSettings />
                   </div>
 
-                  <!-- 系统信息 -->
-                  <div v-if="currentSection === 'system'" class="section">
-                    <SystemInfo />
-                  </div>
-
                   <!-- 系统管理员可见的全局运行时设置 -->
                   <div v-if="currentSection === 'system-global'" class="section">
                     <SystemSettings />
@@ -230,7 +225,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'
-import SystemInfo from './SystemInfo.vue'
 import TenantInfo from './TenantInfo.vue'
 import UserProfile from './UserProfile.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -360,6 +354,8 @@ const isSectionSupported = (key: string): boolean => {
 // Embed Widget / IM 渠道运行链路不受影响；恢复入口删除以下 4 行即可。
 const HIDDEN_SETTING_SECTIONS = new Set<string>([
   'weknoracloud',
+  // v1.13: 平台/版本信息对所有角色下线；深链同样落 role-denied。
+  'system',
   integrationSectionKey('claw'),
   // v2.8: 发布集成整组隐藏（含 API 集成；后端保留，可随时恢复）
   integrationSectionKey('im'),
@@ -372,7 +368,7 @@ const canSeeSection = (key: string): boolean => {
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
   // Personal account sections do not depend on workspace membership. Keeping
   // them visible also means "个人设置" never dead-ends while roles load.
-  if (SETTINGS_ACCOUNT_SECTIONS.has(key) || key === 'system') return true
+  if (SETTINGS_ACCOUNT_SECTIONS.has(key)) return true
   // v2.12：平台统一配置八分区对非系统管理员**整体隐藏**（此前为只读可见，
   // 用户反馈「只能看不能改的选项很难受」——产品语言统一为「看得见 = 管得了」）。
   // 隐藏判断先于角色/超管 bypass；空间侧的模型/实例「选用」在知识库设置、
@@ -419,7 +415,6 @@ const navItems = computed(() => {
     { key: 'storage', icon: 'cloud', label: t('settings.storageEngine') },
     { key: 'sandbox', icon: 'code', label: t('settings.sandbox.title') },
     { key: 'mcp', icon: 'tools', label: t('settings.mcpService') },
-    { key: 'system', icon: 'info-circle', label: t('settings.versionInfo') },
     { key: 'system-global', icon: 'server', label: t('settings.system') },
     { key: 'runtime-queues', icon: 'queue', label: t('settings.taskQueue') },
     { key: 'platform-api-keys', icon: 'secured', label: t('platformApiKeys.title') },
@@ -435,9 +430,9 @@ const navItems = computed(() => {
     ...integrationItems,
   ]
   // currentTenantRole 为空表示「membership 还没加载 / 用户还没有空间」。
-  // 此时只保留账户级入口；空间信息、成员、配置类一律不渲染。
+  // 此时只保留账户级入口；空间信息、成员、配置类、版本信息一律不渲染。
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
-    return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) || it.key === 'system') && isSectionSupported(it.key))
+    return all.filter((it) => SETTINGS_ACCOUNT_SECTIONS.has(it.key) && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))
 })
@@ -492,11 +487,6 @@ const navGroups = computed<NavGroup[]>(() => {
       key: 'system_administration',
       label: t('settings.navGroups.systemAdministration'),
       items: pickItems(['system-global', 'account-management', 'runtime-queues', 'platform-api-keys', 'system-audit-log']),
-    },
-    {
-      key: 'platform',
-      label: t('settings.navGroups.platform'),
-      items: pickItems(['system']),
     },
   ].filter((group) => group.items.length > 0)
 })
