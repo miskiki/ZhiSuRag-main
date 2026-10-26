@@ -3,7 +3,12 @@
         <!-- 展开时：Logo + 搜索/折叠按钮同行 -->
         <div class="logo_row" v-if="!uiStore.sidebarCollapsed">
             <div class="logo_box" @click="router.push('/platform/knowledge-bases')" style="cursor: pointer;">
-                <span class="logo-text">智枢文渊</span>
+                <svg class="wenyuan-brand-mark" viewBox="0 0 42 44" fill="none" aria-hidden="true">
+                    <path d="m3 8 17 8 18-8v25l-18 8L3 33V8Z" stroke="currentColor" />
+                    <path d="M20 16v25M3 8 20 1l18 7M8 16l7 3v13l-7-3V16Zm17 3 8-3v13l-8 3V19Z" stroke="currentColor" />
+                    <path d="m13 5 18 8M8 6l18 8" stroke="currentColor" opacity=".45" />
+                </svg>
+                <span class="wenyuan-brand-type"><span class="logo-text">智枢文渊</span><span class="wenyuan-brand-english">ZHISHU WENYUAN</span></span>
                 <sup v-if="isLiteEdition" class="lite-badge">Lite</sup>
             </div>
             <div class="logo_actions">
@@ -51,6 +56,10 @@
 
         <!-- 空间选择器：仅在用户可切换空间时显示 -->
         <TenantSelector v-if="canAccessAllTenants && !uiStore.sidebarCollapsed" />
+        <div v-if="!canAccessAllTenants && !uiStore.sidebarCollapsed && authStore.tenant" class="wenyuan-workspace-caption">
+            <span class="wenyuan-workspace-symbol" aria-hidden="true"><t-icon name="system-sum" size="15px" /></span>
+            <span :title="authStore.selectedTenantName || authStore.tenant.name">{{ authStore.selectedTenantName || authStore.tenant.name }}</span>
+        </div>
 
         <!-- 折叠时右侧拖拽展开手柄 -->
         <div v-if="uiStore.sidebarCollapsed" class="sidebar-drag-handle" @mousedown="onDragHandleMouseDown" />

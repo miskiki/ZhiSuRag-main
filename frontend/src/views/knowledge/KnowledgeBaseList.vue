@@ -12,6 +12,7 @@
               <t-button variant="text" theme="default" size="small" class="header-action-btn"
                 data-guide="kb-list-create" style="--wails-draggable: no-drag" @click="handleCreateKnowledgeBase">
                 <template #icon><t-icon name="folder-add" size="16px" /></template>
+                <span class="wenyuan-action-label">{{ $t('knowledgeList.create') }}</span>
               </t-button>
             </t-tooltip>
           </div>

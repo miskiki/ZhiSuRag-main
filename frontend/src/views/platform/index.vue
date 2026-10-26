@@ -1,7 +1,23 @@
 <template>
-    <div class="main" ref="dropzone">
+    <div class="main wenyuan-platform" ref="dropzone">
         <Menu></Menu>
         <div v-if="isRouterAlive" class="platform-route-outlet">
+            <header class="wenyuan-topbar" style="--wails-draggable: drag">
+                <div class="wenyuan-breadcrumb">
+                    <span>智枢文渊</span><span aria-hidden="true">/</span>
+                    <span class="wenyuan-breadcrumb-current">{{
+                        route.path.includes('/knowledge-bases') ? $t('menu.knowledgeBase') :
+                        route.path.includes('/agents') ? $t('menu.agents') :
+                        route.path.includes('/organizations') ? $t('menu.organizations') :
+                        route.name === 'settings' ? $t('menu.settings') :
+                        route.name === 'chat' ? $t('menu.myChats') : $t('menu.newChat')
+                    }}</span>
+                </div>
+                <button type="button" class="wenyuan-top-search" style="--wails-draggable: no-drag"
+                    @click="commandPaletteStore.openPalette('')" :aria-label="$t('menu.search')">
+                    <t-icon name="search" size="16px" /><span>{{ $t('menu.search') }}</span><kbd>⌘ / Ctrl K</kbd>
+                </button>
+            </header>
             <RouterView />
         </div>
         <div class="upload-mask" v-show="ismask">
@@ -270,3 +286,5 @@ img {
     user-drag: none;
 }
 </style>
+
+<style lang="less" src="./wenyuan-platform.less"></style>

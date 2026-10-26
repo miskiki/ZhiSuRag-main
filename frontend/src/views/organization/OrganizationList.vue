@@ -12,6 +12,7 @@
                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
                   style="--wails-draggable: no-drag" :disabled="!canManageOrg" @click="handleJoinOrganization">
                   <template #icon><t-icon name="enter" size="16px" /></template>
+                  <span class="wenyuan-action-label">{{ $t('organization.joinOrg') }}</span>
                 </t-button>
               </t-tooltip>
               <t-tooltip :content="canManageOrg ? $t('organization.createOrg') : noPermissionTip" placement="bottom">
@@ -19,6 +20,7 @@
                   style="--wails-draggable: no-drag" :disabled="!canManageOrg" @click="handleCreateOrganization">
                   <template #icon><img src="@/assets/img/organization-green.svg" class="org-create-icon" alt=""
                       aria-hidden="true" /></template>
+                  <span class="wenyuan-action-label">{{ $t('organization.createOrg') }}</span>
                 </t-button>
               </t-tooltip>
             </div>

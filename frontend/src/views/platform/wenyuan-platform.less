@@ -1,0 +1,317 @@
+// Presentation adapter for the existing platform. :has limits portal tokens to
+// mounted platform routes; navigating to auth/embed restores their own themes.
+:root:root:has(.wenyuan-platform):not([theme-mode="dark"]) {
+  --wy-page: #f7f9f7;
+  --wy-panel: #fff;
+  --wy-sidebar: #f1f5f2;
+  --wy-text: #23362b;
+  --wy-sub: #63756a;
+  --wy-muted: #7d8b81;
+  --wy-accent: #168b63;
+  --wy-soft: #e7f4ec;
+  --wy-line: #e5ebe6;
+  --wy-shadow: 0 5px 20px #193a2410;
+
+  --td-brand-color-1: #e7f4ec;
+  --td-brand-color-2: #cde8d8;
+  --td-brand-color-3: #3e9e77;
+  --td-brand-color-4: #168b63;
+  --td-brand-color-5: #117c57;
+  --td-brand-color-6: #136446;
+  --td-brand-color-7: #105639;
+  --td-brand-color-8: #104b34;
+  --td-brand-color-9: #103e2d;
+  --td-brand-color-10: #0e3225;
+  --td-brand-color: var(--wy-accent);
+  --td-brand-color-hover: #117c57;
+  --td-brand-color-active: #136446;
+  --td-brand-color-light: var(--wy-soft);
+  --td-brand-color-disabled: #b4d7c5;
+  --td-bg-color-page: var(--wy-page);
+  --td-bg-color-sidebar: var(--wy-sidebar);
+  --td-bg-color-settings-modal: var(--wy-page);
+  --td-bg-color-container: var(--wy-panel);
+  --td-bg-color-container-hover: #f0f5f1;
+  --td-bg-color-container-active: #e0eee4;
+  --td-bg-color-secondarycontainer: #eef3ef;
+  --td-bg-color-secondarycontainer-hover: #e4eee7;
+  --td-bg-color-secondarycontainer-active: #d9e8de;
+  --td-component-stroke: var(--wy-line);
+  --td-component-border: #d6e2d9;
+  --td-text-color-primary: var(--wy-text);
+  --td-text-color-secondary: var(--wy-sub);
+  --td-text-color-placeholder: var(--wy-muted);
+  --td-text-color-disabled: #9aa69e;
+  --td-radius-default: 8px;
+  --td-radius-medium: 8px;
+  --td-radius-large: 12px;
+}
+
+// Preserve the existing dark-theme contrast and theme-switching behavior.
+:root:root[theme-mode="dark"]:has(.wenyuan-platform) {
+  --wy-page: var(--td-bg-color-page);
+  --wy-panel: var(--td-bg-color-container);
+  --wy-sidebar: var(--td-bg-color-sidebar);
+  --wy-text: var(--td-text-color-primary);
+  --wy-sub: var(--td-text-color-secondary);
+  --wy-muted: var(--td-text-color-placeholder);
+  --wy-accent: var(--td-brand-color);
+  --wy-soft: var(--td-brand-color-light);
+  --wy-line: var(--td-component-stroke);
+  --wy-shadow: 0 5px 20px #0002;
+}
+
+// #app gives the adapter stable precedence over lazy-loaded scoped page CSS.
+#app .wenyuan-platform {
+  --wy-page-gutter: clamp(20px, 2.5vw, 36px);
+  min-width: 0;
+  background: var(--wy-page);
+  color: var(--wy-text);
+
+  > .aside_box {
+    width: 236px;
+    min-width: 236px;
+    padding: 18px 12px 12px;
+    background: var(--wy-sidebar);
+    border-right-color: var(--wy-line);
+    box-shadow: none;
+    --sidebar-inset-x: 12px;
+    --sidebar-icon-gap: 10px;
+  }
+  > .aside_box--collapsed { width: 60px; min-width: 60px; padding: 10px 3px; }
+  .aside_box .logo_row { height: 60px; padding: 0 0 12px 6px; }
+  .aside_box .logo_box { gap: 9px; overflow: visible; }
+  .aside_box .logo_box .logo-text { color: var(--wy-text); font-size: 20px; letter-spacing: .5px; line-height: 1.4; }
+  .wenyuan-brand-mark { width: 27px; height: 30px; color: var(--wy-accent); stroke-width: 1.3; flex: none; }
+  .wenyuan-brand-type { display: flex; flex-direction: column; flex: none; }
+  .wenyuan-brand-english { font: 500 6px/1.5 'Segoe UI', sans-serif; letter-spacing: 1.2px; color: var(--wy-muted); white-space: nowrap; }
+  .logo_actions { gap: 2px; }
+  .wenyuan-workspace-caption { display: flex; align-items: center; gap: 9px; margin: 0 0 15px; padding: 10px 11px; border: 1px solid var(--wy-line); border-radius: 8px; background: color-mix(in srgb, var(--wy-panel) 75%, transparent); color: var(--wy-sub); font-size: 12px; min-width: 0; }
+  .wenyuan-workspace-caption > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wenyuan-workspace-symbol { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--wy-soft); color: var(--wy-accent); flex: none; }
+  .header-icon-btn, .sidebar-toggle { width: 24px; height: 28px; border-radius: 6px; color: var(--wy-sub); }
+  .aside_box .menu_item { padding: 10px 12px; border-radius: 8px; margin-bottom: 4px; }
+  .aside_box .menu_title { font-size: 13px; font-weight: 500; color: var(--wy-sub); }
+  .aside_box .menu_item:hover { background: var(--wy-soft); }
+  .aside_box .menu_item_active { background: var(--td-bg-color-container-active) !important; }
+  .aside_box .menu_box--sticky { padding: 8px 0 12px; }
+  .aside_box .menu_box--sticky .menu_item { background: var(--wy-panel); border: 1px solid var(--wy-line); }
+  .aside_box .menu_box--sticky .menu_item:hover { border-color: var(--wy-accent); }
+  .aside_box--collapsed .menu_item { padding: 10px 0; }
+  .submenu .session-list-row { border-radius: 7px; }
+  .user-button { border-top: 1px solid var(--wy-line); border-radius: 0; padding-top: 14px; }
+  .user-avatar, .dropdown-user-avatar { background: var(--wy-soft); color: var(--wy-accent); }
+  .user-dropdown { border-color: var(--wy-line); box-shadow: var(--wy-shadow); }
+
+  .platform-route-outlet { background: var(--wy-page); }
+  .wenyuan-topbar {
+    flex: none;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 0 var(--wy-page-gutter);
+    border-bottom: 1px solid var(--wy-line);
+    background: color-mix(in srgb, var(--wy-panel) 65%, var(--wy-page));
+  }
+  .wenyuan-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--wy-muted); font-size: 11px; min-width: 0; }
+  .wenyuan-breadcrumb-current { color: var(--wy-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wenyuan-top-search {
+    display: inline-flex; align-items: center; gap: 9px;
+    border: 0; background: transparent; padding: 8px 0;
+    color: var(--wy-sub); font: 12px var(--app-font-family); cursor: pointer;
+    kbd { margin-left: 28px; border: 1px solid var(--wy-line); border-radius: 4px; padding: 1px 5px; font: 10px var(--app-font-family); color: var(--wy-muted); }
+    &:hover { color: var(--wy-accent); }
+    &:focus-visible { outline: 2px solid var(--wy-accent); outline-offset: 4px; border-radius: 4px; }
+  }
+  :is(.kb-list-container, .agent-list-container, .org-list-container) { margin: 0; min-width: 0; }
+  :is(.kb-list-content, .agent-list-content, .org-list-content) {
+    padding: 30px 0 0 var(--wy-page-gutter);
+    container: resource-page / inline-size;
+  }
+  :is(.kb-list-content, .agent-list-content, .org-list-content) > .header {
+    padding-right: var(--wy-page-gutter);
+    margin-bottom: 24px;
+    flex-shrink: 0;
+    h2 { color: var(--wy-text); font-size: 26px; line-height: 1.4; letter-spacing: -.4px; }
+    .header-subtitle { color: var(--wy-sub); font-size: 12px; line-height: 1.8; }
+    .header-title, .title-row { width: 100%; }
+    .title-row { justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; min-width: 0; }
+    .header-actions { margin-left: auto; }
+    .header-action-btn {
+      margin-left: auto; width: auto !important; min-width: 34px !important;
+      height: 36px !important; padding: 0 13px !important;
+      // Legacy page icon buttons use !important; keep this override confined
+      // to their existing header actions rather than changing shared buttons.
+      border-radius: 8px !important; border: 1px solid var(--wy-accent) !important;
+      color: var(--td-text-color-anti); background: var(--wy-accent) !important;
+      .t-button__text { display: inline-flex; align-items: center; gap: 7px; }
+      .t-icon, .btn-icon-wrapper { color: inherit; }
+      &:hover:not(.t-is-disabled) { background: var(--td-brand-color-hover) !important; color: var(--td-text-color-anti); }
+      &.t-is-disabled { background: var(--td-bg-color-component-disabled) !important; color: var(--td-text-color-disabled); border-color: var(--wy-line) !important; }
+      .org-create-icon { filter: brightness(0) invert(1); }
+    }
+    .header-actions .header-action-btn:first-child { color: var(--wy-accent); background: var(--wy-panel) !important; }
+    .wenyuan-action-label { font-size: 12px; font-weight: 500; white-space: nowrap; }
+  }
+  :is(.kb-list-main, .agent-list-main, .org-list-main) {
+    padding: 0 var(--wy-page-gutter) 30px 0;
+    scrollbar-gutter: stable;
+  }
+  :is(.kb-card-wrap, .agent-card-wrap, .org-card-wrap) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  :is(.kb-section-header, .agent-section-header, .org-section-header) {
+    background: var(--wy-page);
+    box-shadow: 0 -8px 0 var(--wy-page), 0 4px 0 var(--wy-page);
+    color: var(--wy-sub);
+    font-size: 12px;
+    padding-block: 8px;
+  }
+  :is(.kb-card, .agent-card, .org-card) {
+    min-width: 0;
+    height: auto;
+    min-height: 180px;
+    border: 1px solid var(--wy-line);
+    border-radius: 12px;
+    padding: 20px 20px 16px;
+    background: var(--wy-panel);
+    box-shadow: 0 2px 3px #183a2502;
+    transition: border-color .2s, box-shadow .2s;
+    &:hover { border-color: var(--td-component-border); box-shadow: var(--wy-shadow); transform: none; }
+    .card-header { margin-bottom: 12px; }
+    .card-title { color: var(--wy-text); font-size: 15px; line-height: 1.6; }
+    .card-description { color: var(--wy-sub); font-size: 12px; line-height: 1.8; }
+    .card-content { flex: 1; margin-bottom: 12px; }
+    .card-bottom { margin-top: auto; padding-top: 12px; border-top-color: var(--wy-line); }
+    .card-time { color: var(--wy-muted); font-size: 11px; }
+    .card-decoration { color: var(--wy-accent); opacity: .2; }
+  }
+  .agent-list-container .agent-card:is(.agent-mode-normal, .agent-mode-agent),
+  .org-list-container .org-card:is(.joined-org, :hover),
+  .kb-list-container .kb-card.shared-kb-card { background: var(--wy-panel); }
+  :is(.kb-card, .agent-card, .org-card)::before { background: var(--wy-soft); opacity: .45; }
+  .kb-list-container .kb-card {
+    min-height: 218px;
+    .card-header { flex-wrap: wrap; row-gap: 12px; }
+    .card-header::before {
+      content: ''; display: block; flex: none; width: 38px; height: 38px; border-radius: 11px;
+      background: var(--wy-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23168b63' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v15M3 4.5c3-1 6-.5 9 1.5 3-2 6-2.5 9-1.5v14c-3-1-6-.5-9 1.5-3-2-6-2.5-9-1.5v-14Z'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+    }
+    .card-header > .card-title { order: 2; flex-basis: 100%; }
+    .card-header > .more-wrap, .card-header > .t-popup { margin-left: auto; }
+  }
+  .agent-list-container .agent-card { min-height: 210px; }
+  .agent-list-container .agent-card .builtin-avatar { width: 42px; height: 42px; border-radius: 12px; flex: none; }
+  .list-space-sidebar { background: var(--wy-page); border-right: 1px solid var(--wy-line); }
+  .list-space-sidebar :is(.icon-item-labeled, .nav-item).active { background: var(--wy-soft); color: var(--wy-accent); }
+  .list-space-sidebar .expanded-panel { background: var(--wy-page); }
+
+  // The existing compact scope selector becomes the prototype's horizontal
+  // filter row. Its actions, organization entries and resize-to-expand remain.
+  :is(.kb-list-container, .agent-list-container, .org-list-container):has(> .list-space-sidebar:not(.expanded)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 20px;
+    padding: 30px var(--wy-page-gutter) 0;
+    box-sizing: border-box;
+    container: resource-page / inline-size;
+    > :is(.kb-list-content, .agent-list-content, .org-list-content) { display: contents; container: none; }
+    :is(.kb-list-content, .agent-list-content, .org-list-content) > .header { grid-row: 1; margin: 0; padding: 0; }
+    > .list-space-sidebar:not(.expanded) {
+      grid-row: 2; position: relative; width: auto; height: 38px; border: 0; background: var(--wy-page);
+      .icon-strip { flex-direction: row; justify-content: flex-start; gap: 5px; width: 100%; padding: 0 14px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+      .icon-strip::-webkit-scrollbar { display: block; height: 3px; }
+      .icon-item-labeled { flex-direction: row; gap: 7px; width: auto; padding: 7px 12px; border-radius: 7px; min-height: 32px; white-space: nowrap; }
+      .icon-label { font-size: 12px; max-width: 120px; }
+      .icon-strip-divider { width: 1px; height: 16px; margin: 0 5px; }
+      .resize-handle { left: -10px; right: auto; width: 10px; }
+      .resize-handle-line { height: 18px; }
+    }
+    :is(.kb-list-main, .agent-list-main, .org-list-main) { grid-row: 3; padding: 0 0 30px; min-height: 0; }
+  }
+
+  .knowledge-layout { margin: 0; width: 100%; min-width: 0; padding: 26px var(--wy-page-gutter) 0; gap: 20px; }
+  .knowledge-main { background: transparent; }
+  .knowledge-layout .doc-filter-bar { border-color: var(--wy-line); }
+  .knowledge-layout .knowledge-card { border-color: var(--wy-line); border-radius: 10px; background: var(--wy-panel); box-shadow: none; }
+  .knowledge-layout .doc-card-list { gap: 16px; }
+  .knowledge-layout .document-title { color: var(--wy-text); }
+  .knowledge-layout .document-subtitle { color: var(--wy-sub); }
+
+  .dialogue-wrap { min-height: 0; overflow-y: auto; align-items: flex-start; padding: 48px var(--wy-page-gutter); }
+  .dialogue-answers { max-width: 780px; gap: 22px; margin: clamp(24px, 5vh, 48px) auto auto; }
+  .wenyuan-chat-emblem { display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid var(--wy-line); border-radius: 19px; color: var(--wy-accent); margin-bottom: 10px; background: var(--wy-panel); }
+  .wenyuan-chat-emblem svg { width: 27px; height: 30px; stroke-width: 1.3; }
+  .dialogue-title { font-size: clamp(22px, 2vw, 28px); font-weight: 500; line-height: 1.6; color: var(--wy-text); }
+  .dialogue-title .icon { border: 1px solid var(--wy-line); background: var(--wy-panel); box-shadow: none; border-radius: 12px; }
+  .suggested-questions-container { max-width: 780px; width: 100%; padding: 0; }
+  .suggested-question-card { background: var(--wy-panel); border: 1px solid var(--wy-line); border-radius: 10px; box-shadow: none; }
+  .suggested-question-card:hover { background: var(--wy-soft); border-color: var(--td-component-border); }
+  .rich-input-container { max-width: 780px; border-color: var(--wy-line); border-radius: 14px; background: var(--wy-panel); box-shadow: 0 3px 16px #193a2408; }
+  .rich-input-container:focus-within { border-color: var(--wy-accent); }
+  .chat:not(.is-embedded) { padding: 0 0 20px; width: 100%; max-width: 100%; min-width: 0; background: var(--wy-page); }
+  .chat:not(.is-embedded) .msg_list { max-width: 900px; }
+  .chat-header { border-bottom: 1px solid var(--wy-line); background: var(--wy-page); }
+  .chat .user_msg { background: var(--wy-soft); border: 1px solid var(--wy-line); border-radius: 12px; }
+}
+
+// Portal contents inherit the same semantic palette, with existing geometry,
+// resizing, focus traps, close buttons, save/cancel actions and z-index intact.
+body:has(.wenyuan-platform) {
+  .settings-modal { border-color: var(--wy-line); background: var(--wy-panel); }
+  .settings-modal .settings-sidebar { background: var(--wy-sidebar); }
+  .settings-modal .settings-content { background: var(--wy-page); }
+  .settings-modal .nav-item.active { background: var(--wy-soft); color: var(--wy-accent); }
+  .setting-card { border-color: var(--wy-line); border-radius: 10px; background: var(--wy-panel); box-shadow: none; }
+  .setting-drawer__header-icon { color: var(--wy-accent); background: var(--wy-soft); }
+  .setting-drawer__footer { border-color: var(--wy-line); }
+  .t-drawer__content { background: var(--wy-panel); }
+  .t-drawer__header, .t-drawer__footer, .t-dialog__header { border-color: var(--wy-line); }
+  .settings-overlay { background: #183a2538; }
+  .t-dialog { border-radius: 14px; border: 1px solid var(--wy-line); }
+}
+
+// Keep the native desktop titlebar's existing drag/traffic-light clearance.
+html.wails-desktop #app .wenyuan-platform > .aside_box { padding-top: 30px; }
+#app .wenyuan-platform:has(.global-invitation-bell) .wenyuan-topbar { padding-right: calc(var(--wy-page-gutter) + 48px); }
+
+@container resource-page (min-width: 600px) {
+  #app .wenyuan-platform :is(.kb-card-wrap, .agent-card-wrap, .org-card-wrap) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container resource-page (min-width: 940px) {
+  #app .wenyuan-platform :is(.kb-card-wrap, .agent-card-wrap, .org-card-wrap) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container resource-page (min-width: 1320px) {
+  #app .wenyuan-platform :is(.kb-card-wrap, .agent-card-wrap, .org-card-wrap) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container resource-page (min-width: 1720px) {
+  #app .wenyuan-platform :is(.kb-card-wrap, .agent-card-wrap, .org-card-wrap) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  #app .wenyuan-platform > .aside_box:not(.aside_box--collapsed) { width: 224px; min-width: 224px; padding-inline: 8px; }
+  #app .wenyuan-platform .aside_box .logo_box { gap: 6px; }
+  #app .wenyuan-platform .aside_box .logo_box .logo-text { font-size: 18px; }
+  #app .wenyuan-platform .wenyuan-brand-mark { width: 24px; }
+}
+@media (min-width: 960px) {
+  #app .wenyuan-platform .chat.has-references-panel:not(.is-embedded) { padding-right: 420px; }
+}
+@media (max-width: 760px) {
+  #app .wenyuan-platform {
+    --wy-page-gutter: 16px;
+    min-width: 600px;
+    :is(.kb-list-content, .agent-list-content, .org-list-content) { padding-top: 22px; }
+    :is(.kb-list-content, .agent-list-content, .org-list-content) > .header { margin-bottom: 18px; h2 { font-size: 22px; } }
+    :is(.kb-card, .agent-card, .org-card) { padding: 16px; min-height: 164px; }
+    .dialogue-wrap { padding-block: 24px; }
+    .dialogue-answers { gap: 20px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .wenyuan-platform :is(.aside_box, .kb-card, .agent-card, .org-card, .suggested-question-card) { transition: none; animation: none; }
+}

@@ -30,6 +30,7 @@
                     </svg>
                   </span>
                 </template>
+                <span class="wenyuan-action-label">{{ $t('agent.createAgent') }}</span>
               </t-button>
             </t-tooltip>
           </div>

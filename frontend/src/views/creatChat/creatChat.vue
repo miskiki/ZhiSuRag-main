@@ -1,6 +1,9 @@
 <template>
     <div class="dialogue-wrap">
         <div class="dialogue-answers">
+            <div class="wenyuan-chat-emblem" aria-hidden="true">
+                <svg viewBox="0 0 42 44" fill="none"><path d="m3 8 17 8 18-8v25l-18 8L3 33V8Z" stroke="currentColor" /><path d="M20 16v25M3 8 20 1l18 7M8 16l7 3v13l-7-3V16Zm17 3 8-3v13l-8 3V19Z" stroke="currentColor" /></svg>
+            </div>
             <div class="dialogue-title" style="--wails-draggable: drag">
                 <span style="--wails-draggable: drag">{{ $t('createChat.title') }}</span>
             </div>
