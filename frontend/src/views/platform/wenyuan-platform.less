@@ -273,17 +273,180 @@
 // Portal contents inherit the same semantic palette, with existing geometry,
 // resizing, focus traps, close buttons, save/cancel actions and z-index intact.
 body:has(.wenyuan-platform) {
-  .settings-modal { border-color: var(--wy-line); background: var(--wy-panel); }
-  .settings-modal .settings-sidebar { background: var(--wy-sidebar); }
-  .settings-modal .settings-content { background: var(--wy-page); }
-  .settings-modal .nav-item.active { background: var(--wy-soft); color: var(--wy-accent); }
-  .setting-card { border-color: var(--wy-line); border-radius: 10px; background: var(--wy-panel); box-shadow: none; }
-  .setting-drawer__header-icon { color: var(--wy-accent); background: var(--wy-soft); }
-  .setting-drawer__footer { border-color: var(--wy-line); }
-  .t-drawer__content { background: var(--wy-panel); }
-  .t-drawer__header, .t-drawer__footer, .t-dialog__header { border-color: var(--wy-line); }
-  .settings-overlay { background: #183a2538; }
-  .t-dialog { border-radius: 14px; border: 1px solid var(--wy-line); }
+  .settings-overlay {
+    background: color-mix(in srgb, #12351f 42%, transparent);
+    backdrop-filter: blur(6px);
+  }
+
+  .settings-modal {
+    border: 1px solid color-mix(in srgb, var(--wy-accent) 16%, var(--wy-line));
+    border-radius: 16px;
+    background: var(--wy-panel);
+    box-shadow: 0 24px 70px color-mix(in srgb, #061c10 30%, transparent);
+  }
+
+  .settings-modal .settings-sidebar {
+    border-right-color: var(--wy-line);
+    background:
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--wy-soft) 68%, var(--wy-panel)) 0%,
+        color-mix(in srgb, var(--wy-soft) 16%, var(--wy-panel)) 48%,
+        var(--wy-panel) 100%);
+  }
+
+  .settings-modal .sidebar-header {
+    padding: 18px 16px 14px;
+    border-bottom-color: var(--wy-line);
+  }
+
+  .settings-modal .sidebar-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .settings-modal .sidebar-title::before {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 18px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--wy-accent), color-mix(in srgb, var(--wy-accent) 42%, var(--wy-soft)));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--wy-soft) 58%, transparent);
+  }
+
+  .settings-modal .settings-content {
+    background:
+      radial-gradient(900px 420px at 88% -12%,
+        color-mix(in srgb, var(--wy-soft) 62%, transparent),
+        transparent 68%),
+      var(--wy-page);
+  }
+
+  .settings-modal .nav-group-title {
+    color: color-mix(in srgb, var(--wy-accent) 52%, var(--wy-muted));
+    letter-spacing: 0.06em;
+  }
+
+  .settings-modal .nav-item,
+  .settings-modal .submenu-item {
+    color: var(--wy-sub);
+    border-radius: 8px;
+  }
+
+  .settings-modal .nav-item:hover,
+  .settings-modal .submenu-item:hover {
+    background: color-mix(in srgb, var(--wy-soft) 58%, transparent);
+    color: var(--wy-accent);
+  }
+
+  .settings-modal .nav-item.active,
+  .settings-modal .submenu-item.active {
+    background: var(--wy-soft);
+    color: var(--wy-accent);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--wy-accent);
+  }
+
+  .settings-modal .submenu-item.active {
+    box-shadow: inset 2px 0 0 var(--wy-accent);
+  }
+
+  .settings-modal .close-btn:hover {
+    background: var(--wy-soft);
+    color: var(--wy-accent);
+  }
+
+  .settings-modal .section-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--wy-text);
+  }
+
+  .settings-modal .section-header h2::before {
+    content: '';
+    flex: none;
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--wy-accent);
+  }
+
+  .settings-modal .section-description {
+    color: var(--wy-sub);
+  }
+
+  .settings-modal .settings-group {
+    padding: 0 22px;
+    border: 1px solid var(--wy-line);
+    border-radius: 12px;
+    background: var(--wy-panel);
+    box-shadow: 0 4px 18px color-mix(in srgb, #0f3a22 6%, transparent);
+  }
+
+  .settings-modal .setting-row {
+    border-bottom-color: var(--wy-line);
+  }
+
+  .settings-modal :is(.service-card, .backend-card, .engine-card, .model-card, .provider-card, .store-card, .data-table-shell) {
+    border-color: var(--wy-line);
+    border-radius: 10px;
+    background: var(--wy-panel);
+    box-shadow: none;
+  }
+
+  .settings-modal :is(.service-card, .backend-card, .engine-card, .model-card, .provider-card, .store-card):hover {
+    border-color: color-mix(in srgb, var(--wy-accent) 30%, var(--wy-line));
+    box-shadow: 0 8px 24px color-mix(in srgb, #0f3a22 9%, transparent);
+  }
+
+  .setting-card {
+    border-color: var(--wy-line);
+    border-radius: 10px;
+    background: var(--wy-panel);
+    box-shadow: none;
+  }
+
+  .setting-drawer__header-icon {
+    color: var(--wy-accent);
+    background: var(--wy-soft);
+  }
+
+  .setting-drawer .t-drawer__header {
+    border-bottom: 1px solid var(--wy-line);
+    background:
+      linear-gradient(135deg,
+        color-mix(in srgb, var(--wy-soft) 58%, var(--wy-panel)),
+        var(--wy-panel) 72%);
+  }
+
+  .setting-drawer .settings-group {
+    padding: 0 20px;
+    border: 1px solid var(--wy-line);
+    border-radius: 12px;
+    background: var(--wy-panel);
+  }
+
+  .setting-drawer__footer {
+    border-color: var(--wy-line);
+    background: color-mix(in srgb, var(--wy-page) 48%, var(--wy-panel));
+  }
+
+  .t-drawer__content {
+    background: var(--wy-panel);
+  }
+
+  .t-drawer__header,
+  .t-drawer__footer,
+  .t-dialog__header {
+    border-color: var(--wy-line);
+  }
+
+  .t-dialog {
+    border-radius: 14px;
+    border: 1px solid var(--wy-line);
+  }
 }
 
 // Keep the native desktop titlebar's existing drag/traffic-light clearance.

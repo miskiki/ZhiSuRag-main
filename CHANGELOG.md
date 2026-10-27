@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.2] - 2026-10-27
+
+Settings visual-theme unification patch.
+
+### Changed
+
+- **CHANGED**: **Unified green settings theme** — all panels built on the shared `.settings-modal` shell (global Settings, shared-space settings, agent editor, knowledge-base editor) now use the same green design language: a soft green-tinted sidebar gradient, green active navigation with a left indicator, green-tinted overlay, subtle green content wash, green section-heading markers, and rounded white setting cards with green-tinted borders.
+- **CHANGED**: **Settings drawers match the same theme** — drawer headers use the green-tinted header treatment, setting groups use the same card surface, and footer surfaces stay consistent with the panel palette.
+- **CHANGED**: **No behavioral or layout-contract changes** — modal dimensions, navigation, form controls, permissions, and save/close behavior are untouched; only colors, borders, shadows, surfaces, and decorative accents were unified.
+
 ## [1.13.1] - 2026-10-27
 
 Settings visibility and brand-cleanup patch.
