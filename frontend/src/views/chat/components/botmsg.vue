@@ -70,7 +70,6 @@
                         <t-icon name="info-circle" />
                     </t-button>
                 </t-tooltip>
-                <ChatRequestInfoButton v-if="showRequestInfo" :session="session" :session-id="sessionId" />
                 <transition name="follow-up-toolbar-loading">
                     <span v-if="followUpLoading" class="answer-toolbar__follow-up-loading" role="status"
                         aria-live="polite">
@@ -103,7 +102,6 @@ import docInfo from './docInfo.vue';
 import deepThink from './deepThink.vue';
 import AgentStreamDisplay from './AgentStreamDisplay.vue';
 import RagPipelineProgress from './RagPipelineProgress.vue';
-import ChatRequestInfoButton from '@/components/ChatRequestInfoButton.vue';
 import ChatCitationFloat from '@/components/ChatCitationFloat.vue';
 import picturePreview from '@/components/picture-preview.vue';
 import ChatArtifactsDrawer from './ChatArtifactsDrawer.vue';
@@ -188,8 +186,6 @@ const props = defineProps({
         default: false
     }
 });
-
-const showRequestInfo = computed(() => !!(props.session?.request_id || props.session?.id));
 
 // -----------------------------------------------------------------------------
 // Skill artifact download (drawer)

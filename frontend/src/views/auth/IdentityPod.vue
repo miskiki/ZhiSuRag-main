@@ -87,10 +87,10 @@
                   </div>
                 </div>
                 <div class="code-inputs" :class="{ shake: codeShake }">
-                  <input v-for="i in 4" :key="i" :ref="el => setCodeInput(el, i - 1)" v-model="codeInputValues[i - 1]"
-                    type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1"
+                  <input v-for="i in 4" :key="i" :ref="el => setCodeInput(el, i - 1)" :value="codeInputValues[i - 1]"
+                    type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
                     :aria-label="t('identityPod.codeInputAria', { n: i })" :disabled="codeBusy"
-                    @input="onCodeInput(i - 1)" @keydown="onCodeKeyDown(i - 1, $event)" @paste.prevent="onCodePaste" />
+                    @input="onCodeInput(i - 1, $event)" @focus="onCodeFocus" @keydown="onCodeKeyDown(i - 1, $event)" />
                 </div>
                 <p class="challenge-message" role="status" aria-live="polite">{{ challengeMessage }}</p>
                 <div class="challenge-actions">
@@ -471,25 +471,72 @@ function openChallenge() {
   regenerateCode()
 }
 
-function onCodeInput(index: number) {
-  const value = (codeInputValues.value[index] || '').replace(/[^0-9a-zA-Z]/g, '').toUpperCase()
-  codeInputValues.value[index] = value.slice(-1)
-  const el = codeInputs.value[index]
-  if (el) el.value = codeInputValues.value[index]
-  const filled = codeInputValues.value.filter(Boolean).length
-  if (!challengeVerifiedPending.value) {
-    challengeMessage.value = t('identityPod.challengeProgress', { n: filled })
+function filledCount(): number {
+  return codeInputValues.value.filter(Boolean).length
+}
+
+function syncChallengeProgress() {
+  if (challengeVerifiedPending.value) return
+  challengeMessage.value = t('identityPod.challengeProgress', { n: filledCount() })
+}
+
+// 聚焦即全选已有字符：继续输入直接覆盖，杜绝 maxlength 式的静默吞字。
+function onCodeFocus(event: Event) {
+  ;(event.target as HTMLInputElement).select()
+}
+
+function onCodeInput(index: number, event: Event) {
+  const el = event.target as HTMLInputElement
+  const evt = event as InputEvent
+  const inputType = evt.inputType || ''
+
+  // 退格/删除：原生编辑已把当前格清空，这里只同步状态并刷新计数
+  if (inputType.startsWith('delete')) {
+    codeInputValues.value[index] = ''
+    el.value = ''
+    syncChallengeProgress()
+    return
   }
-  if (value && index < 3) codeInputs.value[index + 1]?.focus()
-  if (filled === 4) submitCode()
+
+  // 判定本次插入的字符：单字符输入用 evt.data（即使框里已有字符，
+  // data 仍是新敲的那个键 → 覆盖语义）；粘贴/自动填充等多字符走整框分发。
+  let raw: string
+  if (evt.data && evt.data.length === 1) raw = evt.data
+  else raw = el.value || ''
+  const chars = raw.replace(/[^0-9a-zA-Z]/g, '').toUpperCase()
+
+  if (!chars) {
+    codeInputValues.value[index] = ''
+    el.value = ''
+    syncChallengeProgress()
+    return
+  }
+
+  if (chars.length === 1) {
+    codeInputValues.value[index] = chars
+    el.value = chars
+    if (index < 3) codeInputs.value[index + 1]?.focus()
+  } else {
+    // 多字符（粘贴/自动填充）：从当前格起依次填充后续格
+    let k = index
+    for (const ch of chars) {
+      if (k > 3) break
+      codeInputValues.value[k] = ch
+      const box = codeInputs.value[k]
+      if (box) box.value = ch
+      k++
+    }
+    codeInputs.value[Math.min(k, 3)]?.focus()
+  }
+
+  syncChallengeProgress()
+  if (filledCount() === 4) submitCode()
 }
 
 function onCodeKeyDown(index: number, event: KeyboardEvent) {
   if (event.key === 'Backspace' && !codeInputValues.value[index] && index > 0) {
-    codeInputValues.value[index - 1] = ''
-    const el = codeInputs.value[index - 1]
-    if (el) el.value = ''
-    el?.focus()
+    // 当前格已空：退到上一格，其内容会被全选，可直接覆盖或再退格删除
+    codeInputs.value[index - 1]?.focus()
   } else if (event.key === 'ArrowLeft' && index > 0) {
     codeInputs.value[index - 1]?.focus()
   } else if (event.key === 'ArrowRight' && index < 3) {
@@ -497,18 +544,6 @@ function onCodeKeyDown(index: number, event: KeyboardEvent) {
   } else if (event.key === 'Enter') {
     submitCode()
   }
-}
-
-function onCodePaste(event: ClipboardEvent) {
-  const text = (event.clipboardData?.getData('text') || '').replace(/[^0-9a-zA-Z]/g, '').toUpperCase().slice(0, 4)
-  if (!text) return
-  for (let i = 0; i < 4; i++) {
-    codeInputValues.value[i] = text[i] || ''
-    const el = codeInputs.value[i]
-    if (el) el.value = codeInputValues.value[i]
-  }
-  if (text.length === 4) submitCode()
-  else focusCodeInput(text.length)
 }
 
 const challengeVerifiedPending = ref(false)

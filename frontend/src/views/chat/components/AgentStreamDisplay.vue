@@ -353,8 +353,6 @@
                     <t-icon name="info-circle" />
                   </t-button>
                 </t-tooltip>
-                <ChatRequestInfoButton v-if="showRequestInfo && isConversationDone" :session="session"
-                  :session-id="sessionId" />
                 <transition name="follow-up-toolbar-loading">
                   <span v-if="followUpLoading" class="answer-toolbar__follow-up-loading" role="status"
                     aria-live="polite">
@@ -456,9 +454,6 @@
           </div>
         </div>
       </template>
-      <div v-if="showRequestInfo && isConversationDone && !hasDoneAnswerContent" class="answer-toolbar">
-        <ChatRequestInfoButton :session="session" :session-id="sessionId" />
-      </div>
       <!-- Loading Indicator (inside container so it scrolls into view) -->
       <div v-if="showAgentActivityIndicator" class="tree-child tree-child-last streaming-loading-node">
         <div class="tree-branch"></div>
@@ -529,7 +524,6 @@ import 'katex/dist/katex.min.css';
 import ToolResultRenderer from './ToolResultRenderer.vue';
 import ToolApprovalCard from './ToolApprovalCard.vue';
 import McpOAuthCard from './McpOAuthCard.vue';
-import ChatRequestInfoButton from '@/components/ChatRequestInfoButton.vue';
 import ChatCitationFloat from '@/components/ChatCitationFloat.vue';
 import picturePreview from '@/components/picture-preview.vue';
 import ChatArtifactsDrawer from './ChatArtifactsDrawer.vue';
@@ -860,10 +854,6 @@ const embedAuthProps = computed(() => ({
   embedSessionSig: props.embedSessionSig,
   embedVisitorId: props.embedVisitorId,
 }));
-
-const showRequestInfo = computed(
-  () => !props.embeddedMode && !!(props.session?.request_id || props.session?.id),
-);
 
 const {
   memoryItems,
