@@ -4020,6 +4020,7 @@
       loading: '加载中…',
       loadMoreShort: '加载更多',
       indexOverviewTag: '分类目录',
+      indexIntroPlaceholder: '本百科基于知识库中的文档自动生成，并随文档更新持续完善。',
       indexEmpty: '暂无百科页面，请先上传文档',
       graphNoData: '暂无图谱数据，请先上传文档（这里展示的是百科页面之间的链接关系，与「知识库设置 → 知识图谱」中的实体-关系图谱不同）',
       showArrows: '显示箭头',

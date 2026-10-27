@@ -2996,6 +2996,7 @@
       loading: 'Loading…',
       loadMoreShort: 'Load more',
       indexOverviewTag: 'Directory',
+      indexIntroPlaceholder: 'This encyclopedia is generated automatically from the documents in the knowledge base and keeps improving as documents update.',
       indexEmpty: 'No knowledge pages yet. Upload documents first.',
       graphNoData: 'No graph data yet. Upload documents first. (This view shows links between knowledge pages, which is different from the entity-relationship graph configured under "KB Settings → Knowledge Graph".)',
       showArrows: 'Show arrows',

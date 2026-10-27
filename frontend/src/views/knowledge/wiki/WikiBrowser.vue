@@ -2614,6 +2614,30 @@ function stripLegacyIndexDirectory(intro: string): string {
   return intro.slice(0, idx).trim()
 }
 
+// normalizeIndexIntro cleans the boilerplate that backend defaults and
+// ingest fallbacks bake into the index intro: the "# Wiki Index" H1 is
+// redundant beneath the reader's localized 索引 header, and the English
+// placeholder sentences read broken on localized UIs, so both are
+// replaced with the localized placeholder. Intros actually written by
+// the ingest model pass through with only the English heading removed.
+function normalizeIndexIntro(intro: string): string {
+  if (!intro) return ''
+  const lines = intro.split('\n')
+  let i = 0
+  while (i < lines.length && lines[i].trim() === '') i++
+  let body = intro.trim()
+  if (i < lines.length && /^#\s+wiki\s+index\s*$/i.test(lines[i].trim())) {
+    body = lines.slice(i + 1).join('\n').replace(/^\s+/, '')
+  }
+  const trimmed = body.trim()
+  if (!trimmed
+    || /^this is the index page\.\s*/i.test(trimmed)
+    || /^this wiki contains knowledge extracted from uploaded documents\.\s*/i.test(trimmed)) {
+    return t('knowledgeEditor.wikiBrowser.indexIntroPlaceholder')
+  }
+  return body
+}
+
 async function loadIndex() {
   try {
     // We only need intro on the initial probe — the directory groups
@@ -2624,7 +2648,7 @@ async function loadIndex() {
     const idxRes = await getWikiIndex(props.knowledgeBaseId, { types: ['__intro_only__'], limit: 1 })
     const body: any = (idxRes as any).data || (idxRes as any)
     const intro: string = body?.intro || ''
-    const cleanIntro = stripLegacyIndexDirectory(intro)
+    const cleanIntro = normalizeIndexIntro(stripLegacyIndexDirectory(intro))
     indexMarkdown.value = cleanIntro ? cleanIntro + '\n' : ''
     indexAvailable.value = true
     indexSections.value = {}
