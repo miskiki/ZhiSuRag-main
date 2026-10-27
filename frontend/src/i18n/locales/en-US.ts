@@ -93,7 +93,7 @@
       },
       knowledge: {
         title: 'Create your knowledge base',
-        desc: 'Everything starts here: upload documents, web pages or FAQs and ZhiShu parses and indexes them automatically. Click here to open knowledge bases.'
+        desc: 'Everything starts here: upload documents, web pages or Q&A sets and ZhiShu parses and indexes them automatically. Click here to open knowledge bases.'
       },
       chat: {
         title: 'Start an AI chat',
@@ -132,7 +132,7 @@
       steps: {
         create: {
           title: 'Create your first knowledge base',
-          desc: 'Knowledge bases hold documents and FAQs. Click the highlighted "New knowledge base" button below and we will walk you through the form.'
+          desc: 'Knowledge bases hold documents and Q&A sets. Click the highlighted "New knowledge base" button below and we will walk you through the form.'
         }
       }
     },
@@ -186,11 +186,11 @@
       steps: {
         type: {
           title: 'Choose a type',
-          desc: 'Document bases are for PDFs, Word files, and similar uploads. FAQ bases are for question–answer pairs. The type cannot be changed later.'
+          desc: 'Document bases are for PDFs, Word files, and similar uploads. Q&A bases are for question–answer pairs. The type cannot be changed later.'
         },
         name: {
           title: 'Enter a name',
-          desc: 'Pick a clear name such as "Product manual" or "Support FAQ". Description is optional.'
+          desc: 'Pick a clear name such as "Product manual" or "Support Q&A". Description is optional.'
         },
         indexing: {
           title: 'Indexing capabilities',
@@ -233,8 +233,8 @@
           desc: 'Multimodal requires a VLM. Add one in system settings if the list is empty.'
         },
         faq: {
-          title: 'FAQ indexing',
-          desc: 'Choose how Q&A pairs are indexed. You can add FAQ entries after creation.'
+          title: 'Q&A indexing',
+          desc: 'Choose how Q&A pairs are indexed. You can add Q&A entries after creation.'
         },
         submit: {
           title: 'Create the knowledge base',
@@ -418,7 +418,7 @@
       vectorStore: 'Vector store',
       fileStorage: 'File storage',
       documentCount: 'Documents',
-      faqCount: 'FAQs',
+      faqCount: 'Q&A',
       supportedFileTypes: 'Accepted formats',
       chunking: 'Chunking',
       parentShort: 'parent',
@@ -473,7 +473,7 @@
     tagManageLink: 'Manage tags…',
     tagManageListSection: 'Tags',
     tagManageDocCount: '{count} documents',
-    tagManageFaqCount: '{count} FAQ entries',
+    tagManageFaqCount: '{count} Q&A entries',
     tagSelectedCount: '{count} selected',
     tagNewPlaceholder: 'New tag name, press Enter to add',
     untagged: 'Untagged',
@@ -997,7 +997,7 @@
       toolsConfig: 'Tools',
       toolsConfigDesc: 'Configure tools available to the Agent',
       knowledgeConfig: 'Knowledge Base',
-      knowledgeConfigDesc: 'Configure knowledge base scope and FAQ strategy for the agent',
+      knowledgeConfigDesc: 'Configure knowledge base scope and Q&A strategy for the agent',
       webSearchConfig: 'Web Search',
       webSearchConfigDesc: 'Configure web search capabilities for the agent',
       agentId: 'Agent ID',
@@ -2397,7 +2397,7 @@
   },
   knowledgeList: {
     create: 'Create Knowledge Base',
-    subtitle: 'Manage and organize your knowledge bases, supporting document-based and FAQ-based knowledge bases',
+    subtitle: 'Manage and organize your knowledge bases, supporting document-based and Q&A-based knowledge bases',
     sharedToOrgs: 'Shared to {count} space(s)',
     uninitializedBanner: 'Some knowledge bases are not initialized. Configure model information in settings before adding documents.',
     empty: {
@@ -2641,7 +2641,7 @@
       targets: {
         knowledge_base: 'Knowledge base',
         knowledge: 'Knowledge',
-        faq_entry: 'FAQ entry',
+        faq_entry: 'Q&A entry',
         knowledge_tag: 'Tag',
         data_source: 'Data source',
         knowledge_base_share: 'Share',
@@ -2696,9 +2696,9 @@
         'kb.share_permission_changed': 'Share permission changed',
         'kb.share_removed': 'Share removed',
         'wiki.content_changed': 'Pages content changed',
-        'faq.import_started': 'FAQ import started',
-        'faq.import_completed': 'FAQ import completed',
-        'faq.import_failed': 'FAQ import failed'
+        'faq.import_started': 'Q&A import started',
+        'faq.import_completed': 'Q&A import completed',
+        'faq.import_failed': 'Q&A import failed'
       },
       outcomes: {
         accepted: 'Accepted',
@@ -2744,7 +2744,7 @@
       chunking: 'Chunking Settings',
       storage: 'Storage Engine',
       advanced: 'Advanced Settings',
-      faq: 'FAQ Settings',
+      faq: 'Q&A Settings',
       graph: 'Knowledge Graph',
       multimodal: 'Image Processing',
       asr: 'Audio',
@@ -2763,8 +2763,8 @@
       kbIdDesc: 'Use this ID to target the knowledge base in API integrations',
       typeLabel: 'Knowledge Base Type',
       typeDocument: 'Document-based',
-      typeFAQ: 'FAQ Q&A',
-      typeDescription: 'FAQ suits structured Q&A datasets; document type supports file parsing and chunking; Pages type auto-builds interlinked knowledge pages via LLM.',
+      typeFAQ: 'Q&A',
+      typeDescription: 'Q&A suits structured Q&A datasets; document type supports file parsing and chunking; Pages type auto-builds interlinked knowledge pages via LLM.',
       nameLabel: 'Knowledge Base Name',
       namePlaceholder: 'Enter knowledge base name',
       descriptionLabel: 'Knowledge Base Description',
@@ -3009,7 +3009,7 @@
       missingId: 'Knowledge base ID is missing',
       buildDataFailed: 'Failed to construct submission data',
       updateSuccess: 'Configuration saved successfully',
-      indexModeRequired: 'Please select an indexing mode for FAQ knowledge bases',
+      indexModeRequired: 'Please select an indexing mode for Q&A knowledge bases',
       storageChangeConfirm: 'This knowledge base already has files. Changing the storage engine may make old files inaccessible. Do you want to proceed?'
     },
     document: {
@@ -3017,15 +3017,15 @@
       subtitle: 'Click or drag-and-drop to upload documents; multiple formats are parsed automatically with intelligent chunking for a searchable knowledge base'
     },
     faq: {
-      title: 'FAQ Configuration',
-      subtitle: 'Manage FAQ entries with batch import, edit, and search testing',
-      description: 'Configure indexing strategy and guidance for FAQ-style knowledge bases',
+      title: 'Q&A Configuration',
+      subtitle: 'Manage Q&A entries with batch import, edit, and search testing',
+      description: 'Configure indexing strategy and guidance for Q&A-style knowledge bases',
       indexModeLabel: 'Indexing Mode',
       indexModeDescription: 'Question-only indexing improves precision, question+answer improves recall.',
       questionIndexModeLabel: 'Question Indexing Mode',
       questionIndexModeDescription: 'Combined: Standard and similar questions are indexed together. Separate: Each question is indexed independently for more precise retrieval but requires more storage.',
-      entryGuide: 'Each FAQ entry contains a primary question, similar questions, negative examples, and multiple answers. Manage them in the FAQ knowledge base detail view.',
-      tagDesc: 'Select tags for FAQ entries',
+      entryGuide: 'Each Q&A entry contains a primary question, similar questions, negative examples, and multiple answers. Manage them in the Q&A knowledge base detail view.',
+      tagDesc: 'Select tags for Q&A entries',
       tagPlaceholder: 'Select tags',
       modes: {
         questionOnly: 'Questions only',
@@ -3041,18 +3041,18 @@
       similarQuestionsDesc: 'Add questions with the same meaning but different phrasing to help the system better match user queries.',
       negativeQuestions: 'Negative Examples',
       negativeQuestionsDesc: 'Add questions that should not match this answer, to exclude false positives.',
-      editorCreate: 'Create FAQ Entry',
-      editorEdit: 'Edit FAQ Entry',
+      editorCreate: 'Create Q&A Entry',
+      editorEdit: 'Edit Q&A Entry',
       answerPlaceholder: 'Enter answer content, supports multi-line text, press Ctrl+Enter or click button to add',
       similarPlaceholder: 'Enter similar question and click plus icon to add',
       negativePlaceholder: 'Enter negative example and click plus icon to add',
       answerRequired: 'Please provide at least one answer',
-      emptyTitle: 'No FAQ entries',
-      emptyDesc: 'Click "Create FAQ Entry" above to get started',
+      emptyTitle: 'No Q&A entries',
+      emptyDesc: 'Click "Create Q&A Entry" above to get started',
       searchPlaceholder: 'Search standard questions...',
       searchTest: 'Search Test',
       createGroup: 'New',
-      searchTestTitle: 'FAQ Search Test',
+      searchTestTitle: 'Q&A Search Test',
       queryLabel: 'Query',
       queryPlaceholder: 'Enter a question to search',
       vectorThresholdDesc: 'Range 0-1, default 0.7',
@@ -3061,31 +3061,31 @@
       searchButton: 'Search',
       searching: 'Searching...',
       searchResults: 'Search Results',
-      noResults: 'No matching FAQ entries found',
+      noResults: 'No matching Q&A entries found',
       matchedQuestion: 'Matched',
       matchTypeEmbedding: 'Vector Match',
       matchTypeKeywords: 'Keyword Match',
       similarityThresholdLabel: 'Similarity Threshold',
       statusEnabled: 'Enabled',
       statusDisabled: 'Disabled',
-      statusEnableSuccess: 'FAQ entry enabled',
-      statusDisableSuccess: 'FAQ entry disabled',
+      statusEnableSuccess: 'Q&A entry enabled',
+      statusDisableSuccess: 'Q&A entry disabled',
       statusUpdateFailed: 'Failed to update status',
       recommended: 'Recommend',
       recommendedEnabled: 'Recommendation enabled',
       recommendedDisabled: 'Recommendation disabled',
-      recommendedDisableSuccess: 'FAQ entry recommendation disabled',
+      recommendedDisableSuccess: 'Q&A entry recommendation disabled',
       recommendedUpdateFailed: 'Failed to update recommendation status',
       batchUpdateTag: 'Batch Set Tags',
       batchUpdateTagTip: 'Set tags for {count} selected entries',
       batchEnable: 'Enable selected',
       batchDisable: 'Disable selected',
       batchDelete: 'Delete selected',
-      confirmBatchDelete: 'Delete the selected {count} FAQ entries? This action cannot be undone.',
-      batchDeleteSuccess: 'Deleted {count} FAQ entries'
+      confirmBatchDelete: 'Delete the selected {count} Q&A entries? This action cannot be undone.',
+      batchDeleteSuccess: 'Deleted {count} Q&A entries'
     },
     faqImport: {
-      title: 'Batch Import FAQ',
+      title: 'Batch Import Q&A',
       modeLabel: 'Import Mode',
       appendMode: 'Append',
       replaceMode: 'Replace existing entries',
@@ -3093,7 +3093,7 @@
       fileTip: 'Supports JSON / CSV / Excel. CSV/Excel headers: Tag (required), Question (required), Similar Questions (optional, separate with ##), Negative Questions (optional, separate with ##), Bot Answers (required, separate with ##), Reply All (optional, default FALSE), Disabled (optional, default FALSE), Exclude from Recommendations (optional, default FALSE). Legacy header "Category" and old format (standard_question, answers, similar_questions, negative_questions) are also supported.',
       clickToUpload: 'Click to upload file',
       dragDropTip: 'or drag and drop file here',
-      importButton: 'Import FAQ',
+      importButton: 'Import Q&A',
       deleteSuccess: 'Selected entries deleted',
       previewCount: '{count} entries parsed',
       previewMore: '{count} more entries not shown',
@@ -3131,10 +3131,10 @@
       title: 'Chunking Settings',
       description: 'Controls how uploaded documents are split before embedding. Defaults work for most cases — tune only when retrieval quality is off.',
       sizeLabel: 'Chunk Size',
-      sizeDescription: 'Maximum characters per chunk (100–4000). Default 512 ≈ 100–130 English tokens. Smaller for FAQs (200–400), larger for narrative documents (1000–2000).',
+      sizeDescription: 'Maximum characters per chunk (100–4000). Default 512 ≈ 100–130 English tokens. Smaller for Q&A sets (200–400), larger for narrative documents (1000–2000).',
       characters: 'characters',
       overlapLabel: 'Chunk Overlap',
-      overlapDescription: 'Characters shared between adjacent chunks (0–500). Default 80 ≈ 15% of size — sweet spot per current research. Use 0 for FAQs/structured data, 150–200 for long-form narratives.',
+      overlapDescription: 'Characters shared between adjacent chunks (0–500). Default 80 ≈ 15% of size — sweet spot per current research. Use 0 for Q&A sets/structured data, 150–200 for long-form narratives.',
       separatorsLabel: 'Separators',
       separatorsDescription: 'Characters or strings the splitter prefers when cutting. Higher-priority separators are tried first; the default order favors paragraph → sentence → punctuation breaks.',
       separatorsPlaceholder: 'Select or customize separators',
@@ -3149,7 +3149,7 @@
         space: 'Space ( )'
       },
       parentChildLabel: 'Parent-Child Chunking',
-      parentChildDescription: 'Two-level chunking: small child chunks are vector-matched (precise hits) but the larger parent chunk is returned to the LLM (richer context). Recommended for long documents (>10 pages); skip for short FAQs to save storage.',
+      parentChildDescription: 'Two-level chunking: small child chunks are vector-matched (precise hits) but the larger parent chunk is returned to the LLM (richer context). Recommended for long documents (>10 pages); skip for short Q&A sets to save storage.',
       parentChunkSizeLabel: 'Parent Chunk Size',
       parentChunkSizeDescription: 'Size of the context chunk returned to the LLM (512–8192). Default 4096 ≈ 1000 English tokens, fits comfortably in any modern LLM context window.',
       childChunkSizeLabel: 'Child Chunk Size',
@@ -3195,7 +3195,7 @@
         presetLabel: 'Load sample:',
         samples: {
           markdown: 'Markdown doc',
-          faq: 'FAQ list',
+          faq: 'Q&A list',
           chapter: 'PDF chapters',
           plain: 'Plain prose'
         },
@@ -3331,7 +3331,7 @@
     navigateToDocument: 'View document details',
     chunkIdLabel: 'Chunk ID:',
     documentIdLabel: 'Document ID:',
-    faqIdLabel: 'FAQ ID:',
+    faqIdLabel: 'Q&A ID:',
     faqContainerIdLabel: 'Container ID:',
     faqAnswersLabel: 'Answers:',
     chunkOrdinal: 'Chunk {index}',
@@ -3783,7 +3783,7 @@
             multimodal: 'Image multimodal processing',
             graph: 'Knowledge graph extraction',
             sync: 'Data-source sync',
-            faqImport: 'FAQ import',
+            faqImport: 'Q&A import',
             batchReparse: 'Batch reparse',
             batchDelete: 'Batch delete',
             move: 'Document move',
@@ -3846,7 +3846,7 @@
           postprocess: 'Parse finalization, enrichment fan-out',
           summary: 'Document & table summaries',
           sync: 'Manual & scheduled sync',
-          low: 'FAQ import, batch reparse, cleanup',
+          low: 'Q&A import, batch reparse, cleanup',
           multimodal: 'Image OCR, vision captions',
           graph: 'Chunk-level graph extraction',
           question: 'Chunk-level question generation',
@@ -5510,7 +5510,7 @@
       getDocument: 'Get document: {title}',
       document: 'Document',
       listChunks: 'View {title}',
-      listFaqEntry: 'View FAQ: {question}',
+      listFaqEntry: 'View Q&A: {question}',
       deepThinking: 'Deep Thinking'
     },
     plan: {
@@ -5531,7 +5531,7 @@
       chunkHits: '{count} chunks',
       keywordHits: '{count} hits',
       titleMatch: 'title',
-      faqEntry: 'FAQ entry'
+      faqEntry: 'Q&A entry'
     },
     knowledgeChunksList: {
       chunkRange: 'Loaded {fetched} / {total} chunks',
@@ -5688,7 +5688,7 @@
       webSearchMaxResults: 'Maximum number of results returned per search',
       webFetchEnabled: 'After reranking, auto-fetch full page content from top web results for better answers',
       webFetchTopN: 'Maximum number of web pages to fetch after reranking',
-      retrievalSection: 'Configure knowledge base retrieval, ranking, and FAQ priority strategy',
+      retrievalSection: 'Configure knowledge base retrieval, ranking, and Q&A priority strategy',
       queryExpansion: 'Automatically expand query terms to improve recall',
       embeddingTopK: 'Maximum number of results from vector retrieval',
       keywordThreshold: 'Minimum relevance score for keyword retrieval',
@@ -5872,7 +5872,7 @@
         ragQa: 'RAG retrieval not enabled',
         wikiQa: 'Pages not enabled',
         hybridRagWiki: 'No retrieval surface enabled',
-        dataAnalysis: 'Requires RAG (FAQ not supported)',
+        dataAnalysis: 'Requires RAG (Q&A not supported)',
         quickAnswer: 'Quick Answer mode requires RAG retrieval',
         generic: 'Not compatible with current type'
       },
@@ -5931,13 +5931,13 @@
       waitTimeoutDesc: 'How long a chat turn waits for still-parsing attachments before proceeding with only the finished ones. Raise for large / scanned files. 0 uses the global default.'
     },
     faq: {
-      title: 'FAQ Priority Strategy',
-      enableLabel: 'Enable FAQ Priority',
-      enableDesc: 'FAQ answers will be prioritized over regular documents, improving response accuracy',
+      title: 'Q&A Priority Strategy',
+      enableLabel: 'Enable Q&A Priority',
+      enableDesc: 'Q&A answers will be prioritized over regular documents, improving response accuracy',
       thresholdLabel: 'Direct Answer Threshold',
-      thresholdDesc: 'When the similarity between the question and FAQ exceeds this value, use the FAQ answer directly',
-      boostLabel: 'FAQ Score Boost',
-      boostDesc: 'Multiply FAQ relevance scores by this factor to rank them higher'
+      thresholdDesc: 'When the similarity between the question and Q&A exceeds this value, use the Q&A answer directly',
+      boostLabel: 'Q&A Score Boost',
+      boostDesc: 'Multiply Q&A relevance scores by this factor to rank them higher'
     },
     dataAnalysis: {
       enableLabel: 'Enable Tabular Data Analysis',
@@ -5972,7 +5972,7 @@
       partialFailed: 'Partially Failed',
       failed: 'Failed',
       skipped: 'Skipped',
-      progressHint: 'Validating and importing FAQ data...',
+      progressHint: 'Validating and importing Q&A data...',
       downloadReasons: 'Download Reasons',
       appendMode: 'Append Mode',
       replaceMode: 'Replace Mode',
@@ -6287,7 +6287,7 @@
       capabilityReadAgents: 'Read agents',
       capabilityReadAgentsHint: 'List agents, read agent details, presets, and suggested questions. Does not allow chat or agent edits.',
       capabilityIngest: 'Write KB content',
-      capabilityIngestHint: 'Let this key write content into its allowed knowledge bases (upload documents, edit chunks/FAQ/tags/knowledge pages). It cannot create knowledge bases or agents, cannot clear a knowledge base, and stays bounded to the selected knowledge bases.',
+      capabilityIngestHint: 'Let this key write content into its allowed knowledge bases (upload documents, edit chunks/Q&A/tags/knowledge pages). It cannot create knowledge bases or agents, cannot clear a knowledge base, and stays bounded to the selected knowledge bases.',
       capabilityManageKbs: 'Manage knowledge bases',
       capabilityManageKbsHint: 'Let this key manage the full knowledge-base lifecycle: create, copy, update, and delete knowledge bases and change their initialization/configuration. Operations on existing knowledge bases (copy/update/delete) stay bounded by the selected scope; creating a new knowledge base is unrestricted (the new KB belongs to this space).',
       capabilityManageAgents: 'Manage agents',

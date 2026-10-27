@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.6] - 2026-10-27
+
+Terminology cleanup and help-document revision.
+
+### Changed
+
+- **CHANGED**: **FAQ jargon replaced across the UI** — all user-facing "FAQ" strings in the four locale bundles now use the proper product term: 问答 (zh) / Q&A (en / ko / ru), covering KB type labels, FAQ entry management, FAQ-first retrieval strategy, batch import, chunking hints, permission hints, and onboarding copy. Internal identifiers (`type: 'faq'`, routes, API names, i18n keys) are unchanged.
+- **CHANGED**: **Help & Docs manual revised** — the in-app product manual (zh/en) no longer describes FAQ or Wiki features, and no longer mentions embed channels, IM channels, web search, or MCP, which are not enabled in this deployment. The agents section now covers in-chat agent usage and API keys only; the permission matrix and consolidation note were updated to match; the external-visitor Q&A was removed.
+- **CHANGED**: Internal-only change; no backend, API, or feature behavior modified.
+
 ## [1.13.5] - 2026-10-27
 
 Knowledge-base detail visual refinements.

@@ -436,7 +436,7 @@
       capabilityReadAgents: '에이전트 읽기',
       capabilityReadAgentsHint: '에이전트 목록, 상세 정보, 프리셋 및 추천 질문을 읽을 수 있습니다. 대화 시작이나 에이전트 수정은 허용하지 않습니다.',
       capabilityIngest: '지식베이스 콘텐츠 쓰기',
-      capabilityIngestHint: '허용된 지식베이스에 콘텐츠를 작성할 수 있습니다(문서 업로드, 청크/FAQ/태그/백과 편집). 지식베이스나 에이전트를 새로 만들 수 없고, 지식베이스를 비울 수 없으며, 선택한 지식베이스 범위로 제한됩니다.',
+      capabilityIngestHint: '허용된 지식베이스에 콘텐츠를 작성할 수 있습니다(문서 업로드, 청크/Q&A/태그/백과 편집). 지식베이스나 에이전트를 새로 만들 수 없고, 지식베이스를 비울 수 없으며, 선택한 지식베이스 범위로 제한됩니다.',
       capabilityManageKbs: '지식베이스 관리',
       capabilityManageKbsHint: '지식베이스 전체 수명 주기를 관리할 수 있습니다: 생성, 복사, 수정, 삭제 및 초기화/설정 변경. 기존 지식베이스에 대한 작업(복사/수정/삭제)은 선택한 범위로 제한되며, 새 지식베이스 생성은 제한되지 않습니다(새 지식베이스는 이 스페이스에 속함).',
       capabilityManageAgents: '에이전트 관리',
@@ -827,7 +827,7 @@
       partialFailed: '부분 실패',
       failed: '실패',
       skipped: '건너뜀',
-      progressHint: 'FAQ 데이터를 검증하고 가져오는 중...',
+      progressHint: 'Q&A 데이터를 검증하고 가져오는 중...',
       downloadReasons: '원인 다운로드',
       appendMode: '추가 모드',
       replaceMode: '교체 모드',
@@ -864,13 +864,13 @@
       enableDesc: '검색된 청크가 CSV/Excel 파일에서 온 경우, 답변 전에 LLM에 DuckDB SQL 쿼리를 생성하도록 요청합니다. LLM 호출이 한 번 더 발생하고 수 초의 지연이 추가되므로 SQL 스타일 분석이 실제로 필요할 때만 활성화하세요.'
     },
     faq: {
-      title: 'FAQ 우선 전략',
-      enableLabel: 'FAQ 우선 활성화',
-      enableDesc: 'FAQ 답변이 일반 문서보다 우선되어 응답 정확도가 향상됩니다',
+      title: 'Q&A 우선 전략',
+      enableLabel: 'Q&A 우선 활성화',
+      enableDesc: 'Q&A 답변이 일반 문서보다 우선되어 응답 정확도가 향상됩니다',
       thresholdLabel: '직접 답변 임계값',
-      thresholdDesc: '질문과 FAQ의 유사도가 이 값을 초과하면 FAQ 답변을 직접 사용합니다',
-      boostLabel: 'FAQ 점수 가중치',
-      boostDesc: 'FAQ 관련성 점수에 이 계수를 곱하여 순위를 높입니다'
+      thresholdDesc: '질문과 Q&A의 유사도가 이 값을 초과하면 Q&A 답변을 직접 사용합니다',
+      boostLabel: 'Q&A 점수 가중치',
+      boostDesc: 'Q&A 관련성 점수에 이 계수를 곱하여 순위를 높입니다'
     },
     chatParser: {
       label: '채팅 첨부 파싱 정책',
@@ -933,7 +933,7 @@
         ragQa: 'RAG 검색 비활성화',
         wikiQa: '백과 비활성화',
         hybridRagWiki: '활성화된 검색 수단 없음',
-        dataAnalysis: 'RAG 필요 (FAQ 미지원)',
+        dataAnalysis: 'RAG 필요 (Q&A 미지원)',
         quickAnswer: '빠른 답변 모드는 RAG 검색이 필요합니다',
         generic: '현재 유형과 호환 안 됨'
       }
@@ -1131,7 +1131,7 @@
       webSearchMaxResults: '검색당 반환되는 최대 결과 수',
       webFetchEnabled: 'Rerank 후 상위 웹 페이지의 전체 콘텐츠를 자동으로 가져와 답변 품질을 향상시킵니다',
       webFetchTopN: 'Rerank 후 전체 콘텐츠를 가져올 최대 웹 페이지 수',
-      retrievalSection: '지식베이스 검색·순위 및 FAQ 우선 전략 설정',
+      retrievalSection: '지식베이스 검색·순위 및 Q&A 우선 전략 설정',
       queryExpansion: '쿼리 용어를 자동으로 확장하여 재현율 향상',
       embeddingTopK: '벡터 검색에서 반환되는 최대 결과 수',
       keywordThreshold: '키워드 검색의 최소 관련성 점수',
@@ -1272,7 +1272,7 @@
       chunkHits: '청크 {count}개',
       keywordHits: '{count}회',
       titleMatch: '제목',
-      faqEntry: 'FAQ entry'
+      faqEntry: 'Q&A entry'
     },
     search: {
       noResults: '일치하는 내용을 찾을 수 없습니다',
@@ -1292,7 +1292,7 @@
       getDocument: '문서 조회: {title}',
       document: '문서',
       listChunks: '보기 {title}',
-      listFaqEntry: 'View FAQ: {question}',
+      listFaqEntry: 'View Q&A: {question}',
       deepThinking: '깊은 사고'
     },
     citation: {
@@ -3119,7 +3119,7 @@
             multimodal: '이미지 멀티모달 처리',
             graph: '지식 그래프 추출',
             sync: '데이터 소스 동기화',
-            faqImport: 'FAQ 가져오기',
+            faqImport: 'Q&A 가져오기',
             batchReparse: '일괄 재파싱',
             batchDelete: '일괄 삭제',
             move: '문서 이동',
@@ -3194,7 +3194,7 @@
           postprocess: '파싱 마무리, 보강 분배',
           summary: '문서 요약, 테이블 요약',
           sync: '수동 및 예약 동기화',
-          low: 'FAQ 가져오기, 일괄 재파싱, 삭제 정리',
+          low: 'Q&A 가져오기, 일괄 재파싱, 삭제 정리',
           multimodal: '이미지 OCR, 시각 설명',
           graph: '청크 단위 그래프 추출',
           question: '청크 단위 질문 생성',
@@ -3425,7 +3425,7 @@
     navigateToDocument: '문서 상세 보기',
     chunkIdLabel: '청크 ID:',
     documentIdLabel: '문서 ID:',
-    faqIdLabel: 'FAQ ID:',
+    faqIdLabel: 'Q&A ID:',
     faqContainerIdLabel: 'Container ID:',
     faqAnswersLabel: 'Answers:',
     chunkOrdinal: '청크 {index}',
@@ -3587,15 +3587,15 @@
       title: '청크 설정',
       description: '업로드된 문서가 임베딩되기 전에 분할되는 방식을 제어합니다. 대부분의 경우 기본값으로 충분합니다.',
       sizeLabel: '청크 크기',
-      sizeDescription: '청크당 최대 문자 수 (100-4000). 기본값 512 ≈ 영어 100-130 토큰. FAQ는 200-400, 서술형 문서는 1000-2000.',
+      sizeDescription: '청크당 최대 문자 수 (100-4000). 기본값 512 ≈ 영어 100-130 토큰. Q&A는 200-400, 서술형 문서는 1000-2000.',
       characters: '문자',
       overlapLabel: '청크 중복',
-      overlapDescription: '인접 청크 간 공유 문자 수 (0-500). 기본값 80 ≈ 청크 크기의 15% — 현재 연구 권장값. FAQ/구조화 데이터는 0, 긴 서술은 150-200.',
+      overlapDescription: '인접 청크 간 공유 문자 수 (0-500). 기본값 80 ≈ 청크 크기의 15% — 현재 연구 권장값. Q&A/구조화 데이터는 0, 긴 서술은 150-200.',
       separatorsLabel: '구분자',
       separatorsDescription: '분할 시 우선적으로 사용되는 문자/문자열. 우선순위가 높은 구분자를 먼저 시도; 기본 순서는 단락 → 문장 → 구두점.',
       separatorsPlaceholder: '구분자 선택 또는 사용자 정의',
       parentChildLabel: '부모-자식 청킹',
-      parentChildDescription: '2단계 청킹: 작은 자식 청크는 벡터 매칭(정확한 히트), 큰 부모 청크는 LLM에 반환(풍부한 컨텍스트). 긴 문서(>10페이지)에 권장; 짧은 FAQ는 비활성화하여 저장 공간 절약.',
+      parentChildDescription: '2단계 청킹: 작은 자식 청크는 벡터 매칭(정확한 히트), 큰 부모 청크는 LLM에 반환(풍부한 컨텍스트). 긴 문서(>10페이지)에 권장; 짧은 Q&A는 비활성화하여 저장 공간 절약.',
       parentChunkSizeLabel: '부모 청크 크기',
       parentChunkSizeDescription: 'LLM에 반환되는 컨텍스트 청크 크기 (512-8192). 기본값 4096 ≈ 1000 영어 토큰, 모든 현대 LLM 컨텍스트에 적합.',
       childChunkSizeLabel: '자식 청크 크기',
@@ -3637,7 +3637,7 @@
         },
         samples: {
           markdown: 'Markdown 문서',
-          faq: 'FAQ 목록',
+          faq: 'Q&A 목록',
           chapter: 'PDF 챕터',
           plain: '일반 텍스트'
         }
@@ -3697,7 +3697,7 @@
       exportFailed: '내보내기 실패'
     },
     faqImport: {
-      title: 'FAQ 일괄 가져오기',
+      title: 'Q&A 일괄 가져오기',
       modeLabel: '가져오기 모드',
       appendMode: '추가 가져오기',
       replaceMode: '기존 항목 교체',
@@ -3705,7 +3705,7 @@
       fileTip: 'JSON / CSV / Excel 지원. CSV/Excel 헤더: 태그(필수), 질문(필수), 유사 질문(선택-##로 구분), 반례 질문(선택-##로 구분), 로봇 답변(필수-##로 구분), 모든 답변 여부(선택-기본값 FALSE), 비활성화 여부(선택-기본값 FALSE), 추천 금지 여부(선택-기본값 False 추천 가능). 이전 헤더 \'분류\' 및 이전 형식(standard_question, answers, similar_questions, negative_questions)도 지원합니다.',
       clickToUpload: '파일 업로드 클릭',
       dragDropTip: '또는 파일을 여기에 드래그',
-      importButton: 'FAQ 가져오기',
+      importButton: 'Q&A 가져오기',
       deleteSuccess: '선택된 항목이 삭제되었습니다',
       previewCount: '총 {count}개 레코드 파싱됨',
       previewMore: '{count}개 레코드가 표시되지 않았습니다',
@@ -3722,13 +3722,13 @@
     faq: {
       title: 'Q&A',
       subtitle: '구조화된 Q&A 관리, 표준 질문, 유사 질문, 반례를 지원하여 사용자 쿼리를 정확하게 매칭하고 Q&A 정확도를 향상시킵니다',
-      description: 'FAQ 지식베이스의 인덱스 전략 및 Q&A 구성 방식 설정',
+      description: 'Q&A 지식베이스의 인덱스 전략 및 Q&A 구성 방식 설정',
       indexModeLabel: '인덱스 방식',
       indexModeDescription: '질문만 인덱싱하면 정확도가 향상되고, Q&A를 인덱싱하면 재현율이 향상됩니다',
       questionIndexModeLabel: '질문 인덱스 방식',
       questionIndexModeDescription: '병합 인덱스: 표준 질문과 유사 질문을 병합 인덱싱; 개별 인덱스: 표준 질문과 각 유사 질문을 독립적으로 인덱싱하여 더 정확하게 검색하지만 더 많은 저장 스페이스가 필요합니다',
-      entryGuide: 'FAQ 항목은 표준 질문, 유사 질문, 반례 및 여러 답변으로 구성됩니다. 지식베이스 세부 정보에서 일괄 가져오기 및 편집할 수 있습니다.',
-      tagDesc: 'FAQ 항목에 태그 선택',
+      entryGuide: 'Q&A 항목은 표준 질문, 유사 질문, 반례 및 여러 답변으로 구성됩니다. 지식베이스 세부 정보에서 일괄 가져오기 및 편집할 수 있습니다.',
+      tagDesc: 'Q&A 항목에 태그 선택',
       tagPlaceholder: '태그를 선택하세요',
       standardQuestion: '표준 질문',
       standardQuestionDesc: '질문의 표준 표현을 설정합니다. 이것은 사용자가 가장 자주 묻는 질문 형식입니다.',
@@ -3738,18 +3738,18 @@
       similarQuestionsDesc: '표준 질문과 의미는 같지만 표현이 다른 질문을 추가하여 시스템이 사용자 쿼리를 더 잘 매칭하도록 돕습니다.',
       negativeQuestions: '반례',
       negativeQuestionsDesc: '이 답변과 매칭되지 않아야 하는 질문을 추가하여 잘못된 매칭을 제외합니다.',
-      editorCreate: 'FAQ 항목 추가',
-      editorEdit: 'FAQ 항목 편집',
+      editorCreate: 'Q&A 항목 추가',
+      editorEdit: 'Q&A 항목 편집',
       answerPlaceholder: '답변 내용을 입력해주세요. 여러 줄 텍스트를 지원합니다. Ctrl+Enter 또는 버튼을 클릭하여 추가하세요',
       similarPlaceholder: '유사 질문을 입력한 후 플러스 버튼을 클릭하여 추가',
       negativePlaceholder: '반례를 입력한 후 플러스 버튼을 클릭하여 추가',
       answerRequired: '최소 하나의 답변을 입력해주세요',
-      emptyTitle: 'FAQ 항목 없음',
-      emptyDesc: '위의 "FAQ 항목 추가" 버튼을 클릭하여 생성을 시작하세요',
+      emptyTitle: 'Q&A 항목 없음',
+      emptyDesc: '위의 "Q&A 항목 추가" 버튼을 클릭하여 생성을 시작하세요',
       searchPlaceholder: '질문과 답변 검색...',
       searchTest: '검색 테스트',
       createGroup: '새로 만들기',
-      searchTestTitle: 'FAQ 검색 테스트',
+      searchTestTitle: 'Q&A 검색 테스트',
       queryLabel: '쿼리 내용',
       queryPlaceholder: '검색할 질문을 입력해주세요',
       vectorThresholdDesc: '범위 0-1, 기본값 0.7',
@@ -3758,28 +3758,28 @@
       searchButton: '검색 시작',
       searching: '검색 중...',
       searchResults: '검색 결과',
-      noResults: '일치하는 FAQ 항목을 찾을 수 없습니다',
+      noResults: '일치하는 Q&A 항목을 찾을 수 없습니다',
       matchedQuestion: '일치된 질문',
       matchTypeEmbedding: '벡터 매칭',
       matchTypeKeywords: '키워드 매칭',
       similarityThresholdLabel: '유사도 임계값',
       statusEnabled: '활성화됨',
       statusDisabled: '비활성화됨',
-      statusEnableSuccess: 'FAQ 항목이 활성화되었습니다',
-      statusDisableSuccess: 'FAQ 항목이 비활성화되었습니다',
+      statusEnableSuccess: 'Q&A 항목이 활성화되었습니다',
+      statusDisableSuccess: 'Q&A 항목이 비활성화되었습니다',
       statusUpdateFailed: '상태 업데이트 실패',
       recommended: '추천',
       recommendedEnabled: '추천 활성화됨',
       recommendedDisabled: '추천 비활성화됨',
-      recommendedDisableSuccess: 'FAQ 항목 추천이 비활성화되었습니다',
+      recommendedDisableSuccess: 'Q&A 항목 추천이 비활성화되었습니다',
       recommendedUpdateFailed: '추천 상태 업데이트 실패',
       batchUpdateTag: '일괄 태그 설정',
       batchUpdateTagTip: '{count}개 선택된 항목에 태그가 설정됩니다',
       batchEnable: '일괄 활성화',
       batchDisable: '일괄 비활성화',
       batchDelete: '일괄 삭제',
-      confirmBatchDelete: '선택한 FAQ 항목 {count}개를 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.',
-      batchDeleteSuccess: 'FAQ 항목 {count}개를 삭제했습니다',
+      confirmBatchDelete: '선택한 Q&A 항목 {count}개를 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.',
+      batchDeleteSuccess: 'Q&A 항목 {count}개를 삭제했습니다',
       modes: {
         questionOnly: '표준 질문/유사 질문만',
         questionAnswer: '표준 질문 + 답변',
@@ -3803,7 +3803,7 @@
       missingId: '지식베이스 ID가 없습니다',
       buildDataFailed: '데이터 구축 실패',
       updateSuccess: '설정 저장 성공',
-      indexModeRequired: 'FAQ 인덱스 방식을 선택해주세요',
+      indexModeRequired: 'Q&A 인덱스 방식을 선택해주세요',
       storageChangeConfirm: '지식베이스에 파일이 있습니다. 스토리지 엔진을 변경하면 이전 파일에 접근할 수 없게 될 수 있습니다. 계속하시겠습니까?'
     },
     share: {
@@ -4041,7 +4041,7 @@
       typeLabel: '지식베이스 유형',
       typeDocument: '문서',
       typeFAQ: 'Q&A',
-      typeDescription: 'FAQ 유형은 구조화된 Q&A 데이터에 적합합니다. 문서 유형은 파일 파싱과 청킹을 지원합니다. 백과 유형은 LLM을 통해 상호 연결된 지식 페이지를 자동으로 구축합니다.',
+      typeDescription: 'Q&A 유형은 구조화된 Q&A 데이터에 적합합니다. 문서 유형은 파일 파싱과 청킹을 지원합니다. 백과 유형은 LLM을 통해 상호 연결된 지식 페이지를 자동으로 구축합니다.',
       nameLabel: '지식베이스 이름',
       namePlaceholder: '지식베이스 이름을 입력해주세요',
       descriptionLabel: '지식베이스 설명',
@@ -4058,7 +4058,7 @@
       chunking: '청크 설정',
       storage: '스토리지 엔진',
       advanced: '고급 설정',
-      faq: 'FAQ 설정',
+      faq: 'Q&A 설정',
       graph: '지식 그래프',
       multimodal: '이미지 처리',
       asr: '오디오',
@@ -4150,9 +4150,9 @@
         'kb.share_permission_changed': '공유 권한 변경',
         'kb.share_removed': '공유 제거',
         'wiki.content_changed': '백과 콘텐츠 업데이트',
-        'faq.import_started': 'FAQ 가져오기 시작',
-        'faq.import_completed': 'FAQ 가져오기 완료',
-        'faq.import_failed': 'FAQ 가져오기 실패'
+        'faq.import_started': 'Q&A 가져오기 시작',
+        'faq.import_completed': 'Q&A 가져오기 완료',
+        'faq.import_failed': 'Q&A 가져오기 실패'
       },
       detailFields: {
         task_id: '작업 ID',
@@ -4173,7 +4173,7 @@
       targets: {
         knowledge_base: '지식 베이스',
         knowledge: '지식',
-        faq_entry: 'FAQ 항목',
+        faq_entry: 'Q&A 항목',
         knowledge_tag: '태그',
         data_source: '데이터 소스',
         knowledge_base_share: '공유',
@@ -5763,7 +5763,7 @@
       toolsConfig: '도구 구성',
       toolsConfigDesc: '에이전트가 사용할 수 있는 도구 구성',
       knowledgeConfig: '지식베이스',
-      knowledgeConfigDesc: '에이전트가 액세스할 수 있는 지식베이스 범위 및 FAQ 전략 구성',
+      knowledgeConfigDesc: '에이전트가 액세스할 수 있는 지식베이스 범위 및 Q&A 전략 구성',
       webSearchConfig: '웹 검색',
       webSearchConfigDesc: '에이전트의 네트워크 검색 기능 구성',
       agentId: '에이전트 ID',
@@ -6157,7 +6157,7 @@
     tagManageLink: '태그 관리…',
     tagManageListSection: '태그 목록',
     tagManageDocCount: '문서 {count}개',
-    tagManageFaqCount: 'FAQ {count}개',
+    tagManageFaqCount: 'Q&A {count}개',
     tagSelectedCount: '{count}개 선택됨',
     tagNewPlaceholder: '새 태그 이름 입력, Enter로 추가',
     untagged: '태그 없음',
@@ -6416,7 +6416,7 @@
       vectorStore: '벡터 스토어',
       fileStorage: '파일 스토리지',
       documentCount: '문서 수',
-      faqCount: 'FAQ 수',
+      faqCount: 'Q&A 수',
       supportedFileTypes: '허용 형식',
       chunking: '분할',
       parentShort: '부모',
@@ -6573,8 +6573,8 @@
           desc: '유형·이름·모델을 확인한 뒤 강조된 「생성」을 클릭하세요. 이후 첫 문서 업로드를 안내합니다.'
         },
         faq: {
-          title: 'FAQ 색인',
-          desc: 'Q&A 쌍의 색인 방식을 선택합니다. 생성 후 이 페이지에서 FAQ 항목을 추가할 수 있습니다.'
+          title: 'Q&A 색인',
+          desc: 'Q&A 쌍의 색인 방식을 선택합니다. 생성 후 이 페이지에서 Q&A 항목을 추가할 수 있습니다.'
         },
         multimodalVllm: {
           title: 'VLM 모델 선택',
@@ -6618,11 +6618,11 @@
         },
         name: {
           title: '이름 입력',
-          desc: '「제품 매뉴얼」「고객 FAQ」처럼 알아보기 쉬운 이름을 입력하세요. 설명은 선택 사항입니다.'
+          desc: '「제품 매뉴얼」「고객 Q&A」처럼 알아보기 쉬운 이름을 입력하세요. 설명은 선택 사항입니다.'
         },
         type: {
           title: '유형 선택',
-          desc: '문서 라이브러리는 PDF·Word 등 파일용, FAQ 라이브러리는 질문·답변 쌍용입니다. 생성 후 유형은 변경할 수 없습니다.'
+          desc: '문서 라이브러리는 PDF·Word 등 파일용, Q&A 라이브러리는 질문·답변 쌍용입니다. 생성 후 유형은 변경할 수 없습니다.'
         }
       }
     },
@@ -6676,7 +6676,7 @@
       steps: {
         create: {
           title: '첫 지식 베이스 만들기',
-          desc: '지식 베이스에 문서와 FAQ를 보관합니다. 아래에 강조된 「새 지식 베이스」 버튼을 누르면 양식 작성을 안내합니다.'
+          desc: '지식 베이스에 문서와 Q&A를 보관합니다. 아래에 강조된 「새 지식 베이스」 버튼을 누르면 양식 작성을 안내합니다.'
         }
       }
     }
@@ -6715,7 +6715,7 @@
       },
       knowledge: {
         title: '지식 베이스 만들기',
-        desc: '모든 것의 시작점입니다. 문서, 웹페이지, FAQ를 업로드하면 ZhiShu가 자동으로 분석하고 색인합니다. 여기를 클릭해 지식 베이스로 이동하세요.'
+        desc: '모든 것의 시작점입니다. 문서, 웹페이지, Q&A를 업로드하면 ZhiShu가 자동으로 분석하고 색인합니다. 여기를 클릭해 지식 베이스로 이동하세요.'
       },
       welcome: {
         title: 'ZhiShu에 오신 것을 환영합니다',

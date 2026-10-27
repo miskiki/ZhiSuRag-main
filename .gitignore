@@ -81,3 +81,6 @@ cmd/desktop/*.syso
 
 # 轻量客户端本地构建产物（Wails build/bin）
 cmd/desktop-client/build/bin/
+
+# 本地交付包（不入库）
+智枢文渊-整体交付包-*/

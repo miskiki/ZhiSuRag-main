@@ -436,7 +436,7 @@
       capabilityReadAgents: '读取智能体',
       capabilityReadAgentsHint: '允许列出智能体、查看智能体详情、读取智能体预设和建议问题；不允许发起对话或修改智能体。',
       capabilityIngest: '写入知识库内容',
-      capabilityIngestHint: '允许向授权范围内的知识库写入内容（上传文档、编辑分块/FAQ/标签/百科）；不能新建知识库、不能新建智能体、不能清空知识库，且仅限所选知识库范围。',
+      capabilityIngestHint: '允许向授权范围内的知识库写入内容（上传文档、编辑分块/问答/标签/百科）；不能新建知识库、不能新建智能体、不能清空知识库，且仅限所选知识库范围。',
       capabilityManageKbs: '管理知识库',
       capabilityManageKbsHint: '允许管理知识库全生命周期：新建、复制、修改、删除知识库并调整初始化/配置信息。针对已有知识库的操作（复制/更新/删除）仍受所选知识库范围限制；新建不受限（新知识库归本空间）。',
       capabilityManageAgents: '管理智能体',
@@ -829,7 +829,7 @@
       partialFailed: '部分失败',
       failed: '失败',
       skipped: '跳过',
-      progressHint: '正在校验并导入 FAQ 数据...',
+      progressHint: '正在校验并导入 问答数据...',
       downloadReasons: '下载原因',
       appendMode: '追加模式',
       replaceMode: '替换模式',
@@ -866,13 +866,13 @@
       enableDesc: '命中 CSV/Excel 类文件时，先调用大模型生成 DuckDB SQL 进行统计或筛选，再据此回答。会额外增加一次模型调用与几秒延迟，仅在确实需要时开启。'
     },
     faq: {
-      title: 'FAQ 优先策略',
-      enableLabel: '启用 FAQ 优先',
-      enableDesc: 'FAQ 答案将优先于普通文档被引用，提高回答准确性',
+      title: '问答优先策略',
+      enableLabel: '启用 问答优先',
+      enableDesc: '问答答案将优先于普通文档被引用，提高回答准确性',
       thresholdLabel: '直接回答阈值',
-      thresholdDesc: '当问题与 FAQ 相似度超过此值时，直接使用 FAQ 答案',
-      boostLabel: 'FAQ 分数加权',
-      boostDesc: 'FAQ 结果的相关性分数乘以此系数，使其排序更靠前'
+      thresholdDesc: '当问题与 问答相似度超过此值时，直接使用 问答答案',
+      boostLabel: '问答分数加权',
+      boostDesc: '问答结果的相关性分数乘以此系数，使其排序更靠前'
     },
     chatParser: {
       label: '聊天附件解析策略',
@@ -935,7 +935,7 @@
         ragQa: '未启用 RAG 检索',
         wikiQa: '未启用百科',
         hybridRagWiki: '未启用任何检索能力',
-        dataAnalysis: '需启用 RAG（不支持 FAQ）',
+        dataAnalysis: '需启用 RAG（不支持问答库）',
         quickAnswer: '快速问答模式需启用 RAG 检索',
         generic: '不适用于当前类型'
       }
@@ -1133,7 +1133,7 @@
       webSearchMaxResults: '每次搜索返回的最大结果数量',
       webFetchEnabled: 'Rerank 后自动抓取排名靠前的网页完整内容，提升回答质量',
       webFetchTopN: 'Rerank 后最多抓取几个网页的完整内容',
-      retrievalSection: '配置知识库检索召回、排序与 FAQ 优先策略（ReRank 模型见「模型配置」）',
+      retrievalSection: '配置知识库检索召回、排序与 问答优先策略（ReRank 模型见「模型配置」）',
       queryExpansion: '自动扩展查询词以提高召回率',
       embeddingTopK: '向量检索返回的最大结果数量',
       keywordThreshold: '关键词检索的最低相关性分数',
@@ -1274,7 +1274,7 @@
       chunkHits: '{count} 片段',
       keywordHits: '{count} 次',
       titleMatch: '标题匹配',
-      faqEntry: 'FAQ 条目'
+      faqEntry: '问答条目'
     },
     search: {
       noResults: '未找到匹配的内容',
@@ -1294,7 +1294,7 @@
       getDocument: '获取文档：{title}',
       document: '文档',
       listChunks: '查看 {title}',
-      listFaqEntry: '查看 FAQ：{question}',
+      listFaqEntry: '查看问答：{question}',
       deepThinking: '深度思考'
     },
     citation: {
@@ -3121,7 +3121,7 @@
             multimodal: '图片多模态处理',
             graph: '知识图谱抽取',
             sync: '数据源同步',
-            faqImport: 'FAQ 导入',
+            faqImport: '问答导入',
             batchReparse: '批量重新解析',
             batchDelete: '批量删除',
             move: '文档移动',
@@ -3196,7 +3196,7 @@
           postprocess: '解析收尾、富化扇出',
           summary: '文档摘要、表格摘要',
           sync: '手动与定时同步',
-          low: 'FAQ 导入、批量重解析、删除清理',
+          low: '问答导入、批量重解析、删除清理',
           multimodal: '图片 OCR、视觉描述',
           graph: '分块图谱抽取',
           question: '分块问题生成',
@@ -3427,7 +3427,7 @@
     navigateToDocument: '查看文档详情',
     chunkIdLabel: '片段ID:',
     documentIdLabel: '文档ID:',
-    faqIdLabel: 'FAQ ID:',
+    faqIdLabel: '问答 ID:',
     faqContainerIdLabel: '所属文档ID:',
     faqAnswersLabel: '答案:',
     chunkOrdinal: '片段 {index}',
@@ -3589,15 +3589,15 @@
       title: '分块设置',
       description: '控制上传文档在嵌入前的切分方式。默认值适用于大多数场景，仅在检索质量异常时调整。',
       sizeLabel: '分块大小',
-      sizeDescription: '每个分块的最大字符数（100-4000）。默认 512 ≈ 中文 300 tokens / 英文 100-130 tokens。FAQ 用 200-400，叙述性长文档用 1000-2000。',
+      sizeDescription: '每个分块的最大字符数（100-4000）。默认 512 ≈ 中文 300 tokens / 英文 100-130 tokens。问答用 200-400，叙述性长文档用 1000-2000。',
       characters: '字符',
       overlapLabel: '分块重叠',
-      overlapDescription: '相邻分块之间共享的字符数（0-500）。默认 80 ≈ 分块大小的 15%，符合当前研究推荐。FAQ/结构化数据用 0，长篇叙述用 150-200。',
+      overlapDescription: '相邻分块之间共享的字符数（0-500）。默认 80 ≈ 分块大小的 15%，符合当前研究推荐。问答/结构化数据用 0，长篇叙述用 150-200。',
       separatorsLabel: '分隔符',
       separatorsDescription: '切分时优先使用的字符或字符串。优先级高的分隔符先尝试；默认顺序优先段落 → 句子 → 标点。',
       separatorsPlaceholder: '选择或自定义分隔符',
       parentChildLabel: '父子分块',
-      parentChildDescription: '两级分块：小的子块用于向量匹配（精准命中），大的父块返回给 LLM（更丰富上下文）。建议用于长文档（>10 页）；短 FAQ 可关闭以节省存储。',
+      parentChildDescription: '两级分块：小的子块用于向量匹配（精准命中），大的父块返回给 LLM（更丰富上下文）。建议用于长文档（>10 页）；短问答 可关闭以节省存储。',
       parentChunkSizeLabel: '父块大小',
       parentChunkSizeDescription: '返回给 LLM 的上下文块大小（512-8192）。默认 4096 ≈ 1000 英文 tokens，适合所有现代 LLM 上下文窗口。',
       childChunkSizeLabel: '子块大小',
@@ -3639,7 +3639,7 @@
         },
         samples: {
           markdown: 'Markdown 文档',
-          faq: 'FAQ 列表',
+          faq: '问答列表',
           chapter: 'PDF 章节',
           plain: '纯文本'
         }
@@ -3699,7 +3699,7 @@
       exportFailed: '导出失败'
     },
     faqImport: {
-      title: '批量导入 FAQ',
+      title: '批量导入 问答',
       modeLabel: '导入模式',
       appendMode: '追加导入',
       replaceMode: '替换现有条目',
@@ -3707,7 +3707,7 @@
       fileTip: '支持 JSON / CSV / Excel。CSV/Excel 表头：标签(必填)、问题(必填)、相似问题(选填-多个用##分隔)、反例问题(选填-多个用##分隔)、机器人回答(必填-多个用##分隔)、是否全部回复(选填-默认FALSE)、是否停用(选填-默认FALSE)、是否禁止被推荐(选填-默认False 可被推荐)。也支持旧表头「分类」及旧格式：standard_question、answers、similar_questions、negative_questions',
       clickToUpload: '点击上传文件',
       dragDropTip: '或拖拽文件到此处',
-      importButton: '导入 FAQ',
+      importButton: '导入 问答',
       deleteSuccess: '选中条目已删除',
       previewCount: '共解析 {count} 条记录',
       previewMore: '还有 {count} 条未展示',
@@ -3724,13 +3724,13 @@
     faq: {
       title: '问答',
       subtitle: '结构化问答管理，支持标准问、相似问和反例，精准匹配用户查询，提升问答准确率',
-      description: '设置 FAQ 知识库的索引策略和问答组织方式',
+      description: '设置 问答 知识库的索引策略和问答组织方式',
       indexModeLabel: '索引方式',
       indexModeDescription: '仅索引问题可提升精度，索引问答可提高召回率',
       questionIndexModeLabel: '问题索引方式',
       questionIndexModeDescription: '合并索引：标准问和相似问合并索引；分别索引：标准问和每个相似问独立索引，检索更精确但需要更多存储',
-      entryGuide: 'FAQ 条目由标准问、相似问、反例和多个答案组成，可在知识库详情中批量导入、编辑。',
-      tagDesc: '为 FAQ 条目选择标签',
+      entryGuide: '问答条目由标准问、相似问、反例和多个答案组成，可在知识库详情中批量导入、编辑。',
+      tagDesc: '为 问答条目选择标签',
       tagPlaceholder: '请选择标签',
       standardQuestion: '标准问',
       standardQuestionDesc: '设置问题的标准表述，这是用户最常问的问题形式。',
@@ -3740,18 +3740,18 @@
       similarQuestionsDesc: '添加与标准问意思相同但表述不同的问题，帮助系统更好地匹配用户查询。',
       negativeQuestions: '反例',
       negativeQuestionsDesc: '添加不应匹配此答案的问题，用于排除误匹配的情况。',
-      editorCreate: '新增 FAQ 条目',
-      editorEdit: '编辑 FAQ 条目',
+      editorCreate: '新增 问答条目',
+      editorEdit: '编辑 问答条目',
       answerPlaceholder: '请输入答案内容，支持多行文本，按 Ctrl+Enter 或点击按钮添加',
       similarPlaceholder: '输入相似问题后点击加号添加',
       negativePlaceholder: '输入反例后点击加号添加',
       answerRequired: '请至少填写一个答案',
-      emptyTitle: '暂无 FAQ 条目',
-      emptyDesc: '点击上方"新增 FAQ 条目"按钮开始创建',
+      emptyTitle: '暂无 问答条目',
+      emptyDesc: '点击上方"新增 问答条目"按钮开始创建',
       searchPlaceholder: '搜索问题和答案...',
       searchTest: '检索测试',
       createGroup: '新建',
-      searchTestTitle: 'FAQ 检索测试',
+      searchTestTitle: '问答检索测试',
       queryLabel: '查询内容',
       queryPlaceholder: '请输入要检索的问题',
       vectorThresholdDesc: '范围 0-1，默认 0.7',
@@ -3760,28 +3760,28 @@
       searchButton: '开始检索',
       searching: '检索中...',
       searchResults: '检索结果',
-      noResults: '未找到匹配的 FAQ 条目',
+      noResults: '未找到匹配的 问答条目',
       matchedQuestion: '命中问题',
       matchTypeEmbedding: '向量匹配',
       matchTypeKeywords: '关键词匹配',
       similarityThresholdLabel: '相似度阈值',
       statusEnabled: '已启用',
       statusDisabled: '已禁用',
-      statusEnableSuccess: 'FAQ 条目已启用',
-      statusDisableSuccess: 'FAQ 条目已禁用',
+      statusEnableSuccess: '问答条目已启用',
+      statusDisableSuccess: '问答条目已禁用',
       statusUpdateFailed: '更新状态失败',
       recommended: '推荐',
       recommendedEnabled: '已开启推荐',
       recommendedDisabled: '已关闭推荐',
-      recommendedDisableSuccess: 'FAQ 条目已关闭推荐',
+      recommendedDisableSuccess: '问答条目已关闭推荐',
       recommendedUpdateFailed: '更新推荐状态失败',
       batchUpdateTag: '批量设置标签',
       batchUpdateTagTip: '将为 {count} 个选中的条目设置标签',
       batchEnable: '批量启用',
       batchDisable: '批量禁用',
       batchDelete: '批量删除',
-      confirmBatchDelete: '确认删除选中的 {count} 个 FAQ 条目？删除后将无法恢复。',
-      batchDeleteSuccess: '已删除 {count} 个 FAQ 条目',
+      confirmBatchDelete: '确认删除选中的 {count} 个 问答条目？删除后将无法恢复。',
+      batchDeleteSuccess: '已删除 {count} 个 问答条目',
       modes: {
         questionOnly: '仅标准问/相似问',
         questionAnswer: '标准问 + 答案',
@@ -3805,7 +3805,7 @@
       missingId: '缺少知识库 ID',
       buildDataFailed: '数据构建失败',
       updateSuccess: '配置保存成功',
-      indexModeRequired: '请选择 FAQ 的索引方式',
+      indexModeRequired: '请选择 问答 的索引方式',
       storageChangeConfirm: '知识库中已有文件，更改存储引擎后旧文件可能无法正常访问。是否确认更改？'
     },
     share: {
@@ -4043,7 +4043,7 @@
       typeLabel: '知识库类型',
       typeDocument: '文档',
       typeFAQ: '问答',
-      typeDescription: 'FAQ 类型适合结构化问答数据；文档型支持文件解析与分块；知识百科类型由 LLM 自动构建互链知识页面。',
+      typeDescription: '问答类型适合结构化问答数据；文档型支持文件解析与分块；知识百科类型由 LLM 自动构建互链知识页面。',
       nameLabel: '知识库名称',
       namePlaceholder: '请输入知识库名称',
       descriptionLabel: '知识库描述',
@@ -4060,7 +4060,7 @@
       chunking: '分块设置',
       storage: '存储引擎',
       advanced: '高级设置',
-      faq: 'FAQ 设置',
+      faq: '问答设置',
       graph: '知识图谱',
       multimodal: '图像处理',
       asr: '音频处理',
@@ -4152,9 +4152,9 @@
         'kb.share_permission_changed': '修改共享权限',
         'kb.share_removed': '移除共享',
         'wiki.content_changed': '更新百科内容',
-        'faq.import_started': '开始导入 FAQ',
-        'faq.import_completed': '完成导入 FAQ',
-        'faq.import_failed': '导入 FAQ 失败'
+        'faq.import_started': '开始导入 问答',
+        'faq.import_completed': '完成导入 问答',
+        'faq.import_failed': '导入 问答 失败'
       },
       detailFields: {
         task_id: '任务 ID',
@@ -4175,7 +4175,7 @@
       targets: {
         knowledge_base: '知识库',
         knowledge: '知识',
-        faq_entry: 'FAQ 条目',
+        faq_entry: '问答条目',
         knowledge_tag: '标签',
         data_source: '数据源',
         knowledge_base_share: '共享',
@@ -5765,7 +5765,7 @@
       toolsConfig: '工具配置',
       toolsConfigDesc: '配置 Agent 可以使用的工具',
       knowledgeConfig: '知识库',
-      knowledgeConfigDesc: '配置智能体可访问的知识库范围与 FAQ 策略',
+      knowledgeConfigDesc: '配置智能体可访问的知识库范围与 问答策略',
       webSearchConfig: '网络搜索',
       webSearchConfigDesc: '配置智能体的网络搜索能力',
       agentId: '智能体 ID',
@@ -6159,7 +6159,7 @@
     tagManageLink: '管理标签…',
     tagManageListSection: '标签列表',
     tagManageDocCount: '{count} 个文档',
-    tagManageFaqCount: '{count} 个 FAQ',
+    tagManageFaqCount: '{count} 个问答',
     tagSelectedCount: '已选 {count} 个标签',
     tagNewPlaceholder: '输入新标签名称，回车添加',
     untagged: '无标签',
@@ -6575,8 +6575,8 @@
           desc: '确认类型、名称与模型已选好后，点击高亮的「创建」按钮。创建成功后将引导你上传第一份文档。'
         },
         faq: {
-          title: 'FAQ 索引方式',
-          desc: '配置问答对的索引模式。创建后可在本页继续添加 FAQ 条目。'
+          title: '问答索引方式',
+          desc: '配置问答对的索引模式。创建后可在本页继续添加 问答条目。'
         },
         multimodalVllm: {
           title: '选择 VLM 模型',
@@ -6620,11 +6620,11 @@
         },
         name: {
           title: '填写名称',
-          desc: '取一个便于识别的名称，例如「产品手册」或「客服 FAQ」。描述可选填。'
+          desc: '取一个便于识别的名称，例如「产品手册」或「客服问答」。描述可选填。'
         },
         type: {
           title: '选择知识库类型',
-          desc: '文档库适合上传 PDF、Word 等文件；FAQ 库适合问答对。创建后类型不可更改，请按需选择。'
+          desc: '文档库适合上传 PDF、Word 等文件；问答库适合问答对。创建后类型不可更改，请按需选择。'
         }
       }
     },
@@ -6678,7 +6678,7 @@
       steps: {
         create: {
           title: '创建第一个知识库',
-          desc: '知识库用来存放文档与 FAQ。点击下方高亮的「新建知识库」按钮，我们会带你完成表单填写。'
+          desc: '知识库用来存放文档与 问答。点击下方高亮的「新建知识库」按钮，我们会带你完成表单填写。'
         }
       }
     }
@@ -6717,7 +6717,7 @@
       },
       knowledge: {
         title: '创建你的知识库',
-        desc: '知识库是一切的起点：上传文档、网页或 FAQ，ZhiShu 会自动解析并建立索引。点击这里进入知识库。'
+        desc: '知识库是一切的起点：上传文档、网页或 问答，ZhiShu 会自动解析并建立索引。点击这里进入知识库。'
       },
       welcome: {
         title: '欢迎使用 ZhiShu',
