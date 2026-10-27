@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.3] - 2026-10-27
+
+Sidebar interaction and avatar-menu polish.
+
+### Changed
+
+- **CHANGED**: **Avatar menu matches the settings theme** — the bottom-left account menu now uses the same green palette as Settings: a 14px rounded green-tinted surface, soft-green account header, grouped “账户 / 空间 / 设置” sections, green hover states and icons, and a scrollable maximum height.
+- **CHANGED**: **Recent conversations expand inline** — “查看全部” no longer opens a separate dialog. The full loaded conversation list expands inside the left sidebar, with its own vertical scrollbar and pagination loading near the bottom. “收起” returns to the three-row preview.
+- **CHANGED**: **Navigation stays fixed while conversations scroll** — the five primary navigation items remain fixed; only the recent-conversation list scrolls independently.
+- **CHANGED**: No routing, session ordering, pinning, renaming, batch management, or menu-entry permissions were changed.
+
 ## [1.13.2] - 2026-10-27
 
 Settings visual-theme unification patch.

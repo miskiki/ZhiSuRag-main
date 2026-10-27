@@ -67,11 +67,14 @@
           </div>
         </div>
         <div class="menu-divider"></div>
+        <div class="dropdown-section-label">{{ $t('settings.navGroups.account') }}</div>
         <!-- 账号与空间是头像菜单的核心上下文；基础设施类配置统一收进「全部设置」。 -->
         <div class="menu-item" @click="handleQuickNav('general')">
           <t-icon name="user" class="menu-icon" />
           <span>{{ $t('general.personalSettings') }}</span>
         </div>
+        <div v-if="!authStore.isLiteMode && (canOpenWorkspaceSettings || canManageMembers || canManageModels)"
+          class="dropdown-section-label">{{ $t('settings.navGroups.workspace') }}</div>
         <div v-if="!authStore.isLiteMode && canOpenWorkspaceSettings" class="menu-item" @click="handleQuickNav('tenant')">
           <t-icon name="user-circle" class="menu-icon" />
           <span>{{ $t('settings.workspaceSettings') }}</span>
@@ -87,6 +90,7 @@
           <span>{{ $t('settings.modelManagement') }}</span>
         </div>
         <div class="menu-divider"></div>
+        <div class="dropdown-section-label">{{ $t('general.settings') }}</div>
         <div class="menu-item" @click="handleSettings">
           <t-icon name="setting" class="menu-icon" />
           <span>{{ $t('general.allSettings') }}</span>
@@ -546,13 +550,17 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 6px;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.18s ease, transform 0.18s ease;
   background: transparent;
 
   &:hover {
-    background: var(--td-bg-color-container-hover);
+    background: color-mix(in srgb, var(--wy-soft, var(--td-brand-color-light)) 62%, transparent);
+
+    .dropdown-icon {
+      color: var(--wy-accent, var(--td-brand-color));
+    }
   }
 
   &:active {
@@ -661,7 +669,7 @@ onUnmounted(() => {
   font-size: 16px;
   color: var(--td-text-color-secondary);
   flex-shrink: 0;
-  transition: transform 0.2s;
+  transition: transform 0.2s, color 0.18s ease;
 }
 
 .user-dropdown {
@@ -670,13 +678,21 @@ onUnmounted(() => {
   /* 相对 .user-menu：左右由 left/right 拉宽；右缘用正值内缩，避免与侧栏内容区右边界完全重合 */
   left: -4px;
   right: -5px;
-  margin-bottom: 6px;
-  background: var(--td-bg-color-container);
-  border-radius: 8px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-  border: 1px solid var(--td-component-stroke);
-  overflow: hidden;
+  margin-bottom: 8px;
+  padding: 6px;
+  max-height: min(72vh, 600px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--wy-soft, var(--td-brand-color-light)) 38%, var(--wy-panel, var(--td-bg-color-container))) 0,
+      var(--wy-panel, var(--td-bg-color-container)) 88px);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px color-mix(in srgb, #0f3a22 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wy-accent, var(--td-brand-color)) 14%, var(--wy-line, var(--td-component-stroke)));
   z-index: 1000;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--wy-line, var(--td-component-stroke)) 80%, transparent) transparent;
 }
 
 // 下拉顶部 — 账号区：24px 头像中心与下方 16px 菜单图标中心同竖线；
@@ -685,16 +701,24 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 12px;
+  margin: 0 2px 4px;
+  padding: 11px 12px;
   min-width: 0;
+  border-radius: 10px;
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--wy-soft, var(--td-brand-color-light)) 72%, var(--wy-panel, var(--td-bg-color-container))),
+      var(--wy-panel, var(--td-bg-color-container)) 86%);
+  border: 1px solid color-mix(in srgb, var(--wy-accent, var(--td-brand-color)) 12%, var(--wy-line, var(--td-component-stroke)));
 
   &.is-clickable {
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 
     &:hover,
     &:focus-visible {
-      background: var(--td-bg-color-container-hover);
+      background: var(--wy-soft, var(--td-brand-color-light));
+      border-color: color-mix(in srgb, var(--wy-accent, var(--td-brand-color)) 24%, var(--wy-line, var(--td-component-stroke)));
       outline: none;
     }
   }
@@ -791,15 +815,17 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 2px 2px 4px;
   padding: 9px 12px;
-  border-top: 1px solid var(--td-component-stroke);
-  background: transparent;
-  transition: background 0.15s ease;
+  border: 1px solid color-mix(in srgb, var(--wy-line, var(--td-component-stroke)) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--wy-soft, var(--td-brand-color-light)) 34%, var(--wy-panel, var(--td-bg-color-container)));
+  transition: background 0.15s ease, border-color 0.15s ease;
   min-width: 0;
 
   >.menu-icon {
     font-size: 16px;
-    color: var(--td-text-color-secondary);
+    color: var(--wy-accent, var(--td-brand-color));
     flex-shrink: 0;
   }
 
@@ -808,10 +834,11 @@ onUnmounted(() => {
 
     &:hover,
     &.is-open {
-      background: var(--td-bg-color-container-hover);
+      background: var(--wy-soft, var(--td-brand-color-light));
+      border-color: color-mix(in srgb, var(--wy-accent, var(--td-brand-color)) 22%, var(--wy-line, var(--td-component-stroke)));
 
       .dropdown-tenant-panel-trail {
-        color: var(--td-text-color-secondary);
+        color: var(--wy-accent, var(--td-brand-color));
       }
     }
   }
@@ -864,14 +891,21 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 1px 2px;
   padding: 9px 12px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.18s ease, color 0.18s ease;
   font-size: 14px;
-  color: var(--td-text-color-primary);
+  color: var(--wy-sub, var(--td-text-color-primary));
 
   &:hover {
-    background: var(--td-bg-color-container-hover);
+    background: color-mix(in srgb, var(--wy-soft, var(--td-brand-color-light)) 70%, transparent);
+    color: var(--wy-accent, var(--td-brand-color));
+
+    .menu-icon {
+      color: var(--wy-accent, var(--td-brand-color));
+    }
   }
 
   &.danger {
@@ -879,6 +913,7 @@ onUnmounted(() => {
 
     &:hover {
       background: var(--td-error-color-light);
+      color: var(--td-error-color);
     }
 
     .menu-icon {
@@ -912,7 +947,8 @@ onUnmounted(() => {
 
   .menu-icon {
     font-size: 16px;
-    color: var(--td-text-color-secondary);
+    color: var(--wy-muted, var(--td-text-color-secondary));
+    transition: color 0.18s ease;
 
     &.svg-icon {
       width: 16px;
@@ -982,10 +1018,19 @@ onUnmounted(() => {
   }
 }
 
+.dropdown-section-label {
+  padding: 8px 12px 3px;
+  color: color-mix(in srgb, var(--wy-accent, var(--td-brand-color)) 52%, var(--wy-muted, var(--td-text-color-placeholder)));
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+
 .menu-divider {
   height: 1px;
-  background: var(--td-component-stroke);
-  margin: 3px 0;
+  margin: 5px 8px;
+  background: var(--wy-line, var(--td-component-stroke));
 }
 
 // 紧跟账号/空间区块后的分隔线：略收紧与上方的留白

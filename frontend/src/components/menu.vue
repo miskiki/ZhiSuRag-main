@@ -68,8 +68,8 @@
         <!-- 折叠时右侧拖拽展开手柄 -->
         <div v-if="uiStore.sidebarCollapsed" class="sidebar-drag-handle" @mousedown="onDragHandleMouseDown" />
 
-        <!-- 上半部分：新对话吸顶 + 知识库/智能体/共享空间/历史会话随滚动一起滚走 -->
-        <div class="menu_top" ref="scrollContainer" @scroll="handleScroll">
+        <!-- 上半部分：五项导航固定，最近对话在下方独立滚动 -->
+        <div class="menu_top">
             <!-- 全局搜索入口：点击打开命令面板（⌘K）。展开态移至顶部 logo_row 的图标按钮；
                  折叠态在此处保留为图标项 + 深色 tooltip。 -->
             <div class="menu_box menu_box--cmdk" v-if="uiStore.sidebarCollapsed">
@@ -112,11 +112,18 @@
                 </t-tooltip>
             </div>
 
-            <!-- 历史会话：按来源筛选后统一按日期分组展示 -->
-            <div class="submenu" v-if="!uiStore.sidebarCollapsed">
+            <!-- 历史会话：按来源筛选后统一按日期分组展示；独立滚动，导航保持固定 -->
+            <div class="submenu" ref="scrollContainer" v-if="!uiStore.sidebarCollapsed" @scroll="handleScroll">
                 <div v-if="!batchMode" class="session-list-heading">
                     <span>{{ t('menu.recentSessions') }}</span>
-                    <t-icon name="time" size="13px" />
+                    <div class="session-heading-actions">
+                        <button v-if="sessionsExpanded" type="button" class="session-collapse-btn"
+                            :aria-label="t('common.collapse')" @click="toggleSessionsExpanded">
+                            {{ t('common.collapse') }}
+                            <t-icon name="chevron-up" size="12px" />
+                        </button>
+                        <t-icon name="time" size="13px" />
+                    </div>
                 </div>
                 <!-- Stable, always-mounted source filter: reserving its row here
                      (instead of embedding it in the first date group, which
@@ -174,10 +181,10 @@
                                 </div>
                             </div>
                         </template>
-                        <div v-if="showViewAllSessions" class="session-view-all">
-                            <button type="button" @click="openSessionsModal">
+                        <div v-if="showViewAllSessions && !sessionsExpanded" class="session-view-all">
+                            <button type="button" @click="toggleSessionsExpanded">
                                 <span>{{ t('menu.viewAllSessions', { n: totalSessionCount }) }}</span>
-                                <t-icon name="chevron-right" size="13px" />
+                                <t-icon name="chevron-down" size="13px" />
                             </button>
                         </div>
                         <div v-if="activeBucket?.loading && filteredGroupedSessions.length > 0"
@@ -217,31 +224,6 @@
         <div class="menu_bottom">
             <UserMenu />
         </div>
-
-        <t-dialog v-model:visible="sessionsModalVisible" :header="t('menu.allSessions')" :footer="false"
-            width="480px" class="all-sessions-dialog">
-            <div class="all-sessions-body">
-                <template v-for="group in filteredGroupedSessions" :key="group.key">
-                    <div v-if="group.label" class="all-sessions-group">{{ group.label }}</div>
-                    <div v-for="subitem in group.items" :key="subitem.id" class="all-sessions-row">
-                        <SessionSidebarRow :item="subitem" :batch-mode="false" :active-path="currentSecondpath"
-                            :selected-ids="[]" :menu-options="buildSessionMenuOptions(subitem)"
-                            @navigate="onModalNavigate(subitem.path)"
-                            @menu-click="handleSessionMenuClick($event, subitem)"
-                            @rename-submit="renameSessionTitle(subitem, $event.title)"
-                            @hover-in="mouseenteBotDownr(subitem.id)" @hover-out="mouseleaveBotDown" />
-                    </div>
-                </template>
-                <div v-if="activeBucket && bucketHasMore(activeBucket)" class="all-sessions-more">
-                    <t-button variant="text" size="small" :loading="activeBucket.loading" @click="loadMoreSessions">
-                        {{ t('menu.loadMoreSessions') }}
-                    </t-button>
-                </div>
-                <p v-else-if="filteredGroupedSessions.length > 0" class="all-sessions-end">
-                    {{ t('menu.allSessionsEnd') }}
-                </p>
-            </div>
-        </t-dialog>
 
     </div>
 </template>
@@ -362,7 +344,7 @@ const scrollContainer = ref<HTMLElement | null>(null);
 // The sidebar shows only the newest few sessions; the dialog below loads the
 // rest on demand without changing bucket ordering or pin/rename behaviour.
 const SESSION_PREVIEW_LIMIT = 3;
-const sessionsModalVisible = ref(false);
+const sessionsExpanded = ref(false);
 const imPlatforms = ref<string[]>([]);
 const embedChannelNames = ref<Record<string, string>>({});
 const activeSessionBucketKey = ref(DEFAULT_SESSION_BUCKET_KEY);
@@ -539,6 +521,7 @@ const filteredGroupedSessions = computed(() => {
 
 const displayedSessionGroups = computed(() => {
     const groups = filteredGroupedSessions.value;
+    if (sessionsExpanded.value) return groups;
     const result: typeof groups = [];
     let remaining = SESSION_PREVIEW_LIMIT;
     for (const group of groups) {
@@ -560,23 +543,19 @@ const showViewAllSessions = computed(
     () => !batchMode.value && totalSessionCount.value > SESSION_PREVIEW_LIMIT,
 );
 
-const openSessionsModal = () => {
-    sessionsModalVisible.value = true;
-};
-
-const loadMoreSessions = async () => {
-    const bucket = activeBucket.value;
-    if (!bucket || bucket.loading || !bucketHasMore(bucket)) return;
-    await loadBucketPage(activeSessionBucketKey.value);
-};
-
-const onModalNavigate = (path: string) => {
-    sessionsModalVisible.value = false;
-    void gotopage(path);
+const toggleSessionsExpanded = async () => {
+    sessionsExpanded.value = !sessionsExpanded.value;
+    if (!sessionsExpanded.value) {
+        scrollContainer.value?.scrollTo({ top: 0 });
+        return;
+    }
+    await nextTick();
+    await ensureBucketFillsViewport(activeSessionBucketKey.value);
+    await refreshSessionListScrollability();
 };
 
 watch(activeSessionBucketKey, () => {
-    sessionsModalVisible.value = false;
+    sessionsExpanded.value = false;
 });
 
 const refreshSessionListScrollability = async () => {
@@ -585,11 +564,9 @@ const refreshSessionListScrollability = async () => {
     sessionListCanScroll.value = !!container && container.scrollHeight > container.clientHeight + 1;
 };
 
-/** 列表未撑满滚动区时自动续页（按当前可见 DOM 测量，避免折叠导致误判） */
+/** 列表展开后未撑满滚动区时自动续页（按当前可见 DOM 测量） */
 const ensureBucketFillsViewport = async (key: string) => {
-    // The collapsed preview intentionally shows only a few rows; extra pages
-    // are loaded by the "view all" dialog rather than silently in the sidebar.
-    if (!sessionsModalVisible.value) return;
+    if (!sessionsExpanded.value) return;
     const MAX_ITERATIONS = 20;
     for (let i = 0; i < MAX_ITERATIONS; i++) {
         await nextTick();
@@ -997,7 +974,7 @@ const getMessageList = async () => {
 
 // 滚动到底时为当前筛选来源加载下一页
 const checkScrollBottom = async () => {
-    if (!sessionsModalVisible.value) return;
+    if (!sessionsExpanded.value) return;
     const container = scrollContainer.value;
     const key = activeSessionBucketKey.value;
     const bucket = sessionBuckets.value[key];
@@ -1448,54 +1425,44 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
         flex: 1;
         display: flex;
         flex-direction: column;
-        overflow-y: auto;
-        overflow-x: hidden;
+        overflow: hidden;
         min-height: 0;
-        // 抵消 .aside_box 的右内边距，让滚动条贴近面板右缘；
-        // 等量 padding 补回，保证列表文字位置不变。
-        margin-right: -4px;
-        padding-right: 4px;
-
-        // Claude 风格细滚动条：默认透明，悬浮时显示一条圆角细灰条
-        scrollbar-width: thin;
-        scrollbar-color: transparent transparent;
-        transition: scrollbar-color 0.2s ease;
-
-        &::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        &::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        &::-webkit-scrollbar-thumb {
-            background-color: transparent;
-            border-radius: 6px;
-            transition: background-color 0.2s ease;
-        }
-
-        &:hover {
-            scrollbar-color: var(--td-scrollbar-color, rgba(0, 0, 0, 0.18)) transparent;
-
-            &::-webkit-scrollbar-thumb {
-                background-color: var(--td-scrollbar-color, rgba(0, 0, 0, 0.18));
-            }
-        }
-
-        &::-webkit-scrollbar-thumb:hover {
-            background-color: var(--td-scrollbar-hover-color, rgba(0, 0, 0, 0.32));
-        }
     }
 
     .session-list-heading {
+        position: sticky;
+        top: 0;
+        z-index: 3;
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 16px 12px 4px;
+        background: var(--td-bg-color-sidebar);
         color: var(--wy-muted);
         font-size: 10px;
         letter-spacing: 0.6px;
+    }
+
+    .session-heading-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .session-collapse-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--wy-accent);
+        font-size: 10px;
+        cursor: pointer;
+    }
+
+    .session-collapse-btn:hover {
+        color: var(--td-brand-color-hover);
     }
 
     .session-view-all {
@@ -1646,11 +1613,48 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
 
     .submenu {
         position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
         font-family: var(--app-font-family);
         font-size: 14px;
         font-style: normal;
         min-width: 0;
         padding-top: 3px;
+        // 抵消 .aside_box 的右内边距，让滚动条贴近面板右缘；
+        // 等量 padding 补回，保证列表文字位置不变。
+        margin-right: -4px;
+        padding-right: 4px;
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+        transition: scrollbar-color 0.2s ease;
+
+        &::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        &::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background-color: transparent;
+            border-radius: 6px;
+            transition: background-color 0.2s ease;
+        }
+
+        &:hover {
+            scrollbar-color: var(--td-scrollbar-color, rgba(0, 0, 0, 0.18)) transparent;
+
+            &::-webkit-scrollbar-thumb {
+                background-color: var(--td-scrollbar-color, rgba(0, 0, 0, 0.18));
+            }
+        }
+
+        &::-webkit-scrollbar-thumb:hover {
+            background-color: var(--td-scrollbar-hover-color, rgba(0, 0, 0, 0.32));
+        }
     }
 
     :deep(.submenu_pin_icon) {
@@ -2152,42 +2156,5 @@ html[theme-mode="dark"] .aside_box .menu_item_active .menu_icon img.icon {
         background-color: var(--td-error-color);
         border-color: var(--td-error-color);
     }
-}
-</style>
-
-<style lang="less">
-.all-sessions-dialog {
-    border-radius: 12px;
-}
-
-.all-sessions-body {
-    max-height: 60vh;
-    overflow-y: auto;
-    padding: 0 2px;
-}
-
-.all-sessions-group {
-    padding: 10px 8px 6px;
-    color: var(--wy-muted);
-    font-size: 10px;
-    letter-spacing: 0.4px;
-}
-
-.all-sessions-row {
-    padding: 2px 0;
-}
-
-.all-sessions-more {
-    display: flex;
-    justify-content: center;
-    padding: 12px 0 4px;
-}
-
-.all-sessions-end {
-    margin: 0;
-    padding: 12px 0 4px;
-    color: var(--wy-muted);
-    font-size: 10px;
-    text-align: center;
 }
 </style>
