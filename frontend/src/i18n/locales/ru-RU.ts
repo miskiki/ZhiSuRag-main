@@ -6086,6 +6086,26 @@
     }
   },
   knowledgeBase: {
+    detailPage: {
+      back: 'Все базы знаний',
+      upload: 'Загрузить документы',
+      ask: 'Спросить по этой базе',
+      uploadZoneTitle: 'Перетащите файлы сюда или нажмите для загрузки',
+      uploadZoneHint: 'Поддерживаются PDF, Word, Markdown, Excel и другие форматы; файлы можно перетаскивать в любое место страницы',
+      docCount: 'Документов: {count}',
+      sharedFrom: 'Общее пространство «{name}»',
+      accessManage: 'Управление',
+      accessEdit: 'Редактирование',
+      accessReadonly: 'Только чтение',
+      overviewTab: 'Обзор базы знаний',
+      overviewTitle: 'Об этой базе знаний',
+      overviewFallback: 'Храните материалы, просматривайте документы и исследуйте связи знаний в чате.',
+      overviewType: 'Тип базы знаний',
+      overviewDocs: 'Количество документов',
+      overviewAccess: 'Мой доступ',
+      overviewSource: 'Рабочее пространство',
+      overviewSupported: 'Поддерживаемые форматы'
+    },
     title: 'База знаний',
     fileContent: 'Содержимое файла',
     name: 'Название',

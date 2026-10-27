@@ -369,6 +369,26 @@
     sharedTooltip: 'Accessed from an external workspace via a shared space'
   },
   knowledgeBase: {
+    detailPage: {
+      back: 'All knowledge bases',
+      upload: 'Upload documents',
+      ask: 'Ask with this knowledge base',
+      uploadZoneTitle: 'Drag files here, or click to upload',
+      uploadZoneHint: 'Supports PDF, Word, Markdown, Excel, and more; you can also drop files anywhere on this page',
+      docCount: '{count} documents',
+      sharedFrom: 'Shared space “{name}”',
+      accessManage: 'Manage',
+      accessEdit: 'Edit',
+      accessReadonly: 'Read-only',
+      overviewTab: 'Overview',
+      overviewTitle: 'About this knowledge base',
+      overviewFallback: 'Archive materials, preview documents, and explore connections through chat.',
+      overviewType: 'Knowledge base type',
+      overviewDocs: 'Documents',
+      overviewAccess: 'My access',
+      overviewSource: 'Workspace',
+      overviewSupported: 'Supported formats'
+    },
     title: 'Knowledge Base',
     fileContent: 'File Content',
     accessInfo: {

@@ -13,6 +13,7 @@ import { useMenuStore } from '@/stores/menu';
 import { useUIStore } from '@/stores/ui';
 import { useOrganizationStore } from '@/stores/organization';
 import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
 import { useChatResourcesStore } from '@/stores/chatResources';
 import { useEditorResourcesStore } from '@/stores/editorResources';
 import KnowledgeBaseEditorModal from './KnowledgeBaseEditorModal.vue';
@@ -20,6 +21,7 @@ const usemenuStore = useMenuStore();
 const uiStore = useUIStore();
 const orgStore = useOrganizationStore();
 const authStore = useAuthStore();
+const settingsStore = useSettingsStore();
 const chatResources = useChatResourcesStore();
 const editorResources = useEditorResourcesStore();
 const router = useRouter();
@@ -81,12 +83,13 @@ const { t } = useI18n();
 const kbId = computed(() => (route.params as any).kbId as string || '');
 const kbInfo = ref<any>(null);
 const uploadSourceRef = ref<InstanceType<typeof KbUploadSourceDropdown> | null>(null);
+const pageFileInputRef = ref<HTMLInputElement | null>(null);
 const uploading = ref(false);
 const kbLoading = ref(false);
 const docListLoading = ref(true);
 const isFAQ = computed(() => (kbInfo.value?.type || '') === 'faq');
 const isWiki = computed(() => !!kbInfo.value?.indexing_strategy?.wiki_enabled);
-const validTabs = ['documents', 'wiki', 'graph'] as const
+const validTabs = ['documents', 'overview', 'wiki', 'graph'] as const
 type KbTab = typeof validTabs[number]
 const initTab = validTabs.includes(route.query.tab as any) ? (route.query.tab as KbTab) : 'documents'
 const activeKbTab = ref<KbTab>(initTab);
@@ -334,6 +337,27 @@ const canDownloadKnowledge = computed(() => {
 
 const knowledgeList = ref<Array<{ id: string; name: string; type?: string }>>([]);
 let { cardList, total, moreIndex, details, getKnowled, delKnowledge, openMore, onVisibleChange: _onVisibleChange, getCardDetails, getfDetails } = useKnowledgeBase(kbId.value)
+
+const kbDocumentCount = computed(() => {
+  const raw = Number((kbInfo.value as any)?.knowledge_count);
+  if (Number.isFinite(raw)) return raw;
+  return total.value || 0;
+});
+const kbTypeLabel = computed(() =>
+  kbInfo.value?.type === 'faq'
+    ? t('knowledgeEditor.basic.typeFAQ')
+    : t('knowledgeEditor.basic.typeDocument'),
+);
+const kbAccessLabel = computed(() => {
+  if (canManage.value) return t('knowledgeBase.detailPage.accessManage');
+  if (canEdit.value) return t('knowledgeBase.detailPage.accessEdit');
+  return t('knowledgeBase.detailPage.accessReadonly');
+});
+const kbSpaceLabel = computed(() =>
+  currentSharedKb.value
+    ? t('knowledgeBase.detailPage.sharedFrom', { name: currentSharedKb.value.org_name })
+    : (authStore.currentTenantName || ''),
+);
 
 const showKbDetailContextualGuide = computed(() => {
   return Boolean(kbId.value)
@@ -1839,6 +1863,25 @@ const handleManualCreate = () => {
   });
 };
 
+const openPageFilePicker = () => {
+  if (!canEdit.value) return;
+  if (!ensureDocumentKbReady()) return;
+  pageFileInputRef.value?.click();
+};
+
+const handlePageFileInputChange = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (files.length > 0) handleUploadSourceFiles(files);
+};
+
+const handleAskKnowledge = () => {
+  if (!kbId.value) return;
+  settingsStore.selectKnowledgeBases([kbId.value]);
+  router.push('/platform/creatChat');
+};
+
 const handleOpenKBSettings = () => {
   if (!kbId.value) {
     MessagePlugin.warning(t('knowledgeEditor.messages.missingId'));
@@ -2295,86 +2338,107 @@ async function createNewSession(value: string): Promise<void> {
 <template>
   <template v-if="!isFAQ">
     <div class="knowledge-layout">
-      <div class="document-header">
-        <div class="document-header-title">
-          <div class="document-title-row">
-            <h2 class="document-breadcrumb">
-              <button type="button" class="breadcrumb-link" @click="handleNavigateToKbList">
-                {{ $t('menu.knowledgeBase') }}
-              </button>
-              <t-icon name="chevron-right" class="breadcrumb-separator" />
+      <div class="kb-detail-head">
+        <button type="button" class="kb-back-link" @click="handleNavigateToKbList">
+          <t-icon name="chevron-left" size="14px" />
+          {{ $t('knowledgeBase.detailPage.back') }}
+        </button>
+
+        <div v-if="kbInfo" class="kb-detail-banner">
+          <div class="kb-detail-icon">
+            <t-icon name="folder" size="24px" />
+          </div>
+          <div class="kb-detail-main">
+            <div class="kb-detail-title-row">
               <KBSwitcherDropdown v-if="knowledgeList.length" :kb-list="knowledgeList" :current-kb-id="kbId"
                 @select="(id) => handleKnowledgeDropdownSelect({ value: id })">
-                <button type="button" class="breadcrumb-link dropdown" :disabled="!kbId">
-                  <template v-if="!kbInfo">
-                    <t-skeleton animation="gradient" :row-col="[{ width: '120px', height: '20px' }]" />
-                  </template>
-                  <template v-else>
-                    <span>{{ kbInfo.name }}</span>
-                    <t-icon name="chevron-down" />
-                  </template>
+                <button type="button" class="kb-detail-title kb-detail-title--switch" :disabled="!kbId">
+                  {{ kbInfo.name }}
+                  <t-icon name="chevron-down" size="15px" />
                 </button>
               </KBSwitcherDropdown>
-              <button v-else type="button" class="breadcrumb-link" :disabled="!kbId" @click="handleNavigateToCurrentKB">
-                <template v-if="!kbInfo">
-                  <t-skeleton animation="gradient" :row-col="[{ width: '120px', height: '20px' }]" />
-                </template>
-                <template v-else>
-                  {{ kbInfo.name }}
-                </template>
-              </button>
-              <t-icon name="chevron-right" class="breadcrumb-separator" />
-              <template v-if="isWiki">
-                <span :class="['breadcrumb-tab', { active: activeKbTab === 'documents' }]"
-                  @click="activeKbTab = 'documents'">{{ $t('knowledgeEditor.wikiBrowser.tabDocuments') }}</span>
-                <span class="breadcrumb-tab-sep">/</span>
-                <span :class="['breadcrumb-tab', { active: activeKbTab === 'wiki', indexing: wikiIsIndexing }]"
-                  @click="activeKbTab = 'wiki'">
-                  {{ $t('knowledgeEditor.wikiBrowser.tabWiki') }}
-                  <t-tooltip v-if="wikiIsIndexing" :content="wikiIndexingTip" placement="bottom">
-                    <t-loading size="small" class="breadcrumb-tab-indicator" />
-                  </t-tooltip>
-                </span>
-                <span class="breadcrumb-tab-sep">/</span>
-                <t-tooltip :content="$t('knowledgeEditor.wikiBrowser.tabGraphTip')" placement="bottom">
-                  <span :class="['breadcrumb-tab', { active: activeKbTab === 'graph', indexing: wikiIsIndexing }]"
-                    @click="activeKbTab = 'graph'">
-                    {{ $t('knowledgeEditor.wikiBrowser.tabGraph') }}
-                    <t-tooltip v-if="wikiIsIndexing" :content="wikiIndexingTip" placement="bottom">
-                      <t-loading size="small" class="breadcrumb-tab-indicator" />
-                    </t-tooltip>
-                  </span>
-                </t-tooltip>
-              </template>
-              <span v-else class="breadcrumb-current">{{ $t('knowledgeEditor.document.title') }}</span>
-            </h2>
-            <!-- 标题行右侧的动作锚点：聚拢"信息"和"设置"两个圆形按钮。 -->
-            <div class="kb-title-actions">
-              <KBInfoPopover v-if="kbInfo && !authStore.isLiteMode" :kb-info="kbInfo"
-                :supported-file-types="[...supportedFileTypes]" />
-              <t-tooltip v-if="canManage" :content="$t('knowledgeBase.settings')" placement="top">
-                <button type="button" class="kb-settings-button" :disabled="!kbId" @click="handleOpenKBSettings">
-                  <t-icon name="setting" size="16px" />
-                </button>
-              </t-tooltip>
+              <h1 v-else class="kb-detail-title">{{ kbInfo.name }}</h1>
+              <span class="kb-detail-type">{{ kbTypeLabel }}</span>
             </div>
+            <p class="kb-detail-desc">{{ kbInfo.description || $t('knowledgeEditor.document.subtitle') }}</p>
+            <div class="kb-detail-meta">
+              <span v-if="kbSpaceLabel" class="kb-detail-meta-item">{{ kbSpaceLabel }}</span>
+              <span v-if="kbSpaceLabel" class="kb-detail-dot" aria-hidden="true">·</span>
+              <span>{{ $t('knowledgeBase.detailPage.docCount', { count: kbDocumentCount }) }}</span>
+              <span class="kb-detail-dot" aria-hidden="true">·</span>
+              <span class="kb-detail-access">{{ kbAccessLabel }}</span>
+            </div>
+            <p v-if="unsupportedFileTypes.length" class="parser-hint" @click="goToParserSettings">
+              <t-icon name="info-circle" class="parser-hint-icon" />
+              <span>{{ $t('knowledgeBase.unsupportedTypesHint', {
+                types: unsupportedFileTypes.map(t => '.' + t).join('、')
+              }) }}</span>
+              <span class="parser-hint-link">{{ $t('knowledgeBase.goToParserSettings') }} →</span>
+            </p>
+            <p v-if="missingStorageEngine" class="storage-engine-warning" @click="handleOpenKBSettings">
+              <t-icon name="info-circle" class="warning-icon" />
+              <span>{{ $t('knowledgeBase.missingStorageEngine') }}</span>
+              <span class="warning-link">{{ $t('knowledgeBase.goToStorageSettings') }} →</span>
+            </p>
           </div>
-          <p class="document-subtitle">{{ $t('knowledgeEditor.document.subtitle') }}</p>
-          <p v-if="unsupportedFileTypes.length" class="parser-hint" @click="goToParserSettings">
-            <t-icon name="info-circle" class="parser-hint-icon" />
-            <span>{{$t('knowledgeBase.unsupportedTypesHint', {
-              types: unsupportedFileTypes.map(t => '.' + t).join('、')
-            })
-              }}</span>
-            <span class="parser-hint-link">{{ $t('knowledgeBase.goToParserSettings') }} →</span>
-          </p>
-          <p v-if="missingStorageEngine" class="storage-engine-warning" @click="handleOpenKBSettings">
-            <t-icon name="info-circle" class="warning-icon" />
-            <span>{{ $t('knowledgeBase.missingStorageEngine') }}</span>
-            <span class="warning-link">{{ $t('knowledgeBase.goToStorageSettings') }} →</span>
-          </p>
+          <div class="kb-detail-actions">
+            <t-button variant="outline" size="small" @click="handleAskKnowledge">
+              <template #icon><t-icon name="chat" size="15px" /></template>
+              {{ $t('knowledgeBase.detailPage.ask') }}
+            </t-button>
+            <t-button v-if="canEdit" theme="primary" size="small" @click="openPageFilePicker">
+              <template #icon><t-icon name="upload" size="15px" /></template>
+              {{ $t('knowledgeBase.detailPage.upload') }}
+            </t-button>
+            <KBInfoPopover v-if="!authStore.isLiteMode" :kb-info="kbInfo"
+              :supported-file-types="[...supportedFileTypes]" />
+            <t-tooltip v-if="canManage" :content="$t('knowledgeBase.settings')" placement="top">
+              <button type="button" class="kb-settings-button" :disabled="!kbId" @click="handleOpenKBSettings">
+                <t-icon name="setting" size="16px" />
+              </button>
+            </t-tooltip>
+          </div>
+        </div>
+        <div v-else class="kb-detail-banner kb-detail-banner--loading">
+          <t-skeleton animation="gradient"
+            :row-col="[[{ width: '54px', height: '54px', type: 'rect' }, { width: '260px', height: '24px' }], [{ width: '72%', height: '14px' }]]" />
+        </div>
+
+        <div v-if="kbInfo" class="kb-detail-tabs" role="tablist">
+          <button type="button" role="tab" :aria-selected="activeKbTab === 'documents'"
+            :class="['kb-detail-tab', { active: activeKbTab === 'documents' }]" @click="activeKbTab = 'documents'">
+            {{ $t('knowledgeEditor.document.title') }}
+            <span class="kb-detail-tab__count">{{ kbDocumentCount }}</span>
+          </button>
+          <button type="button" role="tab" :aria-selected="activeKbTab === 'overview'"
+            :class="['kb-detail-tab', { active: activeKbTab === 'overview' }]" @click="activeKbTab = 'overview'">
+            {{ $t('knowledgeBase.detailPage.overviewTab') }}
+          </button>
+          <template v-if="isWiki">
+            <button type="button" role="tab" :aria-selected="activeKbTab === 'wiki'"
+              :class="['kb-detail-tab', { active: activeKbTab === 'wiki', indexing: wikiIsIndexing }]"
+              @click="activeKbTab = 'wiki'">
+              {{ $t('knowledgeEditor.wikiBrowser.tabWiki') }}
+              <t-tooltip v-if="wikiIsIndexing" :content="wikiIndexingTip" placement="bottom">
+                <t-loading size="small" class="breadcrumb-tab-indicator" />
+              </t-tooltip>
+            </button>
+            <t-tooltip :content="$t('knowledgeEditor.wikiBrowser.tabGraphTip')" placement="bottom">
+              <button type="button" role="tab" :aria-selected="activeKbTab === 'graph'"
+                :class="['kb-detail-tab', { active: activeKbTab === 'graph', indexing: wikiIsIndexing }]"
+                @click="activeKbTab = 'graph'">
+                {{ $t('knowledgeEditor.wikiBrowser.tabGraph') }}
+                <t-tooltip v-if="wikiIsIndexing" :content="wikiIndexingTip" placement="bottom">
+                  <t-loading size="small" class="breadcrumb-tab-indicator" />
+                </t-tooltip>
+              </button>
+            </t-tooltip>
+          </template>
         </div>
       </div>
+
+      <input ref="pageFileInputRef" type="file" class="kb-page-file-input" multiple
+        :accept="acceptFileTypes || undefined" @change="handlePageFileInputChange" />
 
       <!-- Wiki Browser / Graph (shown when wiki or graph tab is active) -->
       <div v-if="isWiki && (activeKbTab === 'wiki' || activeKbTab === 'graph')" class="wiki-main-area">
@@ -2383,7 +2447,19 @@ async function createNewSession(value: string): Promise<void> {
           @view-graph="onViewWikiInGraph" />
       </div>
 
-      <template v-if="activeKbTab === 'documents' || !isWiki">
+      <template v-if="activeKbTab === 'documents' || (!isWiki && activeKbTab !== 'overview')">
+        <div v-if="canEdit" class="kb-upload-zone" role="button" tabindex="0"
+          @click="openPageFilePicker" @keydown.enter.prevent="openPageFilePicker"
+          @keydown.space.prevent="openPageFilePicker">
+          <span class="kb-upload-zone__icon">
+            <t-icon name="upload" size="24px" />
+          </span>
+          <div class="kb-upload-zone__text">
+            <strong>{{ $t('knowledgeBase.detailPage.uploadZoneTitle') }}</strong>
+            <p>{{ $t('knowledgeBase.detailPage.uploadZoneHint') }}</p>
+          </div>
+          <span class="kb-upload-zone__cta">{{ $t('knowledgeBase.detailPage.upload') }}</span>
+        </div>
         <div class="knowledge-main">
           <KbFolderTree v-if="showFolderTree && !folderTreeCollapsed" :tree="folderTree" :selected-path="selectedFolderPath"
             :loading="folderTreeLoading" :can-edit="canEdit"
@@ -2688,6 +2764,41 @@ async function createNewSession(value: string): Promise<void> {
         </div>
       </template>
 
+      <section v-else-if="activeKbTab === 'overview'" class="kb-overview">
+        <div class="kb-overview-card">
+          <div class="kb-overview-heading">
+            <span class="kb-overview-heading__icon"><t-icon name="info-circle" size="18px" /></span>
+            <h2>{{ $t('knowledgeBase.detailPage.overviewTitle') }}</h2>
+          </div>
+          <p class="kb-overview-desc">
+            {{ kbInfo?.description || $t('knowledgeBase.detailPage.overviewFallback') }}
+          </p>
+          <div class="kb-overview-divider" aria-hidden="true" />
+          <div class="kb-overview-grid">
+            <div class="kb-overview-item">
+              <span>{{ $t('knowledgeBase.detailPage.overviewType') }}</span>
+              <strong>{{ kbTypeLabel }}</strong>
+            </div>
+            <div class="kb-overview-item">
+              <span>{{ $t('knowledgeBase.detailPage.overviewDocs') }}</span>
+              <strong>{{ kbDocumentCount }}</strong>
+            </div>
+            <div class="kb-overview-item">
+              <span>{{ $t('knowledgeBase.detailPage.overviewAccess') }}</span>
+              <strong>{{ kbAccessLabel }}</strong>
+            </div>
+            <div v-if="kbSpaceLabel" class="kb-overview-item">
+              <span>{{ $t('knowledgeBase.detailPage.overviewSource') }}</span>
+              <strong>{{ kbSpaceLabel }}</strong>
+            </div>
+          </div>
+          <div v-if="supportedFileTypes.size" class="kb-overview-formats">
+            <span class="kb-overview-formats__label">{{ $t('knowledgeBase.detailPage.overviewSupported') }}</span>
+            <span v-for="ext in [...supportedFileTypes]" :key="ext" class="kb-overview-format">.{{ ext }}</span>
+          </div>
+        </div>
+      </section>
+
       <!-- DocContent drawer (shared by documents tab and wiki source refs) -->
       <DocContent ref="docContentRef" :visible="isCardDetails" :details="details" :canEditKB="canEdit"
         :canDownloadKB="canDownloadKnowledge" :kbId="kbId"
@@ -2788,6 +2899,390 @@ async function createNewSession(value: string): Promise<void> {
   padding: 24px 32px 0px;
   box-sizing: border-box;
 }
+
+.kb-detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.kb-back-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--td-text-color-placeholder);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.18s ease;
+
+  &:hover {
+    color: var(--td-brand-color);
+  }
+}
+
+.kb-detail-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+  border: 1px solid color-mix(in srgb, var(--td-brand-color) 14%, var(--td-component-stroke));
+  border-radius: 13px;
+  background:
+    linear-gradient(110deg,
+      color-mix(in srgb, var(--td-brand-color-light) 68%, var(--td-bg-color-container)),
+      var(--td-bg-color-container) 78%);
+}
+
+.kb-detail-banner--loading {
+  align-items: flex-start;
+  min-height: 108px;
+}
+
+.kb-detail-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  background: var(--td-brand-color-light);
+  color: var(--td-brand-color);
+}
+
+.kb-detail-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.kb-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.kb-detail-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--td-text-color-primary);
+  font-family: var(--app-font-family);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.kb-detail-title--switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(520px, 52vw);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kb-detail-title--switch:hover {
+  color: var(--td-brand-color);
+}
+
+.kb-detail-type {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--td-bg-color-container) 72%, transparent);
+  color: var(--td-text-color-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.kb-detail-desc {
+  margin: 5px 0 0;
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.kb-detail-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+  color: var(--td-text-color-placeholder);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.kb-detail-meta-item {
+  max-width: min(360px, 52vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-detail-dot {
+  color: var(--td-text-color-disabled);
+}
+
+.kb-detail-access {
+  color: var(--td-brand-color);
+  font-weight: 500;
+}
+
+.kb-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+
+.kb-detail-tabs {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  border-bottom: 1px solid var(--td-component-stroke);
+}
+
+.kb-detail-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--td-text-color-placeholder);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+
+  &:hover {
+    color: var(--td-text-color-primary);
+  }
+
+  &.active {
+    border-bottom-color: var(--td-brand-color);
+    color: var(--td-brand-color);
+    font-weight: 600;
+  }
+}
+
+.kb-detail-tab__count {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-secondary);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.kb-upload-zone {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  padding: 20px 22px;
+  border: 1px dashed color-mix(in srgb, var(--td-brand-color) 38%, var(--td-component-stroke));
+  border-radius: 12px;
+  background:
+    linear-gradient(110deg,
+      color-mix(in srgb, var(--td-brand-color-light) 48%, var(--td-bg-color-container)),
+      var(--td-bg-color-container) 82%);
+  color: var(--td-text-color-secondary);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--td-brand-color);
+    background: color-mix(in srgb, var(--td-brand-color-light) 72%, var(--td-bg-color-container));
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--td-brand-color) 8%, transparent);
+    outline: none;
+  }
+}
+
+.kb-upload-zone__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--td-bg-color-container);
+  color: var(--td-brand-color);
+}
+
+.kb-upload-zone__text {
+  min-width: 0;
+  flex: 1;
+
+  strong {
+    display: block;
+    color: var(--td-text-color-primary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: var(--td-text-color-placeholder);
+    font-size: 11px;
+    line-height: 1.6;
+  }
+}
+
+.kb-upload-zone__cta {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--td-brand-color) 42%, transparent);
+  border-radius: 7px;
+  color: var(--td-brand-color);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--td-bg-color-container);
+}
+
+.kb-page-file-input {
+  display: none;
+}
+
+.kb-overview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.kb-overview-card {
+  max-width: 880px;
+  padding: 24px 26px;
+  box-sizing: border-box;
+  border: 1px solid var(--td-component-stroke);
+  border-radius: 12px;
+  background: var(--td-bg-color-container);
+}
+
+.kb-overview-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+    color: var(--td-text-color-primary);
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.kb-overview-heading__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--td-brand-color-light);
+  color: var(--td-brand-color);
+}
+
+.kb-overview-desc {
+  margin: 12px 0 0;
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
+  line-height: 2;
+}
+
+.kb-overview-divider {
+  height: 1px;
+  margin: 18px 0;
+  background: var(--td-component-stroke);
+}
+
+.kb-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+
+.kb-overview-item {
+  min-width: 0;
+
+  span {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--td-text-color-placeholder);
+    font-size: 10px;
+  }
+
+  strong {
+    display: block;
+    color: var(--td-text-color-primary);
+    font-size: 12px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+}
+
+.kb-overview-formats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.kb-overview-formats__label {
+  margin-right: 2px;
+  color: var(--td-text-color-placeholder);
+  font-size: 10px;
+}
+
+.kb-overview-format {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-secondary);
+  font-size: 10px;
+  line-height: 18px;
+}
+
+@media (max-width: 960px) {
+  .kb-detail-banner {
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+
+  .kb-detail-actions {
+    width: 100%;
+    margin-left: 72px;
+  }
+
+  .kb-detail-title {
+    font-size: 20px;
+  }
+
+  .kb-detail-title--switch {
+    max-width: 70vw;
+  }
+
+  .kb-upload-zone {
+    padding: 16px;
+  }
+}
+
 
 // Breadcrumb tab switch (文档/Wiki in breadcrumb)
 .breadcrumb-tab {

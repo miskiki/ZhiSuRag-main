@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.4] - 2026-10-27
+
+Knowledge-base detail page aligned with the design template.
+
+### Changed
+
+- **CHANGED**: **Template-style knowledge-base header** — the document knowledge-base page now opens with a back link and a green detail banner containing the KB name/switcher, description, workspace/shared-space source, document count, effective access, and actions for asking with the KB, uploading, viewing KB info, and opening settings.
+- **CHANGED**: **Detail tabs** — documents and knowledge-base overview now live in a dedicated tab row. Wiki-enabled knowledge bases keep the 百科 / 图谱 tabs in the same row instead of the breadcrumb.
+- **CHANGED**: **Large upload entry** — an editable knowledge base shows a full-width dashed upload zone above the document area. Clicking it opens the existing file picker and upload-confirmation flow, preserving tag/parser/folder options; dragging files anywhere on the page continues to use the existing global upload flow. Read-only knowledge bases do not show the upload zone.
+- **CHANGED**: **Existing filter bar retained** — search, tag, type, status, source, updated-time range, view toggle, and the existing upload-source menu remain in their original logic and order, now positioned below the upload zone and above the document list.
+- **CHANGED**: **Existing document workspace retained** — folder tree, folder breadcrumbs, grid/list views, batch actions, document preview drawer, wiki/graph content, and all permission checks are unchanged.
+- **CHANGED**: **Overview tab** — adds a read-only summary card with description, type, document count, access, source, and supported formats.
+- **CHANGED**: Frontend-only change; no backend routes, APIs, database schema, upload behavior, or permission logic were modified.
+
 ## [1.13.3] - 2026-10-27
 
 Sidebar interaction and avatar-menu polish.

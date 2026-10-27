@@ -6088,6 +6088,26 @@
     }
   },
   knowledgeBase: {
+    detailPage: {
+      back: '全部知识库',
+      upload: '上传文档',
+      ask: '基于知识提问',
+      uploadZoneTitle: '拖拽文件到这里，或点击上传',
+      uploadZoneHint: '支持 PDF、Word、Markdown、Excel 等常见格式；也可以直接把文件拖到页面中',
+      docCount: '{count} 份文档',
+      sharedFrom: '共享空间「{name}」',
+      accessManage: '可管理',
+      accessEdit: '可编辑',
+      accessReadonly: '只读',
+      overviewTab: '知识库概览',
+      overviewTitle: '关于这个知识库',
+      overviewFallback: '归档资料、预览文档，并通过智能对话探索知识之间的联系。',
+      overviewType: '知识库类型',
+      overviewDocs: '文档数量',
+      overviewAccess: '我的权限',
+      overviewSource: '所属空间',
+      overviewSupported: '支持格式'
+    },
     title: '知识库',
     fileContent: '文件内容',
     name: '名称',

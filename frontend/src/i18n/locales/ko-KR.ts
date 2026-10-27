@@ -6086,6 +6086,26 @@
     }
   },
   knowledgeBase: {
+    detailPage: {
+      back: '모든 지식베이스',
+      upload: '문서 업로드',
+      ask: '이 지식베이스로 질문',
+      uploadZoneTitle: '파일을 여기로 끌어오거나 클릭하여 업로드',
+      uploadZoneHint: 'PDF, Word, Markdown, Excel 등 일반 형식을 지원하며 페이지 어디에나 파일을 놓을 수 있습니다',
+      docCount: '문서 {count}개',
+      sharedFrom: '공유 공간 「{name}」',
+      accessManage: '관리 가능',
+      accessEdit: '편집 가능',
+      accessReadonly: '읽기 전용',
+      overviewTab: '지식베이스 개요',
+      overviewTitle: '이 지식베이스 정보',
+      overviewFallback: '자료를 보관하고 문서를 미리 보며 대화로 지식 간 연결을 탐색하세요.',
+      overviewType: '지식베이스 유형',
+      overviewDocs: '문서 수',
+      overviewAccess: '내 권한',
+      overviewSource: '소속 공간',
+      overviewSupported: '지원 형식'
+    },
     title: '지식베이스',
     fileContent: '파일 내용',
     name: '이름',
