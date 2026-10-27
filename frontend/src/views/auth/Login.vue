@@ -1,5 +1,5 @@
 <template>
-  <div class="login-layout" :class="{ 'is-register': isRegisterMode }">
+  <div class="login-layout">
     <div class="ambient-scene"><AuthAmbient ref="ambientRef" @motion-change="motionPaused = $event" /></div>
     <header class="auth-header">
       <div class="brand" aria-label="智枢文渊">
@@ -34,20 +34,20 @@
       </nav>
     </header>
     <main class="auth-main">
-      <section class="form-section" :aria-label="$t(isRegisterMode ? 'auth.register' : 'auth.login')">
+      <section class="form-section" :aria-label="$t('auth.login')">
         <div class="form-panel">
           <div class="form-header">
-            <h1 class="form-title">{{ $t(isRegisterMode ? 'auth.createAccount' : 'authScene.welcome') }}</h1>
-            <p class="form-subtitle">{{ $t(isRegisterMode ? 'auth.registerSubtitle' : 'authScene.subtitle') }}</p>
+            <h1 class="form-title">{{ $t('authScene.welcome') }}</h1>
+            <p class="form-subtitle">{{ $t('authScene.subtitle') }}</p>
           </div>
           <div v-if="registrationEnabled || inviteLookup" class="auth-tabs" :aria-label="$t('authScene.accountAccess')">
-            <button type="button" :class="{ active: !isRegisterMode }" :aria-pressed="!isRegisterMode"
-              :disabled="loading || oidcLoading" @click="isRegisterMode && toggleMode()">{{ $t('authScene.accountLogin') }}</button>
-            <button type="button" :class="{ active: isRegisterMode }" :aria-pressed="isRegisterMode"
-              :disabled="loading || oidcLoading" @click="!isRegisterMode && toggleMode()">{{ $t('auth.createAccount') }}</button>
+            <button type="button" class="active" aria-pressed="true"
+              :disabled="loading || oidcLoading">{{ $t('authScene.accountLogin') }}</button>
+            <button type="button" aria-pressed="false"
+              :disabled="loading || oidcLoading" @click="openRegisterPod">{{ $t('auth.createAccount') }}</button>
           </div>
         <!-- Login Card -->
-        <div class="form-card" v-if="!isRegisterMode">
+        <div class="form-card">
           <!-- invite_only 模式下共享链接停在登录卡，同样需要邀请上下文。 -->
           <div v-if="inviteLookup" class="invite-banner">
             <t-icon name="link" class="invite-banner__icon" />
@@ -107,85 +107,18 @@
           </div>
         </div>
 
-        <!-- Register Card. Renders when the user is in register mode
-             AND either self-service registration is enabled OR they
-             arrived with a valid share-link token (which bypasses the
-             invite_only gate). -->
-        <div class="form-card" v-if="isRegisterMode && (registrationEnabled || inviteLookup)">
-          <!-- Share-link banner: shown only when ?token= resolved to a
-               real invitation row. Sits above the form header so the
-               invitee instantly sees who invited them and into which
-               workspace, without bumping the existing register UX. -->
-          <div v-if="inviteLookup" class="invite-banner">
-            <t-icon name="link" class="invite-banner__icon" />
-            <div class="invite-banner__text">
-              <div class="invite-banner__title">
-                {{ $t('inviteRegister.bannerTitle', { tenant: inviteLookup.tenant_name || '' }) }}
-              </div>
-              <div class="invite-banner__hint">
-                {{ $t('inviteRegister.bannerHint') }}
-              </div>
-            </div>
-          </div>
-          <div v-else-if="inviteLookupError" class="invite-banner invite-banner--error">
-            {{ inviteLookupError }}
-          </div>
-
-          <div class="form-content">
-            <t-form ref="registerFormRef" :data="registerData" :rules="registerRules" @submit="handleRegister"
-              layout="vertical" label-align="top" novalidate>
-              <t-form-item :label="$t('auth.username')" name="username" for="register-username">
-                <t-input v-model="registerData.username" v-input-id="'register-username'" :placeholder="$t('auth.usernamePlaceholder')" autocomplete="username" size="large"
-                  :disabled="loading" >
-                  <template #prefix-icon><t-icon name="user" aria-hidden="true" /></template>
-                </t-input>
-              </t-form-item>
-
-              <t-form-item :label="$t('auth.email')" name="email" for="register-email">
-                <t-input v-model="registerData.email" v-input-id="'register-email'" :placeholder="$t('auth.emailPlaceholder')" type="text"
-                  autocomplete="email" size="large" :disabled="loading" >
-                  <template #prefix-icon><t-icon name="mail" aria-hidden="true" /></template>
-                </t-input>
-              </t-form-item>
-
-              <t-form-item :label="$t('auth.password')" name="password" for="register-password">
-                <t-input v-model="registerData.password" v-input-id="'register-password'" :placeholder="$t('auth.passwordPlaceholder')" type="password"
-                  autocomplete="new-password" size="large" :disabled="loading" >
-                  <template #prefix-icon><t-icon name="lock-on" aria-hidden="true" /></template>
-                </t-input>
-              </t-form-item>
-
-              <t-form-item :label="$t('auth.confirmPassword')" name="confirmPassword" for="register-confirmPassword">
-                <t-input v-model="registerData.confirmPassword" v-input-id="'register-confirmPassword'" :placeholder="$t('auth.confirmPasswordPlaceholder')"
-                  type="password" autocomplete="new-password" size="large" :disabled="loading" >
-                  <template #prefix-icon><t-icon name="lock-on" aria-hidden="true" /></template>
-                </t-input>
-              </t-form-item>
-
-              <t-button type="submit" theme="primary" size="large" block :loading="loading" class="submit-button">
-                {{ loading ? $t('auth.registering') : $t('auth.register') }}
-              </t-button>
-            </t-form>
-
-            <div class="form-footer">
-              <span>{{ $t('auth.haveAccount') }}</span>
-              <button type="button" :disabled="loading" @click="toggleMode" class="link-button">
-                {{ $t('auth.backToLogin') }}
-              </button>
-            </div>
-
-
-          </div>
-        </div>
+        <!-- 注册不再占用页内卡片：点击「创建账号」弹出 CREATE / 创建知识身份 弹窗（见 IdentityPod）。 -->
         </div>
       </section>
     </main>
     <footer class="auth-footer"><span class="motto">{{ $t('authScene.motto') }}</span><span>© {{ new Date().getFullYear() }} 智枢文渊</span></footer>
+    <IdentityPod ref="podRef" :can-register="podCanRegister" :invite="inviteLookup" @login-failed="onPodLoginFailed" />
   </div>
 </template>
 
 <script setup lang="ts">
 import AuthAmbient from './AuthAmbient.vue'
+import IdentityPod, { type PodRunResult } from './IdentityPod.vue'
 import { ref, reactive, nextTick, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -222,12 +155,11 @@ const vInputId = (element: HTMLElement, { value }: { value: string }) => {
 
 // Form references
 const formRef = ref()
-const registerFormRef = ref()
+const podRef = ref<InstanceType<typeof IdentityPod>>()
 
 // State management
 const loading = ref(false)
 const oidcLoading = ref(false)
-const isRegisterMode = ref(false)
 const showLanguageMenu = ref(false)
 const oidcEnabled = ref(false)
 const oidcProviderName = ref('')
@@ -318,12 +250,7 @@ function persistRememberedCredentials() {
 }
 
 // Register form data
-const registerData = reactive<{ [key: string]: any }>({
-  username: '',
-  email: '',
-  password: '',
-  confirmPassword: ''
-})
+// 注册改为「CREATE / 创建知识身份」两步弹窗（IdentityPod），页内不再维护注册表单数据。
 
 // Login form validation rules
 const formRules = computed(() => ({
@@ -339,48 +266,6 @@ const formRules = computed(() => ({
     { pattern: /\d/, message: t('auth.passwordMustContainNumber'), type: 'error' }
   ]
 }))
-
-// Register form validation rules
-const registerRules = computed(() => ({
-  username: [
-    { required: true, message: t('auth.usernameRequired'), type: 'error' },
-    { min: 2, message: t('auth.usernameMinLength'), type: 'error' },
-    { max: 20, message: t('auth.usernameMaxLength'), type: 'error' },
-    {
-      pattern: /^[a-zA-Z0-9_\u4e00-\u9fa5]+$/,
-      message: t('auth.usernameInvalid'),
-      type: 'error'
-    }
-  ],
-  email: [
-    { required: true, message: t('auth.emailRequired'), type: 'error' },
-    { email: true, message: t('auth.emailInvalid'), type: 'error' }
-  ],
-  password: [
-    { required: true, message: t('auth.passwordRequired'), type: 'error' },
-    { min: 8, message: t('auth.passwordMinLength'), type: 'error' },
-    { max: 32, message: t('auth.passwordMaxLength'), type: 'error' },
-    { pattern: /[a-zA-Z]/, message: t('auth.passwordMustContainLetter'), type: 'error' },
-    { pattern: /\d/, message: t('auth.passwordMustContainNumber'), type: 'error' }
-  ],
-  confirmPassword: [
-    { required: true, message: t('auth.confirmPasswordRequired'), type: 'error' },
-    {
-      validator: (val: string) => val === registerData.password,
-      message: t('auth.passwordMismatch'),
-      type: 'error'
-    }
-  ]
-}))
-
-// Toggle login/register mode
-const toggleMode = () => {
-  isRegisterMode.value = !isRegisterMode.value
-
-  Object.keys(registerData).forEach(key => {
-    (registerData as any)[key] = ''
-  })
-}
 
 // Toggle language menu
 const toggleLanguageMenu = () => {
@@ -536,21 +421,47 @@ const acceptAndEnter = async (token: string) => {
   }
 }
 
-// Handle login
+// 两阶段登录：真实凭证先由后端校验，通过后弹窗内完成验证码二次确认，
+// 验证码通过且进度到 100% 后才持久化会话并进入工作台。
+let heldLoginResponse: any = null
+
+// 身份连接舱失败态是否提供「创建知识身份」入口
+const podCanRegister = computed(() => registrationEnabled.value || !!inviteLookup.value)
+
+const onPodLoginFailed = () => {
+  // 与模板一致：失败保留账号、清空密码；清空会触发表单校验，清掉错误标记
+  formData.password = ''
+  nextTick(() => (formRef.value as any)?.clearValidate?.())
+}
+
 const handleLogin = async () => {
   if (loading.value || oidcLoading.value) return
+  let outcome: Awaited<ReturnType<NonNullable<typeof podRef.value>['runLogin']>> | undefined
   try {
     const valid = await formRef.value?.validate()
     if (valid !== true) return
 
     loading.value = true
+    const account = formData.email.trim()
 
-    const response = await login({
-      email: formData.email,
-      password: formData.password,
+    outcome = await podRef.value?.runLogin({
+      account,
+      run: async (): Promise<PodRunResult> => {
+        const response = await login({
+          email: account,
+          password: formData.password,
+        })
+        if (response.success && response.user && response.token) {
+          heldLoginResponse = response
+          return { ok: true }
+        }
+        return { ok: false, message: response.message }
+      },
     })
 
-    if (response.success) {
+    if (outcome?.status === 'entered' && heldLoginResponse) {
+      const response = heldLoginResponse
+      heldLoginResponse = null
       if (inviteToken.value) {
         // 从邀请链接登录：持久化会话后兑换 token 并进入对应空间。
         await persistLoginResponse(response, true)
@@ -560,8 +471,6 @@ const handleLogin = async () => {
       await persistLoginResponse(response)
       persistRememberedCredentials()
       notifyLoginSuccess(response, t, tm, formatRole, roleIcon)
-    } else {
-      MessagePlugin.error(response.message || t('auth.loginError'))
     }
   } catch (error: any) {
     console.error('登录错误:', error)
@@ -569,58 +478,44 @@ const handleLogin = async () => {
   } finally {
     loading.value = false
   }
+  // 失败态里选择「创建知识身份」：复位 loading 后再打开注册弹窗
+  if (outcome?.status === 'register') await openRegisterPod()
 }
 
-// Handle registration. Dispatches based on whether the user arrived
-// with a share-link token: with token -> register-by-invite (auto-
-// login on success); without -> the normal self-service register
-// (drops back to the login form for the user to sign in).
-const handleRegister = async () => {
+// 打开「CREATE / 创建知识身份」两步注册弹窗。注册请求仍走真实接口；
+// 邀请链接（?token=）注册成功后自动登录，普通注册成功后回到登录页并填入邮箱。
+const openRegisterPod = async () => {
   if (loading.value || oidcLoading.value) return
+  loading.value = true
   try {
-    const valid = await registerFormRef.value?.validate()
-    if (valid !== true) return
-
-    loading.value = true
-
-    if (inviteToken.value) {
-      const response = await registerByInvite({
-        token: inviteToken.value,
-        username: registerData.username,
-        email: registerData.email,
-        password: registerData.password,
-      })
-      if (!response.success) {
-        MessagePlugin.error(response.message || t('auth.registerFailed'))
-        return
-      }
-      MessagePlugin.success(t('auth.registerSuccess'))
-      // register-by-invite returns the same shape as login (token +
-      // active_tenant + memberships), so reuse the login persistence
-      // path — same store writes, same redirect target.
-      await persistLoginResponse(response)
-      return
-    }
-
-    const response = await register({
-      username: registerData.username,
-      email: registerData.email,
-      password: registerData.password
+    const outcome = await podRef.value?.openRegister({
+      autoLogin: !!inviteToken.value,
+      run: async (payload): Promise<PodRunResult> => {
+        if (inviteToken.value) {
+          const response = await registerByInvite({
+            token: inviteToken.value,
+            username: payload.username,
+            email: payload.email,
+            password: payload.password,
+          })
+          if (!response.success) return { ok: false, message: response.message || t('auth.registerFailed') }
+          heldLoginResponse = response
+          return { ok: true }
+        }
+        const response = await register(payload)
+        if (!response.success) return { ok: false, message: response.message || t('auth.registerFailed') }
+        return { ok: true }
+      },
     })
 
-    if (response.success) {
-      MessagePlugin.success(t('auth.registerSuccess'))
-
-      // Switch to login mode and fill in email
-      isRegisterMode.value = false
-      formData.email = registerData.email
-
-      // Clear register form
-      Object.keys(registerData).forEach(key => {
-        (registerData as any)[key] = ''
-      })
-    } else {
-      MessagePlugin.error(response.message || t('auth.registerFailed'))
+    if (!outcome) return
+    if (outcome.status === 'login' && outcome.email) {
+      formData.email = outcome.email
+      formData.password = ''
+    } else if (outcome.status === 'entered' && heldLoginResponse) {
+      const response = heldLoginResponse
+      heldLoginResponse = null
+      await persistLoginResponse(response)
     }
   } catch (error: any) {
     console.error('注册错误:', error)
@@ -670,11 +565,11 @@ onMounted(async () => {
       return
     }
 
-    // 3. 未登录：按注册模式决定界面。invite_only 停在登录页、登录后再兑换；self_serve 保持注册流程。
+    // 3. 未登录：invite_only 停在登录页、登录后再兑换；self_serve 显示邀请横幅，
+    //    注册改由「创建账号」弹窗（IdentityPod）完成。
     const cfg = await getAuthConfig()
     const inviteOnly = cfg.registration_mode === 'invite_only'
     registrationEnabled.value = !inviteOnly
-    isRegisterMode.value = !inviteOnly
     loadOIDCConfig()
     return
   }

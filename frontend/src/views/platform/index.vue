@@ -14,10 +14,6 @@
                         route.name === 'chat' ? $t('menu.myChats') : $t('menu.newChat')
                     }}</span>
                 </div>
-                <button type="button" class="wenyuan-top-search" style="--wails-draggable: no-drag"
-                    @click="commandPaletteStore.openPalette('')" :aria-label="$t('menu.search')">
-                    <t-icon name="search" size="16px" /><span>{{ $t('menu.search') }}</span><kbd>⌘ / Ctrl K</kbd>
-                </button>
             </header>
             <RouterView />
         </div>

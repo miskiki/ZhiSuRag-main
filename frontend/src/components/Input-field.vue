@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { onBeforeRouteUpdate } from 'vue-router';
 import { MessagePlugin } from "tdesign-vue-next";
 import { useSettingsStore } from '@/stores/settings';
-import { useAuthStore } from '@/stores/auth';
 import { useUIStore } from '@/stores/ui';
 import { useMenuStore } from '@/stores/menu';
 import { listKnowledgeBases, searchKnowledge, batchQueryKnowledge, listKnowledgeTags } from '@/api/knowledge-base';
@@ -17,7 +16,6 @@ import MentionSelector from './MentionSelector.vue';
 import AgentSelector from './AgentSelector.vue';
 import { getCaretCoordinates } from '@/utils/caret';
 import { getRootZoom, rectToCssPx, cssViewportSize } from '@/utils/zoom';
-import { type ModelConfig } from '@/api/model';
 import { type CustomAgent, BUILTIN_QUICK_ANSWER_ID, BUILTIN_SMART_REASONING_ID } from '@/api/agent';
 import { useChatResourcesStore } from '@/stores/chatResources';
 import { useEditorResourcesStore } from '@/stores/editorResources';
@@ -46,7 +44,6 @@ import type { MentionItem, MentionItemType, MentionRequestItem } from '@/types/m
 
 const route = useRoute();
 const router = useRouter();
-const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
 const uiStore = useUIStore();
 const orgStore = useOrganizationStore();
@@ -57,7 +54,6 @@ const {
   agents,
   disabledOwnAgentIds,
   allModels,
-  chatModels: availableModels,
   webSearchProviders,
 } = storeToRefs(chatResources);
 const { t, locale } = useI18n();
@@ -303,13 +299,6 @@ const isMentionDisabled = computed(() => {
   }
   return isKnowledgeBaseLockedByAgent.value && !settingsStore.isAgentStreamMode;
 });
-
-// 智能体配置的模型 ID
-const agentModelId = computed(() => {
-  if (!hasAgentConfig.value) return null;
-  return currentAgentConfig.value?.model_id || null;
-});
-
 // 智能体支持的文件类型（空数组表示支持所有类型）
 const agentSupportedFileTypes = computed(() => {
   if (!hasAgentConfig.value) return [];
@@ -457,11 +446,6 @@ const showWebSearchButton = computed(() => {
   );
 });
 const showImageUploadButton = computed(() => isImageUploadEnabledByAgent.value);
-
-// 模型选择是否被智能体锁定 - 已移除锁定逻辑，允许用户自由切换模型
-const isModelLockedByAgent = computed(() => {
-  return false;
-});
 
 // Mention related state
 const showMention = ref(false);
@@ -679,19 +663,9 @@ const getMentionChipClass = (item: MentionItem) => {
   return `mention-chip--${item.type}`;
 };
 
-// 使用 computed 从 store 读取，并通过 setter 同步回 store
-const selectedModelId = computed({
-  get: () => settingsStore.conversationModels.selectedChatModelId || '',
-  set: (val: string) => settingsStore.updateConversationModels({ selectedChatModelId: val })
-});
-// v2.14 对话模型选择按身份收口：仅系统管理员可见可切。普通用户发送时不带
-// 模型覆盖（空值），后端 resolveChatModelID 默认链兜底：Agent 配置 →
-// KB 摘要模型 → 首个可用对话模型（本地单一模型部署即管理员配置的那个）。
-const canSelectModel = computed(() => authStore.isSystemAdmin);
+// 对话模型统一由所选智能体决定（agent.model_id），发送时不带模型覆盖；
+// 后端 resolveChatModelID 兜底：Agent 配置 → KB 摘要模型 → 首个可用对话模型。
 const modelsLoading = ref(false);
-const showModelSelector = ref(false);
-const modelButtonRef = ref<HTMLElement>();
-const modelDropdownStyle = ref<Record<string, string>>({});
 
 // 显示的知识库标签（最多显示2个）
 const displayedKbs = computed(() => selectedKbs.value.slice(0, 2));
@@ -896,62 +870,11 @@ const enabledAgents = computed(() =>
   agents.value.filter(a => !disabledOwnAgentIds.value.includes(a.id))
 );
 
-// LAST_CHAT_MODEL_KEY scopes the per-user "last selected chat model"
-// to localStorage. The previous implementation wrote this back to the
-// tenant-level KV /tenants/kv/conversation-config — which (a) required
-// Admin+ to mutate, so a Viewer/Contributor switching models in the
-// chat input got a 403, and (b) silently overwrote the tenant default
-// for everyone else. localStorage is per-user-per-browser, which is
-// what "remember my last pick" actually wants.
-const LAST_CHAT_MODEL_KEY = 'zhishu_last_chat_model_id'
-
-const readLastChatModelID = (): string => {
-  try {
-    return localStorage.getItem(LAST_CHAT_MODEL_KEY) || ''
-  } catch {
-    return ''
-  }
-}
-
-const writeLastChatModelID = (id: string) => {
-  try {
-    if (id) {
-      localStorage.setItem(LAST_CHAT_MODEL_KEY, id)
-    } else {
-      localStorage.removeItem(LAST_CHAT_MODEL_KEY)
-    }
-  } catch {
-    // localStorage may be disabled in incognito mode; ignore.
-  }
-}
-
-// Initial chat-model selection priority: per-user last pick
-// (localStorage) > current store value (e.g. carried over from
-// settings page) > first available model. The tenant-level
-// conversation-config used to feed summary_model_id/rerank_model_id
-// into the dropdown, but those fields were removed: per-user last pick
-// belongs in localStorage, agent-level model belongs on the agent.
-const initChatModelSelection = () => {
-  const lastPick = readLastChatModelID();
-  const currentSelectedModel = settingsStore.conversationModels.selectedChatModelId;
-  const initialSelection = lastPick || currentSelectedModel || '';
-  settingsStore.updateConversationModels({
-    summaryModelId: initialSelection,
-    selectedChatModelId: initialSelection,
-    rerankModelId: '',
-  });
-  if (!selectedModelId.value) {
-    selectedModelId.value = initialSelection;
-  }
-  ensureModelSelection();
-};
-
 const loadChatModels = async (force = false) => {
   if (modelsLoading.value) return;
   modelsLoading.value = true;
   try {
     await chatResources.ensureChatModels(force);
-    ensureModelSelection();
   } catch (error) {
     console.error('Failed to load chat models:', error);
     chatResources.invalidate('models');
@@ -960,218 +883,6 @@ const loadChatModels = async (force = false) => {
   }
 };
 
-const ensureModelSelection = () => {
-  if (selectedModelId.value) {
-    return;
-  }
-  const lastPick = readLastChatModelID();
-  if (lastPick) {
-    selectedModelId.value = lastPick;
-    return;
-  }
-  if (availableModels.value.length > 0) {
-    selectedModelId.value = availableModels.value[0].id || '';
-  }
-};
-
-// 智能体身份或其数据到位时，把对话模型同步到智能体配置的 model_id。
-// 修复场景：导航离开再返回时，initChatModelSelection 会用 localStorage 的 lastPick
-// 覆盖共享智能体绑定的源空间 model_id，UI 显示「未配置」——此时需要拉回 agent 模型。
-// 但若用户在本页手动改过模型（lastPick 与 agent 默认不同且当前选中即为 lastPick），
-// 则保留用户选择，避免 creatChat → chat 跳转后把模型 B 冲回智能体默认 A。
-watch(
-  [selectedAgentId, () => settingsStore.selectedAgentSourceTenantId, agentModelId],
-  ([, sourceTenantId, newModelId]) => {
-    if (!newModelId || newModelId.trim() === '') return;
-
-    const lastPick = readLastChatModelID();
-    const isSharedAgent = !!sourceTenantId;
-    const agentModelInList = availableModels.value.some(m => m.id === newModelId);
-
-    if (
-      lastPick &&
-      selectedModelId.value === lastPick &&
-      lastPick !== newModelId &&
-      (!isSharedAgent || agentModelInList)
-    ) {
-      return;
-    }
-
-    if (newModelId !== selectedModelId.value) {
-      selectedModelId.value = newModelId;
-    }
-  },
-  { immediate: true }
-);
-
-const handleGoToConversationModels = () => {
-  showModelSelector.value = false;
-  router.push('/platform/settings');
-  setTimeout(() => {
-    const event = new CustomEvent('settings-nav', {
-      detail: { section: 'models', subsection: 'chat' },
-    });
-    window.dispatchEvent(event);
-  }, 100);
-};
-
-const handleModelChange = (value: string | number | Array<string | number> | undefined) => {
-  const normalized = Array.isArray(value) ? value[0] : value;
-  const val = normalized !== undefined && normalized !== null ? String(normalized) : '';
-
-  if (!val) {
-    selectedModelId.value = '';
-    return;
-  }
-  if (val === '__add_model__') {
-    selectedModelId.value = readLastChatModelID();
-    handleGoToConversationModels();
-    return;
-  }
-
-  // The chat-level model picker now persists per-user-per-browser via
-  // localStorage instead of writing to the tenant-shared KV. This is what
-  // "remember my last pick" should always have meant — the previous PUT
-  // /tenants/kv/conversation-config required Admin+, so a Viewer or
-  // Contributor switching models from the chat input got a 403.
-  writeLastChatModelID(val);
-  selectedModelId.value = val;
-  showModelSelector.value = false;
-
-  settingsStore.updateConversationModels({
-    summaryModelId: val,
-    selectedChatModelId: val,
-    rerankModelId: '',
-  });
-};
-
-const selectedModel = computed(() => {
-  return availableModels.value.find(model => model.id === selectedModelId.value);
-});
-
-// 模型展示名：本空间列表中有则用名称；若为共享智能体且其 model_id 不在本空间列表中则显示“共享智能体配置的模型”
-const selectedModelDisplayName = computed(() => {
-  if (selectedModel.value) return modelDisplayName(selectedModel.value);
-  if (!selectedModelId.value) return t('input.notConfigured');
-  const isSharedAgent = !!settingsStore.selectedAgentSourceTenantId;
-  const modelFromAgent = agentModelId.value && agentModelId.value === selectedModelId.value;
-  if (isSharedAgent && modelFromAgent) return t('input.sharedAgentModelLabel');
-  return t('input.notConfigured');
-});
-
-const modelDisplayName = (model: ModelConfig) => {
-  const displayName = model.display_name?.trim();
-  return displayName || model.name;
-};
-
-const updateModelDropdownPosition = () => {
-  const anchor = modelButtonRef.value;
-  if (!anchor) {
-    modelDropdownStyle.value = {
-      position: 'fixed',
-      top: '50%',
-      left: '50%',
-      transform: 'translate(-50%, -50%)',
-    };
-    return;
-  }
-
-  // Normalize coordinates to CSS pixels so they are interpreted the same way
-  // the browser will render them under the root `zoom` (see utils/zoom.ts).
-  const zoom = getRootZoom();
-  const rect = rectToCssPx(anchor.getBoundingClientRect(), zoom);
-  console.log('[Model Dropdown] Button rect:', {
-    top: rect.top,
-    bottom: rect.bottom,
-    left: rect.left,
-    right: rect.right,
-    width: rect.width,
-    height: rect.height
-  });
-
-  const dropdownWidth = 280;
-  const offsetY = 8;
-  const { width: vw, height: vh } = cssViewportSize(zoom);
-
-  // 左对齐到触发元素的左边缘
-  // 使用 Math.floor 而不是 Math.round，避免像素对齐问题
-  let left = Math.floor(rect.left);
-
-  // 边界处理：不超出视口左右（留 16px margin）
-  const minLeft = 16;
-  const maxLeft = Math.max(16, vw - dropdownWidth - 16);
-  left = Math.max(minLeft, Math.min(maxLeft, left));
-
-  // 垂直定位：紧贴按钮，使用合理的高度避免空白
-  const preferredDropdownHeight = 280; // 优选高度（紧凑且够用）
-  const maxDropdownHeight = 360; // 最大高度
-  const minDropdownHeight = 200; // 最小高度
-  const topMargin = 20; // 顶部留白
-  const spaceBelow = vh - rect.bottom; // 下方剩余空间
-  const spaceAbove = rect.top; // 上方剩余空间
-
-  console.log('[Model Dropdown] Space check:', {
-    spaceBelow,
-    spaceAbove,
-    windowHeight: vh
-  });
-
-  let actualHeight: number;
-  let shouldOpenBelow: boolean;
-
-  // 优先考虑下方空间
-  if (spaceBelow >= minDropdownHeight + offsetY) {
-    // 下方有足够空间，向下弹出
-    actualHeight = Math.min(preferredDropdownHeight, spaceBelow - offsetY - 16);
-    shouldOpenBelow = true;
-    console.log('[Model Dropdown] Position: below button', { actualHeight });
-  } else {
-    // 向上弹出，优先使用 preferredHeight，必要时才扩展到 maxHeight
-    const availableHeight = spaceAbove - offsetY - topMargin;
-    if (availableHeight >= preferredDropdownHeight) {
-      // 有足够空间显示优选高度
-      actualHeight = preferredDropdownHeight;
-    } else {
-      // 空间不够，使用可用空间（但不小于最小高度）
-      actualHeight = Math.max(minDropdownHeight, availableHeight);
-    }
-    shouldOpenBelow = false;
-    console.log('[Model Dropdown] Position: above button', { actualHeight });
-  }
-
-  // 根据弹出方向使用不同的定位方式
-  if (shouldOpenBelow) {
-    // 向下弹出：使用 top 定位，左对齐
-    const top = Math.floor(rect.bottom + offsetY);
-    console.log('[Model Dropdown] Opening below, top:', top);
-    modelDropdownStyle.value = {
-      position: 'fixed !important',
-      width: `${dropdownWidth}px`,
-      left: `${left}px`,
-      top: `${top}px`,
-      maxHeight: `${actualHeight}px`,
-      transform: 'none !important',
-      margin: '0 !important',
-      padding: '0 !important'
-    };
-  } else {
-    // 向上弹出：使用 bottom 定位，左对齐
-    const bottom = vh - rect.top + offsetY;
-    console.log('[Model Dropdown] Opening above, bottom:', bottom);
-    modelDropdownStyle.value = {
-      position: 'fixed !important',
-      width: `${dropdownWidth}px`,
-      left: `${left}px`,
-      bottom: `${bottom}px`,
-      maxHeight: `${actualHeight}px`,
-      transform: 'none !important',
-      margin: '0 !important',
-      padding: '0 !important'
-    };
-  }
-
-  console.log('[Model Dropdown] Applied style:', modelDropdownStyle.value);
-};
 
 // Mention Logic
 let lastMentionQuery = '';
@@ -1609,7 +1320,6 @@ const triggerMention = () => {
 
   // 关闭其他选择器
   showAgentModeSelector.value = false;
-  showModelSelector.value = false;
 
   textarea.focus();
 
@@ -1712,39 +1422,6 @@ const removeFile = (id: string) => {
   delete fileIdToKbId.value[id];
 };
 
-const toggleModelSelector = () => {
-  // 如果智能体锁定了模型，不允许打开选择器
-  if (isModelLockedByAgent.value) {
-    MessagePlugin.warning(t('input.modelLockedByAgent'));
-    return;
-  }
-
-  // 互斥：关闭其他
-  showMention.value = false;
-  showAgentModeSelector.value = false;
-
-  showModelSelector.value = !showModelSelector.value;
-  if (showModelSelector.value) {
-    if (!availableModels.value.length) {
-      loadChatModels();
-    }
-    // 多次更新位置确保准确
-    nextTick(() => {
-      updateModelDropdownPosition();
-      requestAnimationFrame(() => {
-        updateModelDropdownPosition();
-        setTimeout(() => {
-          updateModelDropdownPosition();
-        }, 50);
-      });
-    });
-  }
-};
-
-const closeModelSelector = () => {
-  showModelSelector.value = false;
-};
-
 // 关闭 Agent 模式选择器（点击外部）
 const closeAgentModeSelector = () => {
   showAgentModeSelector.value = false;
@@ -1768,7 +1445,6 @@ onMounted(() => {
   if (props.embeddedMode) return;
 
   // 并行拉取；若 platform 已预取且缓存未过期则直接复用
-  initChatModelSelection();
   void Promise.all([
     loadKnowledgeBases(),
     loadWebSearchConfig(),
@@ -1806,22 +1482,15 @@ onMounted(() => {
 
   // 监听点击外部关闭下拉菜单
   document.addEventListener('click', closeAgentModeSelector);
-  document.addEventListener('click', closeModelSelector);
   document.addEventListener('click', closeMentionSelector);
 
   // 监听窗口大小变化和滚动，重新计算位置
   resizeHandler = () => {
-    if (showModelSelector.value) {
-      updateModelDropdownPosition();
-    }
     if (showAgentModeSelector.value) {
       updateAgentModeDropdownPosition();
     }
   };
   scrollHandler = () => {
-    if (showModelSelector.value) {
-      updateModelDropdownPosition();
-    }
     if (showAgentModeSelector.value) {
       updateAgentModeDropdownPosition();
     }
@@ -1834,7 +1503,6 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener(CHAT_FILE_DROP_EVENT, handleChatFileDrop as EventListener);
   document.removeEventListener('click', closeAgentModeSelector);
-  document.removeEventListener('click', closeModelSelector);
   document.removeEventListener('click', closeMentionSelector);
   if (resizeHandler) {
     window.removeEventListener('resize', resizeHandler);
@@ -1857,12 +1525,6 @@ watch(() => uiStore.showSettingsModal, (visible, prevVisible) => {
     loadChatModels(true);
   }
 });
-
-watch([selectedKbIds, selectedFileIds], ([kbIds, fileIds]) => {
-  if (!kbIds.length && !fileIds.length) {
-    closeModelSelector();
-  }
-}, { deep: true });
 
 const emit = defineEmits<{
   (e: 'send-msg', query: string, modelId: string, mentionedItems: MentionRequestItem[], imageFiles: File[], attachmentFiles: AttachmentFile[]): void;
@@ -1897,7 +1559,8 @@ const createSession = async (val: string) => {
   if (props.embeddedMode) {
     const textarea = getTextareaEl();
     if (textarea) textarea.blur();
-    emit('send-msg', val, canSelectModel.value ? (selectedModelId.value || '') : '', [], [], []);
+    // 模型统一由所选智能体决定，不再传对话模型覆盖（第二个参数保留占位）
+    emit('send-msg', val, '', [], [], []);
     clearvalue();
     return;
   }
@@ -1964,7 +1627,8 @@ const createSession = async (val: string) => {
   // detached DOM element (which causes getComputedStyle to throw).
   const textarea = getTextareaEl();
   if (textarea) textarea.blur();
-  emit('send-msg', val, canSelectModel.value ? selectedModelId.value : '', mentionedItems, imageFiles, attachmentFiles);
+  // 模型统一由所选智能体决定，不再传对话模型覆盖（第二个参数保留占位）
+  emit('send-msg', val, '', mentionedItems, imageFiles, attachmentFiles);
 
   // Clean up image previews
   uploadedImages.value.forEach(img => URL.revokeObjectURL(img.preview));
@@ -2064,7 +1728,6 @@ const updateAgentModeDropdownPosition = () => {
 const toggleAgentModeSelector = () => {
   // 互斥
   showMention.value = false;
-  showModelSelector.value = false;
 
   showAgentModeSelector.value = !showAgentModeSelector.value;
   if (showAgentModeSelector.value) {
@@ -2152,17 +1815,8 @@ const handleSelectAgent = async (agent: CustomAgent, sourceTenantId?: string) =>
   settingsStore.selectAgent(agent.id, sourceTenantId);
   settingsStore.toggleAgent(!!isAgentType);
 
-  // 同步模型（选中的对话模型随智能体切换，含共享智能体）。
+  // 模型统一由所选智能体决定（agent.model_id），无需在输入框同步/覆盖模型。
   // 网络搜索已由 selectAgent 重置为关闭，智能体配置只控制该开关是否可用。
-  const agentModel = agent.config?.model_id;
-  if (agentModel && agentModel.trim() !== '') {
-    selectedModelId.value = agentModel;
-  } else {
-    const lastPick = readLastChatModelID();
-    if (lastPick) {
-      selectedModelId.value = lastPick;
-    }
-  }
 
   showAgentModeSelector.value = false;
 
@@ -2401,7 +2055,6 @@ const showAgentNotReadyMessage = (
 const toggleWebSearch = () => {
   // 互斥：虽然不是弹出层，但操作时关闭其他弹出层体验更好
   showMention.value = false;
-  showModelSelector.value = false;
   showAgentModeSelector.value = false;
 
   // 如果智能体禁用了网络搜索，不允许开启
@@ -2656,55 +2309,7 @@ defineExpose({
               <span v-if="allSelectedItems.length > 0" class="kb-count">{{ allSelectedItems.length }}</span>
             </div>
           </t-tooltip>
-
-          <!-- 模型显示 -->
-          <!-- v2.14 模型显示/选择仅系统管理员（平台统一配置收口） -->
-          <t-tooltip v-if="canSelectModel" :content="isModelLockedByAgent ? $t('input.modelLockedByAgent') : ''"
-            :disabled="!isModelLockedByAgent">
-            <div class="model-display" :class="{ 'agent-controlled': isModelLockedByAgent }">
-              <div ref="modelButtonRef" class="model-selector-trigger" @click.stop="toggleModelSelector">
-                <span class="model-selector-name">
-                  {{ selectedModelDisplayName }}
-                </span>
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" class="model-dropdown-arrow"
-                  :class="{ 'rotate': showModelSelector }">
-                  <path d="M2.5 4.5L6 8L9.5 4.5H2.5Z" />
-                </svg>
-              </div>
-            </div>
-          </t-tooltip>
         </div>
-
-        <Teleport to="body">
-          <div v-if="showModelSelector" class="model-selector-overlay" @click="closeModelSelector">
-            <div class="model-selector-dropdown" :style="modelDropdownStyle" @click.stop>
-              <div class="model-selector-header">
-                <span>{{ $t('conversationSettings.models.chatGroupLabel') }}</span>
-                <button class="model-selector-add" type="button" @click="handleModelChange('__add_model__')">
-                  <span class="add-icon">+</span>
-                  <span class="add-text">{{ $t('input.addModel') }}</span>
-                </button>
-              </div>
-              <div class="model-selector-content">
-                <div v-for="model in availableModels" :key="model.id" class="model-option"
-                  :class="{ selected: model.id === selectedModelId }" @click="handleModelChange(model.id || '')">
-                  <div class="model-option-left">
-                    <div class="model-option-icon">
-                      <t-icon name="chat" size="14px" />
-                    </div>
-                    <div class="model-option-name-wrap">
-                      <span class="model-option-name">{{ modelDisplayName(model) }}</span>
-                      <span v-if="model.display_name" class="model-option-raw-name">{{ model.name }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div v-if="availableModels.length === 0" class="model-option empty">
-                  {{ $t('input.noModel') }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </Teleport>
 
         <!-- 右侧控制按钮组 -->
         <div class="control-right">
@@ -3427,229 +3032,6 @@ const getImgSrc = (url: string) => {
     width: 16px;
     height: 16px;
   }
-}
-
-/* 模型显示样式 */
-.model-display {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  flex-shrink: 0;
-
-  &.agent-controlled {
-    .model-selector-trigger {
-      cursor: not-allowed;
-      opacity: 0.5;
-    }
-  }
-}
-
-.model-selector-trigger {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  min-width: 100px;
-  height: 22px;
-  border-radius: 6px;
-  border: .5px solid var(--td-component-border, #e7e7e7);
-  transition: background 0.12s, border-color 0.12s;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--td-bg-color-secondarycontainer-hover, #e6e6e6);
-  }
-
-  &.disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-
-    &:hover {
-      background: var(--td-bg-color-secondarycontainer, #f5f5f5);
-    }
-  }
-}
-
-.model-selector-name {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--td-text-color-secondary, #666);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.model-dropdown-arrow {
-  width: 10px;
-  height: 10px;
-  color: var(--td-text-color-placeholder, #999);
-  flex-shrink: 0;
-  transition: transform 0.12s;
-
-  &.rotate {
-    transform: rotate(180deg);
-  }
-}
-
-.model-selector-trigger.disabled .model-dropdown-arrow {
-  color: var(--td-text-color-placeholder, #999);
-}
-
-.model-selector-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: transparent;
-  touch-action: none;
-}
-
-.model-selector-dropdown {
-  position: fixed !important;
-  z-index: 10000;
-  background: var(--td-bg-color-container);
-  border: .5px solid var(--td-component-border);
-  border-radius: 10px;
-  box-shadow: var(--td-shadow-2);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  margin: 0 !important;
-  padding: 0 !important;
-  transform: none !important;
-  transform-origin: top left;
-  animation: modelSelectorFadeIn 0.15s ease-out;
-}
-
-@keyframes modelSelectorFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.model-selector-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border-bottom: .5px solid var(--td-component-stroke);
-  background: var(--td-bg-color-container);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--td-text-color-secondary);
-}
-
-.model-selector-content {
-  flex: 1;
-  min-height: 0;
-  max-height: 260px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 6px 8px;
-}
-
-.model-selector-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  border: .5px solid transparent;
-  background: transparent;
-  color: var(--td-brand-color);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.12s;
-
-  .add-icon {
-    font-size: 14px;
-    line-height: 1;
-    font-weight: 400;
-  }
-
-  &:hover {
-    color: var(--td-brand-color-hover);
-    background: var(--td-bg-color-secondarycontainer);
-  }
-}
-
-.model-option {
-  display: flex;
-  align-items: center;
-  padding: 6px 8px;
-  cursor: pointer;
-  transition: background 0.12s;
-  border-radius: 6px;
-  margin-bottom: 4px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-
-  &:hover,
-  &.selected {
-    background: var(--td-bg-color-secondarycontainer);
-  }
-
-  &.empty {
-    color: var(--td-text-color-placeholder);
-    cursor: default;
-    text-align: center;
-    padding: 20px 8px;
-
-    &:hover {
-      background: transparent;
-    }
-  }
-}
-
-.model-option-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
-
-.model-option-icon {
-  width: 16px;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--td-text-color-secondary);
-}
-
-.model-option-name-wrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.model-option-name {
-  font-size: 12px;
-  color: var(--td-text-color-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.4;
-}
-
-.model-option-raw-name {
-  font-size: 11px;
-  color: var(--td-text-color-placeholder);
-  flex-shrink: 0;
 }
 
 /* Agent 模式选择下拉菜单 */

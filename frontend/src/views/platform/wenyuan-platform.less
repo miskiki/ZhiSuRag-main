@@ -121,16 +121,8 @@
     border-bottom: 1px solid var(--wy-line);
     background: color-mix(in srgb, var(--wy-panel) 65%, var(--wy-page));
   }
-  .wenyuan-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--wy-muted); font-size: 11px; min-width: 0; }
-  .wenyuan-breadcrumb-current { color: var(--wy-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wenyuan-top-search {
-    display: inline-flex; align-items: center; gap: 9px;
-    border: 0; background: transparent; padding: 8px 0;
-    color: var(--wy-sub); font: 12px var(--app-font-family); cursor: pointer;
-    kbd { margin-left: 28px; border: 1px solid var(--wy-line); border-radius: 4px; padding: 1px 5px; font: 10px var(--app-font-family); color: var(--wy-muted); }
-    &:hover { color: var(--wy-accent); }
-    &:focus-visible { outline: 2px solid var(--wy-accent); outline-offset: 4px; border-radius: 4px; }
-  }
+  .wenyuan-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--wy-muted); font-size: 14px; min-width: 0; }
+  .wenyuan-breadcrumb-current { color: var(--wy-sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.kb-list-container, .agent-list-container, .org-list-container) { margin: 0; min-width: 0; }
   :is(.kb-list-content, .agent-list-content, .org-list-content) {
     padding: 30px 0 0 var(--wy-page-gutter);
