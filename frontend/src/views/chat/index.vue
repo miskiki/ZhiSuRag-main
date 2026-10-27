@@ -252,6 +252,11 @@ const currentAssistantMessageId = ref(''); // 当前正在生成的 assistant me
 // continue-stream always fails even though the answer is coming — recover by polling
 // instead of erroring. Web/api replies are left on the original error path.
 const isAttachingImStream = ref(false);
+// 刷新/重进会话时尝试恢复上一条未完成的流。服务端流缓冲此时可能已经
+// 不存在（continue-stream 返回 404），这对用户既不可恢复也不可感知，
+// 静默结束加载态并把消息本地落定，避免每次刷新都弹"流式连接失败"。
+const isResumingStream = ref(false);
+let resumableMessage = null;
 let recoverPollTimer = null;
 // True while polling to recover an in-flight IM reply we couldn't stream. Drives
 // the same "generating" typing indicator the normal reply path shows, so the wait
@@ -573,6 +578,8 @@ const {
             // coming. Web/api replies keep the original behaviour (a real failure to
             // resume the stream still surfaces as an error) — we don't touch them.
             isAttachingImStream.value = lastMessage.channel === 'im';
+            isResumingStream.value = true;
+            resumableMessage = lastMessage;
             await startStream({
                 session_id: session_id.value,
                 query: lastMessage.id,
@@ -580,8 +587,13 @@ const {
                 url: '/api/v1/sessions/continue-stream',
             });
             // On success the stream resumed normally; on failure the error watcher
-            // already took over (quiet recovery for IM), so only clear the flag here.
-            if (!error.value) isAttachingImStream.value = false;
+            // already took over (quiet recovery for IM / silent finalize when the
+            // resume buffer is gone), so only clear the flags here.
+            if (!error.value) {
+                isAttachingImStream.value = false;
+                isResumingStream.value = false;
+                resumableMessage = null;
+            }
         }
     },
     onAgentQuery: (data, existingMessage) => {
@@ -901,6 +913,18 @@ watch(error, (newError) => {
     if (isAttachingImStream.value) {
         isAttachingImStream.value = false;
         recoverIncompleteMessage();
+        return;
+    }
+    if (isResumingStream.value) {
+        // 恢复上一条未完成的流失败（典型：刷新后服务端流缓冲已清理，
+        // continue-stream 返回 404）。静默结束加载态并把消息本地落定为
+        // 完成，避免每次重进会话都重复触发恢复、反复弹错。
+        isResumingStream.value = false;
+        if (resumableMessage) resumableMessage.is_completed = true;
+        resumableMessage = null;
+        isReplying.value = false;
+        loading.value = false;
+        currentAssistantMessageId.value = '';
         return;
     }
     MessagePlugin.error(newError);
