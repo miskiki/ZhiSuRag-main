@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.5] - 2026-10-27
+
+Knowledge-base detail visual refinements.
+
+### Changed
+
+- **CHANGED**: **KB banner is no longer boxed** — the name, description, metadata, and actions now sit directly on the page like the template, without a surrounding card, border, or tinted panel. The icon block and action buttons remain.
+- **CHANGED**: **Upload zone matches the template scale** — the dashed upload area is taller (148px content-box target), vertically centered, and uses centered text/icon rather than a left-aligned row.
+- **CHANGED**: **Document summaries are hover-only** — card summaries are no longer rendered inline; hovering a card for 600ms shows the existing summary popover. List rows no longer render the summary line and expose it through the row name's native hover title. Clicking still opens the existing preview drawer.
+- **CHANGED**: Frontend-only visual interaction change; filters, upload flow, folder tree, batch actions, permissions, and backend APIs are unchanged.
+
 ## [1.13.4] - 2026-10-27
 
 Knowledge-base detail page aligned with the design template.

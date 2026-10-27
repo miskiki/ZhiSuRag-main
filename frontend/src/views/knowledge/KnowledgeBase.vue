@@ -2458,7 +2458,6 @@ async function createNewSession(value: string): Promise<void> {
             <strong>{{ $t('knowledgeBase.detailPage.uploadZoneTitle') }}</strong>
             <p>{{ $t('knowledgeBase.detailPage.uploadZoneHint') }}</p>
           </div>
-          <span class="kb-upload-zone__cta">{{ $t('knowledgeBase.detailPage.upload') }}</span>
         </div>
         <div class="knowledge-main">
           <KbFolderTree v-if="showFolderTree && !folderTreeCollapsed" :tree="folderTree" :selected-path="selectedFolderPath"
@@ -2930,18 +2929,15 @@ async function createNewSession(value: string): Promise<void> {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 22px 24px;
-  border: 1px solid color-mix(in srgb, var(--td-brand-color) 14%, var(--td-component-stroke));
-  border-radius: 13px;
-  background:
-    linear-gradient(110deg,
-      color-mix(in srgb, var(--td-brand-color-light) 68%, var(--td-bg-color-container)),
-      var(--td-bg-color-container) 78%);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .kb-detail-banner--loading {
   align-items: flex-start;
-  min-height: 108px;
+  min-height: 82px;
 }
 
 .kb-detail-icon {
@@ -3091,25 +3087,27 @@ async function createNewSession(value: string): Promise<void> {
 
 .kb-upload-zone {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  gap: 8px;
   flex-shrink: 0;
-  padding: 20px 22px;
-  border: 1px dashed color-mix(in srgb, var(--td-brand-color) 38%, var(--td-component-stroke));
+  min-height: 148px;
+  padding: 26px 24px;
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--td-brand-color) 40%, var(--td-component-stroke));
   border-radius: 12px;
-  background:
-    linear-gradient(110deg,
-      color-mix(in srgb, var(--td-brand-color-light) 48%, var(--td-bg-color-container)),
-      var(--td-bg-color-container) 82%);
+  background: color-mix(in srgb, var(--td-brand-color-light) 34%, var(--td-bg-color-container));
   color: var(--td-text-color-secondary);
+  text-align: center;
   cursor: pointer;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 
   &:hover,
   &:focus-visible {
     border-color: var(--td-brand-color);
-    background: color-mix(in srgb, var(--td-brand-color-light) 72%, var(--td-bg-color-container));
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--td-brand-color) 8%, transparent);
+    background: color-mix(in srgb, var(--td-brand-color-light) 64%, var(--td-bg-color-container));
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--td-brand-color) 8%, transparent);
     outline: none;
   }
 }
@@ -3118,16 +3116,15 @@ async function createNewSession(value: string): Promise<void> {
   display: grid;
   place-items: center;
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   background: var(--td-bg-color-container);
   color: var(--td-brand-color);
 }
 
 .kb-upload-zone__text {
   min-width: 0;
-  flex: 1;
 
   strong {
     display: block;
@@ -3138,22 +3135,12 @@ async function createNewSession(value: string): Promise<void> {
   }
 
   p {
-    margin: 3px 0 0;
+    max-width: 560px;
+    margin: 4px auto 0;
     color: var(--td-text-color-placeholder);
     font-size: 11px;
     line-height: 1.6;
   }
-}
-
-.kb-upload-zone__cta {
-  flex: none;
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--td-brand-color) 42%, transparent);
-  border-radius: 7px;
-  color: var(--td-brand-color);
-  font-size: 11px;
-  font-weight: 500;
-  background: var(--td-bg-color-container);
 }
 
 .kb-page-file-input {
@@ -3262,7 +3249,6 @@ async function createNewSession(value: string): Promise<void> {
 @media (max-width: 960px) {
   .kb-detail-banner {
     flex-wrap: wrap;
-    padding: 18px;
   }
 
   .kb-detail-actions {
@@ -3279,7 +3265,8 @@ async function createNewSession(value: string): Promise<void> {
   }
 
   .kb-upload-zone {
-    padding: 16px;
+    min-height: 132px;
+    padding: 20px 16px;
   }
 }
 

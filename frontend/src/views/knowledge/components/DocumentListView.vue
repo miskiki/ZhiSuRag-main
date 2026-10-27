@@ -309,7 +309,7 @@ const handleAction = (action: 'download' | 'edit' | 'reparse' | 'cancel-parse' |
             @change="(c: boolean, ctx?: { e?: Event }) => onRowCheckboxChange(item, c, ctx)" />
         </div>
 
-        <div class="cell cell-name">
+        <div class="cell cell-name" :title="item.description || undefined">
           <span class="row-file-icon-wrap">
             <t-icon :name="getFileIcon(item)" />
           </span>
@@ -320,7 +320,6 @@ const handleAction = (action: 'download' | 'edit' | 'reparse' | 'cancel-parse' |
               <t-icon name="folder" />
               <span>{{ item.folder_path }}</span>
             </button>
-            <span v-if="item.description" class="row-file-desc" :title="item.description">{{ item.description }}</span>
           </div>
         </div>
 
@@ -677,14 +676,6 @@ const handleAction = (action: 'download' | 'edit' | 'reparse' | 'cancel-parse' |
   color: var(--td-text-color-primary);
 }
 
-.row-file-desc {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--td-text-color-placeholder);
-}
 
 .doc-list-row--folder {
   cursor: pointer;

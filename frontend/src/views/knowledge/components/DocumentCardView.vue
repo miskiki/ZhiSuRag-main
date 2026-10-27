@@ -181,7 +181,7 @@ const cardPopoverPos = ref({ x: 0, y: 0 });
 const CARD_POPOVER_OFFSET = 12;
 const CARD_POPOVER_ESTIMATED_WIDTH = 360;
 const CARD_POPOVER_ESTIMATED_HEIGHT = 300;
-const cardHoverShowDelay = 300;
+const cardHoverShowDelay = 600;
 let cardHoverTimer: ReturnType<typeof setTimeout> | null = null;
 let cardPopoverElement: HTMLElement | null = null;
 
@@ -922,9 +922,9 @@ const handleAction = (action: 'download' | 'edit' | 'view-trace' | 'reparse' | '
   .active-more { background: var(--td-component-stroke); }
 
   .card-content-txt {
+    display: none;
     flex: 1;
     min-height: 0;
-    display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
