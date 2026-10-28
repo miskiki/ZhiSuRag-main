@@ -45,10 +45,6 @@
       </div>
     </template>
 
-      <footer class="wb-footer">
-        <span>{{ $t('workbench.footer.motto') }}</span>
-        <span>ZHISHU WENYUAN</span>
-      </footer>
     </div>
   </div>
 </template>
