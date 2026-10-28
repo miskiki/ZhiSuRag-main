@@ -113,17 +113,22 @@
 .suggested-question-card {
     position: relative;
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
     min-width: 0;
     width: 100%;
+    min-height: 132px;
     box-sizing: border-box;
-    padding: 10px 12px;
+    padding: 13px 14px;
     border-radius: 9px;
     border: 1px solid color-mix(in srgb, var(--td-component-stroke) 72%, transparent);
     background: color-mix(in srgb, var(--td-bg-color-secondarycontainer) 48%, var(--td-bg-color-container));
     cursor: pointer;
     box-shadow: none;
+    color: var(--td-text-color-secondary);
+    font: inherit;
+    text-align: left;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 
     &:not(.sq-card-skeleton):hover {
@@ -157,15 +162,74 @@
     }
 }
 
-.suggested-question-text {
+.starter-question-card__heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.starter-question-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--td-bg-color-secondarycontainer) 72%, var(--td-bg-color-container));
+    color: var(--td-text-color-placeholder);
+    font-size: 15px;
+}
+
+.starter-question-card__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.starter-question-card__title {
+    color: var(--td-text-color-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.starter-question-card__description {
+    color: var(--td-text-color-placeholder);
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.starter-question-card__prompt {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 9px;
+    border-top: 1px solid color-mix(in srgb, var(--td-component-stroke) 58%, transparent);
+}
+
+.starter-question-card__question {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 13px;
-    line-height: 1.5;
     color: var(--td-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.5;
     overflow-wrap: anywhere;
     white-space: normal;
+}
+
+.starter-question-card__prompt > .t-icon {
+    flex: 0 0 auto;
+    margin-top: 2px;
+    color: var(--td-text-color-placeholder);
+    font-size: 13px;
 }
 
 @media (max-width: 600px) {

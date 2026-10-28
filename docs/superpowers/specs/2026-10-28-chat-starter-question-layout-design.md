@@ -8,13 +8,15 @@ Make the new-chat starter questions easier to scan while keeping the suggestions
 
 - Show at most four starter questions, matching the template's quantity.
 - Arrange cards in two columns on desktop and keep question text inside each card with natural wrapping.
+- Give every card an icon, a short topic, a brief explanation, and the original sendable suggestion question.
+- Derive the topic and explanation from the suggestion's wording and source; never replace or rewrite the actual question.
 - Use quiet colors that do not compete with the composer or conversation.
 - Preserve the current suggestion endpoint, agent selection, refresh, and click-to-send behavior.
 - Do not change post-answer follow-up suggestions.
 
 ## Approach
 
-Request four suggestions from the existing agent endpoint and enforce the same cap in both starter views. Update their shared styles to use a two-column card grid, wrapping text, and subdued surfaces. Preserve responsive layout by collapsing to one column on narrow screens.
+Request four suggestions from the existing agent endpoint and enforce the same cap in both starter views. Derive a compact icon, topic, and explanation from each suggestion's wording and source while retaining its original question as the clickable prompt. Update the shared styles to use a two-column card grid, wrapping text, and subdued surfaces. Preserve responsive layout by collapsing to one column on narrow screens.
 
 ## Verification
 

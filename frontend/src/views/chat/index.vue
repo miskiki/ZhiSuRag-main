@@ -55,12 +55,21 @@
                                 </p>
                             </div>
                             <div class="suggested-questions-grid">
-                                <div v-for="(item, index) in suggestedQuestions" :key="item.question"
-                                    class="suggested-question-card"
-                                    @click="handleSuggestedQuestionClick(item.question)">
-                                    <span class="suggested-question-text">{{ item.question }}</span>
-                                    <span v-if="item.source === 'faq'" class="suggested-question-badge faq">FAQ</span>
-                                </div>
+                                <button v-for="card in starterQuestionCards" :key="card.question" type="button"
+                                    class="suggested-question-card" @click="handleSuggestedQuestionClick(card.question)">
+                                    <span class="starter-question-card__heading">
+                                        <span class="starter-question-card__icon"><t-icon :name="card.icon" /></span>
+                                        <span class="starter-question-card__copy">
+                                            <span class="starter-question-card__title">{{ card.title }}</span>
+                                            <span class="starter-question-card__description">{{ card.description }}</span>
+                                        </span>
+                                        <span v-if="card.source === 'faq'" class="suggested-question-badge faq">FAQ</span>
+                                    </span>
+                                    <span class="starter-question-card__prompt">
+                                        <span class="starter-question-card__question">{{ card.question }}</span>
+                                        <t-icon name="arrow-up-right" />
+                                    </span>
+                                </button>
                             </div>
                         </div>
                     </transition>
@@ -150,7 +159,7 @@ import { clearCitationChunkCache } from '@/utils/citationChunkCache';
 import ChatReferencesDrawer from '@/components/ChatReferencesDrawer.vue';
 import ChatAttachmentPreviewDrawer from '@/components/ChatAttachmentPreviewDrawer.vue';
 import FollowUpSuggestions from '@/components/chat/FollowUpSuggestions.vue';
-import { limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
+import { describeStarterQuestion, limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
 import MessageTimestamp from '@/components/chat/MessageTimestamp.vue';
 import { shouldShowConversationTimestamp } from '@/utils/messageTimestamp';
 import ChatHeader from '@/components/ChatHeader.vue';
@@ -287,6 +296,10 @@ const handleKBEditorSuccess = (kbId) => {
 // ===== 推荐问题 =====
 const suggestedQuestions = ref([]);
 const suggestedQuestionsLoading = ref(false);
+const starterQuestionCards = computed(() => suggestedQuestions.value.map((item) => ({
+    ...describeStarterQuestion(item),
+    source: item.source,
+})));
 let suggestedQuestionsFetchId = 0; // 用于取消过时的请求
 let suggestedDebounceTimer = null;
 let pendingSuggestionAttribution = null;

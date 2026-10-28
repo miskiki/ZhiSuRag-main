@@ -35,13 +35,23 @@
                             </p>
                         </div>
                         <div class="suggested-questions-grid">
-                            <div v-for="(item, index) in suggestedQuestions" :key="item.question"
+                            <button v-for="(card, index) in starterQuestionCards" :key="card.question" type="button"
                                 class="suggested-question-card" :class="{ 'sq-card-visible': sqCardsRevealed }"
                                 :style="{ transitionDelay: sqCardsRevealed ? `${index * 50}ms` : '0ms' }"
-                                @click="handleSuggestedQuestionClick(item.question)">
-                                <span class="suggested-question-text">{{ item.question }}</span>
-                                <span v-if="item.source === 'faq'" class="suggested-question-badge faq">FAQ</span>
-                            </div>
+                                @click="handleSuggestedQuestionClick(card.question)">
+                                <span class="starter-question-card__heading">
+                                    <span class="starter-question-card__icon"><t-icon :name="card.icon" /></span>
+                                    <span class="starter-question-card__copy">
+                                        <span class="starter-question-card__title">{{ card.title }}</span>
+                                        <span class="starter-question-card__description">{{ card.description }}</span>
+                                    </span>
+                                    <span v-if="card.source === 'faq'" class="suggested-question-badge faq">FAQ</span>
+                                </span>
+                                <span class="starter-question-card__prompt">
+                                    <span class="starter-question-card__question">{{ card.question }}</span>
+                                    <t-icon name="arrow-up-right" />
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </transition>
@@ -64,7 +74,7 @@ import InputField from '@/components/Input-field.vue';
 import { createSessions } from "@/api/chat/index";
 import { getSuggestedQuestions } from "@/api/agent/index";
 import type { SuggestedQuestion } from "@/api/agent/index";
-import { limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
+import { describeStarterQuestion, limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
 import { useMenuStore } from '@/stores/menu';
 import { useSettingsStore } from '@/stores/settings';
 import { useUIStore } from '@/stores/ui';
@@ -88,6 +98,10 @@ const showChatContextualGuide = computed(() => {
 
 // ===== 推荐问题 =====
 const suggestedQuestions = ref<SuggestedQuestion[]>([]);
+const starterQuestionCards = computed(() => suggestedQuestions.value.map((item) => ({
+    ...describeStarterQuestion(item),
+    source: item.source,
+})));
 const sqLoading = ref(true);
 const sqCardsRevealed = ref(false);
 const sqRenderKey = ref(0);
