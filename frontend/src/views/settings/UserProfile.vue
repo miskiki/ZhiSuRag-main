@@ -41,6 +41,20 @@
         </div>
         <div class="setting-control">
           <span class="info-value">{{ userInfo?.username || '-' }}</span>
+          <t-popup v-model="usernamePopupVisible" trigger="click" placement="bottom-end" destroy-on-close overlay-class-name="user-profile-password-popup-overlay">
+            <t-button theme="default" variant="text" shape="square" size="small" class="edit-btn" :title="$t('userProfile.changeUsername.label')" :aria-label="$t('userProfile.changeUsername.label')"><template #icon><t-icon name="edit" /></template></t-button>
+            <template #content>
+              <div class="password-popup-inner" @click.stop>
+                <div class="password-popup-title">{{ $t('userProfile.changeUsername.label') }}</div>
+                <p class="password-popup-hint">{{ $t('userProfile.changeUsername.hint') }}</p>
+                <t-input v-model="newUsername" :disabled="usernameSubmitting" :maxlength="20" @enter="submitUsernameChange" />
+                <div class="password-popup-footer">
+                  <t-button variant="outline" :disabled="usernameSubmitting" @click="usernamePopupVisible = false">{{ $t('common.cancel') }}</t-button>
+                  <t-button theme="primary" :loading="usernameSubmitting" @click="submitUsernameChange">{{ $t('common.save') }}</t-button>
+                </div>
+              </div>
+            </template>
+          </t-popup>
         </div>
       </div>
 
@@ -177,6 +191,7 @@ import type { FormInstanceFunctions, FormRule } from 'tdesign-vue-next'
 import {
   getCurrentUser,
   changePassword,
+  updateMyUsername,
   logout as logoutApi,
   type UserInfo,
 } from '@/api/auth'
@@ -190,6 +205,30 @@ const authStore = useAuthStore()
 const userInfo = ref<UserInfo | null>(null)
 const loading = ref(true)
 const error = ref('')
+
+const usernamePopupVisible = ref(false)
+const usernameSubmitting = ref(false)
+const newUsername = ref('')
+watch(usernamePopupVisible, (open) => { if (open) newUsername.value = userInfo.value?.username || '' })
+
+const submitUsernameChange = async () => {
+  if (usernameSubmitting.value) return
+  const name = newUsername.value.trim()
+  if (!name) { MessagePlugin.error(t('auth.usernameRequired')); return }
+  if (name.length < 2) { MessagePlugin.error(t('auth.usernameMinLength')); return }
+  if (name.length > 20) { MessagePlugin.error(t('auth.usernameMaxLength')); return }
+  if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(name)) { MessagePlugin.error(t('auth.usernameInvalid')); return }
+  usernameSubmitting.value = true
+  try {
+    const resp = await updateMyUsername(name)
+    if (userInfo.value) userInfo.value = { ...userInfo.value, username: resp.data.username }
+    if (authStore.user) authStore.setUser({ ...authStore.user, username: resp.data.username })
+    usernamePopupVisible.value = false
+    MessagePlugin.success(t('userProfile.changeUsername.success'))
+  } catch (err: any) {
+    MessagePlugin.error(err?.status === 409 ? t('userProfile.changeUsername.exists') : t('userProfile.changeUsername.failed'))
+  } finally { usernameSubmitting.value = false }
+}
 
 const passwordPopupVisible = ref(false)
 const passwordFormRef = ref<FormInstanceFunctions | null>(null)

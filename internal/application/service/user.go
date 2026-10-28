@@ -178,7 +178,7 @@ func (s *userService) Register(ctx context.Context, req *types.RegisterRequest) 
 		// Note: RetrieverEngines is left empty - system will use defaults
 		// from RETRIEVE_DRIVER env.
 		tenant := &types.Tenant{
-			Name:        fmt.Sprintf("%s's Workspace", secutils.SanitizeForLog(req.Username)),
+			Name:        fmt.Sprintf("%s的空间", secutils.SanitizeForLog(req.Username)),
 			Description: "Default workspace",
 			Status:      "active",
 		}
@@ -1911,3 +1911,47 @@ func isUserLookupNotFound(err error) bool {
 	}
 	return errors.Is(err, apprepo.ErrUserNotFound) || strings.Contains(strings.ToLower(err.Error()), "user not found")
 }
+
+// UpdateMyUsername updates only the authenticated user's username.
+func (s *userService) UpdateMyUsername(ctx context.Context, userID, username string) (*types.User, error) {
+	username = strings.TrimSpace(username)
+	if utf8.RuneCountInString(username) < 2 || utf8.RuneCountInString(username) > 20 {
+		return nil, ErrInvalidUsername
+	}
+	for _, r := range username {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r >= '\u4e00' && r <= '\u9fa5') {
+			return nil, ErrInvalidUsername
+		}
+	}
+	user, err := s.userRepo.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if user.Username == username {
+		return user, nil
+	}
+	existing, err := s.userRepo.GetUserByUsername(ctx, username)
+	if err != nil && !errors.Is(err, apprepo.ErrUserNotFound) {
+		return nil, err
+	}
+	if existing != nil && existing.ID != userID {
+		return nil, ErrUserUsernameExists
+	}
+	updater, ok := s.userRepo.(interface {
+		UpdateUsername(context.Context, string, string) error
+	})
+	if !ok {
+		return nil, errors.New("username update unavailable")
+	}
+	if err := updater.UpdateUsername(ctx, userID, username); err != nil {
+		// The database's unique index also protects simultaneous updates.
+		existing, lookupErr := s.userRepo.GetUserByUsername(ctx, username)
+		if lookupErr == nil && existing != nil && existing.ID != userID {
+			return nil, ErrUserUsernameExists
+		}
+		return nil, err
+	}
+	return s.userRepo.GetUserByID(ctx, userID)
+}
+
+var ErrInvalidUsername = errors.New("username must be 2-20 letters, numbers, underscores or Chinese characters")

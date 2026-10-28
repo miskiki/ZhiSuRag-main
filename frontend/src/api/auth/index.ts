@@ -536,3 +536,8 @@ export async function registerByInvite(data: RegisterByInviteRequest): Promise<L
     return { success: false, message: error.message || t('error.auth.registerFailed') }
   }
 }
+
+// Only the signed-in account can be renamed; the server determines its identity.
+export async function updateMyUsername(username: string): Promise<{ success: boolean; data: { username: string } }> {
+  return put('/api/v1/auth/me/username', { username })
+}

@@ -316,8 +316,9 @@
     }
   },
   userProfile: {
+    changeUsername: { label: '修改用户名', hint: '2-20 个字符，可使用中文、字母、数字和下划线。已有空间名称不会更改。', success: '用户名已更新', exists: '该用户名已被使用', failed: '修改用户名失败，请稍后重试' },
     title: '用户信息',
-    description: '查看您的账户基础信息（用户 ID、用户名、邮箱、注册时间），并可修改登录密码',
+    description: '查看您的账户基础信息，并可修改用户名和登录密码',
     changePassword: {
       label: '修改密码',
       description: '使用当前密码验证后设置新密码。修改成功后所有设备上的登录状态将失效，需要重新登录。',

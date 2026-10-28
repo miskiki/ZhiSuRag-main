@@ -402,3 +402,15 @@ func (r *authTokenRepository) GetLatestSessionToken(ctx context.Context, userID,
 	}
 	return &record, nil
 }
+
+// UpdateUsername changes only the username and leaves memberships and all other account data intact.
+func (r *userRepository) UpdateUsername(ctx context.Context, id, username string) error {
+	result := r.db.WithContext(ctx).Model(&types.User{}).Where("id = ?", id).Update("username", username)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}

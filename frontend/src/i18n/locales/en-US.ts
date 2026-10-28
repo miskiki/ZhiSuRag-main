@@ -6614,8 +6614,9 @@
     confirmRemove: 'Confirm remove'
   },
   userProfile: {
+    changeUsername: { label: 'Edit username', hint: 'Use 2–20 Chinese characters, letters, numbers or underscores. Existing workspace names stay unchanged.', success: 'Username updated', exists: 'Username already in use', failed: 'Could not update username' },
     title: 'User Profile',
-    description: 'View your account info (user ID, username, email, registration time) and change your password.',
+    description: 'View your account details and change your username or password.',
     changePassword: {
       label: 'Change password',
       description: 'Verify your current password, then set a new one. All signed-in sessions will be revoked and you will need to sign in again.',

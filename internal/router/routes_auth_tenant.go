@@ -208,6 +208,7 @@ func RegisterAuthRoutes(r *gin.RouterGroup, handler *handler.AuthHandler, g *rba
 	// leaving it default-deny was why scoped keys got a 403 here.
 	g.apiKeyRoute(r, http.MethodGet, "/auth/me", apiKeyAny(), handler.GetCurrentUser)
 	r.PUT("/auth/me/preferences", handler.UpdateMyPreferences)
+	r.PUT("/auth/me/username", handler.UpdateMyUsername)
 	r.POST("/auth/change-password", handler.ChangePassword)
 	// v2.15 多端会话管理：本人登录会话面板（个人资产，Viewer+；API Key
 	// 不声明——default-deny，会话管理仅面向人的 JWT 登录态）

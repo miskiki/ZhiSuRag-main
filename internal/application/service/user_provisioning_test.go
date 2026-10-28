@@ -36,9 +36,11 @@ func (r *provisioningUserRepo) UpdateUser(_ context.Context, user *types.User) e
 type provisioningTenantService struct {
 	interfaces.TenantService
 	createCalls int
+	name        string
 }
 
-func (s *provisioningTenantService) CreateTenant(context.Context, *types.Tenant) (*types.Tenant, error) {
+func (s *provisioningTenantService) CreateTenant(_ context.Context, tenant *types.Tenant) (*types.Tenant, error) {
+	s.name = tenant.Name
 	s.createCalls++
 	return &types.Tenant{ID: 99}, nil
 }
@@ -208,5 +210,18 @@ func TestBuildLoginMembershipsSynthsWhenMemberServiceMissing(t *testing.T) {
 	got := svc.BuildLoginMemberships(context.Background(), user, active)
 	if len(got) != 1 || got[0].TenantID != 7 || got[0].TenantName != "Home" {
 		t.Fatalf("fallback memberships = %#v", got)
+	}
+}
+
+func TestRegisterPersonalWorkspaceChineseName(t *testing.T) {
+	repo := &provisioningUserRepo{}
+	tenant := &provisioningTenantService{}
+	svc := &userService{userRepo: repo, tenantService: tenant}
+	_, err := svc.Register(context.Background(), &types.RegisterRequest{Username: "张三", Email: "test@example.com", Password: "password123", TenantProvisioning: types.TenantProvisioningCreatePersonal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tenant.name != "张三的空间" {
+		t.Fatalf("workspace name = %q", tenant.name)
 	}
 }

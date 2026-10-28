@@ -1135,3 +1135,41 @@ func (h *AuthHandler) ValidateToken(c *gin.Context) {
 		"user":    user.ToUserInfo(),
 	})
 }
+
+// UpdateMyUsername changes the name of the authenticated account only.
+func (h *AuthHandler) UpdateMyUsername(c *gin.Context) {
+	ctx := c.Request.Context()
+	user, err := h.userService.GetCurrentUser(ctx)
+	if err != nil {
+		c.Error(errors.NewUnauthorizedError("Failed to get user information"))
+		return
+	}
+	var req struct {
+		Username string `json:"username"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.Error(errors.NewValidationError("Invalid username request"))
+		return
+	}
+	updater, ok := h.userService.(interface {
+		UpdateMyUsername(context.Context, string, string) (*types.User, error)
+	})
+	if !ok {
+		c.Error(errors.NewInternalServerError("Username update unavailable"))
+		return
+	}
+	updated, err := updater.UpdateMyUsername(ctx, user.ID, req.Username)
+	switch {
+	case stderrors.Is(err, service.ErrInvalidUsername):
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "code": "invalid_username"})
+		return
+	case stderrors.Is(err, service.ErrUserUsernameExists):
+		c.JSON(http.StatusConflict, gin.H{"success": false, "code": "username_exists"})
+		return
+	case err != nil:
+		logger.Errorf(ctx, "Failed to update username: %v", err)
+		c.Error(errors.NewInternalServerError("Failed to update username"))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"username": updated.Username}})
+}
