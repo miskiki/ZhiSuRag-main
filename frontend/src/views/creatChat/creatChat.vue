@@ -14,7 +14,7 @@
                     <div class="suggested-questions-title"><t-skeleton animation="gradient"
                             :row-col="[{ width: '120px', height: '14px' }]" /></div>
                     <div class="suggested-questions-grid">
-                        <div v-for="n in 6" :key="'sq-skel-' + n" class="suggested-question-card sq-card-skeleton">
+                        <div v-for="n in 4" :key="'sq-skel-' + n" class="suggested-question-card sq-card-skeleton">
                             <t-skeleton animation="gradient"
                                 :row-col="[{ width: '100%', height: '14px', type: 'rect' }]" />
                         </div>
@@ -64,6 +64,7 @@ import InputField from '@/components/Input-field.vue';
 import { createSessions } from "@/api/chat/index";
 import { getSuggestedQuestions } from "@/api/agent/index";
 import type { SuggestedQuestion } from "@/api/agent/index";
+import { limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
 import { useMenuStore } from '@/stores/menu';
 import { useSettingsStore } from '@/stores/settings';
 import { useUIStore } from '@/stores/ui';
@@ -142,11 +143,11 @@ const fetchSuggestedQuestions = async () => {
     try {
         const agentId = settingsStore.selectedAgentId;
         if (!agentId) return;
-        const res = await getSuggestedQuestions(agentId, settingsStore.getSuggestedQuestionsParams());
+        const res = await getSuggestedQuestions(agentId, settingsStore.getSuggestedQuestionsParams(STARTER_QUESTION_LIMIT));
         if (fetchId === suggestedQuestionsFetchId) {
             sqCardsRevealed.value = false;
             sqRenderKey.value++;
-            suggestedQuestions.value = res?.data?.questions || [];
+            suggestedQuestions.value = limitStarterQuestions(res?.data?.questions || []);
         }
     } catch (err) {
         console.warn('[SuggestedQuestions] Failed to fetch:', err);

@@ -33,7 +33,7 @@
                         <div class="suggested-questions-title"><t-skeleton animation="gradient"
                                 :row-col="[{ width: '120px', height: '14px' }]" /></div>
                         <div class="suggested-questions-grid">
-                            <div v-for="n in 6" :key="'sq-skel-' + n" class="suggested-question-card sq-card-skeleton">
+                            <div v-for="n in 4" :key="'sq-skel-' + n" class="suggested-question-card sq-card-skeleton">
                                 <t-skeleton animation="gradient"
                                     :row-col="[{ width: '100%', height: '14px', type: 'rect' }]" />
                             </div>
@@ -150,6 +150,7 @@ import { clearCitationChunkCache } from '@/utils/citationChunkCache';
 import ChatReferencesDrawer from '@/components/ChatReferencesDrawer.vue';
 import ChatAttachmentPreviewDrawer from '@/components/ChatAttachmentPreviewDrawer.vue';
 import FollowUpSuggestions from '@/components/chat/FollowUpSuggestions.vue';
+import { limitStarterQuestions, STARTER_QUESTION_LIMIT } from '@/components/chat/starterQuestions';
 import MessageTimestamp from '@/components/chat/MessageTimestamp.vue';
 import { shouldShowConversationTimestamp } from '@/utils/messageTimestamp';
 import ChatHeader from '@/components/ChatHeader.vue';
@@ -323,9 +324,9 @@ const fetchSuggestedQuestions = async () => {
     try {
         const agentId = useSettingsStoreInstance.selectedAgentId;
         if (!agentId) return;
-        const res = await getSuggestedQuestions(agentId, useSettingsStoreInstance.getSuggestedQuestionsParams());
+        const res = await getSuggestedQuestions(agentId, useSettingsStoreInstance.getSuggestedQuestionsParams(STARTER_QUESTION_LIMIT));
         if (fetchId === suggestedQuestionsFetchId) {
-            suggestedQuestions.value = res?.data?.questions || [];
+            suggestedQuestions.value = limitStarterQuestions(res?.data?.questions || []);
         }
     } catch (err) {
         console.warn('[SuggestedQuestions] Failed to fetch:', err);
