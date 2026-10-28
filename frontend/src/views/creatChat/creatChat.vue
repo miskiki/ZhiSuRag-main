@@ -40,17 +40,10 @@
                                 :class="['accent-' + card.accent, { 'sq-card-visible': sqCardsRevealed }]"
                                 :style="{ transitionDelay: sqCardsRevealed ? `${index * 50}ms` : '0ms' }"
                                 @click="handleSuggestedQuestionClick(card.question)">
-                                <span class="starter-question-card__heading">
-                                    <span class="starter-question-card__icon"><t-icon :name="card.icon" /></span>
-                                    <span class="starter-question-card__copy">
-                                        <span class="starter-question-card__title">{{ card.title }}</span>
-                                        <span class="starter-question-card__description">{{ card.description }}</span>
-                                    </span>
-                                    <span v-if="card.source === 'faq'" class="suggested-question-badge faq">FAQ</span>
-                                </span>
-                                <span class="starter-question-card__prompt">
+                                <span class="starter-question-card__icon" aria-hidden="true"><t-icon :name="card.icon" /></span>
+                                <span class="starter-question-card__copy">
+                                    <span class="starter-question-card__title">{{ card.title }}</span>
                                     <span class="starter-question-card__question">{{ card.question }}</span>
-                                    <t-icon name="arrow-up-right" />
                                 </span>
                             </button>
                         </div>

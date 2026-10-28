@@ -1438,8 +1438,9 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
         justify-content: space-between;
         padding: 16px 12px 4px;
         background: var(--td-bg-color-sidebar);
-        color: var(--wy-muted);
-        font-size: 10px;
+        color: var(--wy-sub);
+        font-size: 13px;
+        font-weight: 600;
         letter-spacing: 0.6px;
     }
 
@@ -1457,7 +1458,7 @@ const onDragHandleMouseDown = (e: MouseEvent) => {
         border: 0;
         background: none;
         color: var(--wy-accent);
-        font-size: 10px;
+        font-size: 12px;
         cursor: pointer;
     }
 

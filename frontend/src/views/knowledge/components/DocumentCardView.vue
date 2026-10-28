@@ -897,10 +897,10 @@ const handleAction = (action: 'download' | 'edit' | 'view-trace' | 'reparse' | '
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--td-text-color-primary);
+    color: var(--td-text-color-secondary);
     font-family: var(--app-font-family);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: 0.01em;
     margin-right: 8px;
   }

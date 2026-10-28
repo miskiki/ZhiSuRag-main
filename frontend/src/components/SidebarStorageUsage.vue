@@ -34,7 +34,8 @@ const percentLabel = computed(() => {
   margin: 0 0 8px;
   padding: 10px 11px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--wy-soft) 62%, transparent);
+  border: 1px solid var(--wy-line);
+  background: color-mix(in srgb, var(--wy-soft) 65%, var(--wy-panel));
 }
 
 .wy-storage__top {
@@ -42,29 +43,32 @@ const percentLabel = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--wy-muted);
-  font-size: 10px;
+  color: var(--wy-sub);
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.4;
 }
 
 .wy-storage__value {
   flex: none;
+  color: var(--wy-text);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .wy-storage__track {
-  height: 4px;
-  margin: 6px 0;
+  height: 6px;
+  margin: 8px 0;
   overflow: hidden;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--wy-line) 80%, transparent);
+  background: color-mix(in srgb, var(--wy-accent) 18%, var(--wy-panel));
 }
 
 .wy-storage__track i {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: #81b597;
+  background: var(--wy-accent);
   transition: width 0.3s ease;
 }
 
@@ -74,8 +78,8 @@ const percentLabel = computed(() => {
 
 .wy-storage__foot {
   overflow: hidden;
-  color: var(--wy-muted);
-  font-size: 9px;
+  color: var(--wy-sub);
+  font-size: 11px;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -121,7 +121,7 @@
     border-bottom: 1px solid var(--wy-line);
     background: color-mix(in srgb, var(--wy-panel) 65%, var(--wy-page));
   }
-  .wenyuan-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--wy-muted); font-size: 14px; min-width: 0; }
+  .wenyuan-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--wy-sub); font-size: 16px; min-width: 0; }
   .wenyuan-breadcrumb-current { color: var(--wy-sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.kb-list-container, .agent-list-container, .org-list-container) { margin: 0; min-width: 0; }
   :is(.kb-list-content, .agent-list-content, .org-list-content) {
@@ -252,8 +252,8 @@
   .dialogue-title { font-size: clamp(22px, 2vw, 28px); font-weight: 500; line-height: 1.6; color: var(--wy-text); }
   .dialogue-title .icon { border: 1px solid var(--wy-line); background: var(--wy-panel); box-shadow: none; border-radius: 12px; }
   .suggested-questions-container { max-width: 780px; width: 100%; padding: 0; }
-  .suggested-question-card { background: var(--wy-panel); border: 1px solid var(--wy-line); border-radius: 10px; box-shadow: none; }
-  .suggested-question-card:hover { background: var(--wy-soft); border-color: var(--td-component-border); }
+  .suggested-question-card { background: color-mix(in srgb, var(--starter-accent) 6%, var(--wy-panel)); border: 1px solid color-mix(in srgb, var(--starter-accent) 20%, var(--wy-line)); border-radius: 10px; box-shadow: none; }
+  .suggested-question-card:hover { background: color-mix(in srgb, var(--starter-accent) 9%, var(--wy-panel)); border-color: color-mix(in srgb, var(--starter-accent) 38%, var(--wy-line)); box-shadow: none; }
   .rich-input-container { max-width: 780px; border-color: var(--wy-line); border-radius: 14px; background: var(--wy-panel); box-shadow: 0 3px 16px #193a2408; }
   .rich-input-container:focus-within { border-color: var(--wy-accent); }
   .chat:not(.is-embedded) { padding: 0 0 20px; width: 100%; max-width: 100%; min-width: 0; background: var(--wy-page); }

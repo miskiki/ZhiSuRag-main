@@ -4,7 +4,7 @@
 
 **Goal:** Match the template's four-card starter-question layout while retaining agent-grounded content and existing chat behavior.
 
-**Architecture:** Keep the existing per-agent suggestion API. Request four questions, pass response data through a small tested cap helper, and derive a compact card icon/topic/explanation from each question's wording and source. Keep the original question as the clickable prompt and do not alter follow-up question cards.
+**Architecture:** Keep the existing per-agent suggestion API. Request four questions, pass response data through a small tested cap helper, and derive a compact card icon/topic from each question's wording and source. Keep the original question as the clickable prompt and do not alter follow-up question cards.
 
 **Tech Stack:** Vue 3, TypeScript, Less, Node test runner.
 
@@ -14,7 +14,7 @@
 
 - Starter question count is at most four.
 - Card text wraps within its card and never overflows horizontally.
-- Every card visibly includes an icon, short topic, explanation, and original sendable question.
+- Every card visibly includes an icon, short topic, and original sendable question.
 - Topic accents use restrained color, vector icons, and no shadows.
 - Card colors remain visually subdued.
 - Existing selected-agent content, refresh, and click-to-send behavior remain intact.
@@ -40,6 +40,9 @@
 - [x] Add the helper and use it in both views; request `limit: 4` while preserving selected-agent knowledge scopes.
 - [x] Change the starter skeleton to four cards and lay out starter cards in two columns, with one column on narrow screens.
 - [x] Allow long question text to wrap within the card and soften the card border/background/text colors.
-- [x] Render each card with an icon, short topic, explanation, and unchanged sendable question.
+- [x] Render each card with an icon, short topic, and unchanged sendable question.
 - [x] Run the focused test, full test suite, `npm run type-check`, and `npm run build` from `frontend`.
 - [x] Inspect the diff and commit using the repository's required versioned commit format.
+
+- [x] Apply final user refinement: plain SVG icon plus topic/question, no explanation/divider/badge/arrow; preserve muted accent surfaces in the platform stylesheet.
+- [x] Improve storage usage, recent-chat heading, breadcrumb, and document filename readability using existing semantic colors.
