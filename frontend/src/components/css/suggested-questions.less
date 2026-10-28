@@ -112,6 +112,7 @@
 
 .suggested-question-card {
     position: relative;
+    --starter-accent: var(--td-brand-color);
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -122,8 +123,8 @@
     box-sizing: border-box;
     padding: 13px 14px;
     border-radius: 9px;
-    border: 1px solid color-mix(in srgb, var(--td-component-stroke) 72%, transparent);
-    background: color-mix(in srgb, var(--td-bg-color-secondarycontainer) 48%, var(--td-bg-color-container));
+    border: 1px solid color-mix(in srgb, var(--starter-accent) 12%, var(--td-component-stroke));
+    background: color-mix(in srgb, var(--starter-accent) 3%, var(--td-bg-color-container));
     cursor: pointer;
     box-shadow: none;
     color: var(--td-text-color-secondary);
@@ -132,11 +133,14 @@
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 
     &:not(.sq-card-skeleton):hover {
-        .suggestion-chip-hover();
+        border-color: color-mix(in srgb, var(--starter-accent) 35%, var(--td-component-stroke));
+        background: color-mix(in srgb, var(--starter-accent) 5%, var(--td-bg-color-container));
+        box-shadow: none;
     }
 
     &:not(.sq-card-skeleton):active {
-        .suggestion-chip-active();
+        background: color-mix(in srgb, var(--starter-accent) 9%, var(--td-bg-color-container));
+        box-shadow: none;
     }
 
     &.sq-card-skeleton {
@@ -162,6 +166,19 @@
     }
 }
 
+.suggested-question-card.accent-teal {
+    --starter-accent: #4e9582;
+}
+.suggested-question-card.accent-blue {
+    --starter-accent: #6488b8;
+}
+.suggested-question-card.accent-amber {
+    --starter-accent: #aa8753;
+}
+.suggested-question-card.accent-violet {
+    --starter-accent: #8976ad;
+}
+
 .starter-question-card__heading {
     display: flex;
     align-items: flex-start;
@@ -177,8 +194,8 @@
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--td-bg-color-secondarycontainer) 72%, var(--td-bg-color-container));
-    color: var(--td-text-color-placeholder);
+    background: color-mix(in srgb, var(--starter-accent) 12%, var(--td-bg-color-container));
+    color: var(--starter-accent);
     font-size: 15px;
 }
 
@@ -228,7 +245,7 @@
 .starter-question-card__prompt > .t-icon {
     flex: 0 0 auto;
     margin-top: 2px;
-    color: var(--td-text-color-placeholder);
+    color: var(--starter-accent);
     font-size: 13px;
 }
 

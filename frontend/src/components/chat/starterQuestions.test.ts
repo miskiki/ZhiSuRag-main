@@ -23,7 +23,7 @@ test('keeps fewer than four starter questions unchanged', () => {
 
 test('builds a themed card while preserving its real question as the sendable prompt', () => {
   const item = {
-    question: '请分析这份报表里的主要指标和变化趋势。',
+    question: '请分析当前业务数据的整体情况。',
     source: 'document' as const,
   }
 
@@ -31,16 +31,37 @@ test('builds a themed card while preserving its real question as the sendable pr
     icon: 'chart-bar',
     title: '数据分析',
     description: '梳理指标变化，寻找值得关注的线索',
+    accent: 'teal',
     question: item.question,
+  })
+})
+
+test('uses question-specific topics and accents instead of one generic data-analysis label', () => {
+  const metricQuestion = 'Q3核心指标的变化趋势如何？'
+  const staffQuestion = '员工排班和考勤记录怎么查？'
+
+  assert.deepEqual(describeStarterQuestion({ question: metricQuestion, source: 'document' }), {
+    icon: 'chart-bar',
+    title: '指标趋势',
+    description: '看清关键指标变化与趋势线索',
+    accent: 'teal',
+    question: metricQuestion,
+  })
+  assert.deepEqual(describeStarterQuestion({ question: staffQuestion, source: 'faq' }), {
+    icon: 'calendar-1',
+    title: '员工考勤',
+    description: '聚焦排班、考勤等人员事务信息',
+    accent: 'blue',
+    question: staffQuestion,
   })
 })
 
 test('provides source-specific card details for every suggestion source', () => {
   const sources = [
-    { source: 'faq', icon: 'help-circle', title: '常见问题', description: '从已整理的问答内容中快速查找答案' },
-    { source: 'document', icon: 'book', title: '资料查阅', description: '从当前智能体可访问的文档中定位信息' },
-    { source: 'agent_config', icon: 'chat', title: '智能体专长', description: '围绕当前智能体的能力方向开始探索' },
-    { source: 'wiki', icon: 'book', title: '知识脉络', description: '沿当前知识主题梳理相关内容与关联' },
+    { source: 'faq', icon: 'help-circle', title: '常见问题', description: '从已整理的问答内容中快速查找答案', accent: 'violet' },
+    { source: 'document', icon: 'book', title: '资料查阅', description: '从当前智能体可访问的文档中定位信息', accent: 'amber' },
+    { source: 'agent_config', icon: 'chat', title: '智能体专长', description: '围绕当前智能体的能力方向开始探索', accent: 'blue' },
+    { source: 'wiki', icon: 'book', title: '知识脉络', description: '沿当前知识主题梳理相关内容与关联', accent: 'teal' },
   ] as const
 
   for (const source of sources) {
@@ -49,6 +70,7 @@ test('provides source-specific card details for every suggestion source', () => 
       icon: source.icon,
       title: source.title,
       description: source.description,
+      accent: source.accent,
       question,
     })
   }
@@ -66,6 +88,7 @@ test('both new-chat entry points request four agent-grounded starter questions',
     assert.match(view, /\{\{ card\.question \}\}/)
     assert.match(view, /class="starter-question-card__heading"/)
     assert.match(view, /class="starter-question-card__prompt"/)
+    assert.match(view, /accent-' \+ card\.accent/)
   }
 })
 
@@ -75,4 +98,9 @@ test('starter cards use a quiet two-column layout and wrap long question text', 
   assert.match(starterStyles, /white-space: normal/)
   assert.match(starterStyles, /color: var\(--td-text-color-secondary\)/)
   assert.match(starterStyles, /@media \(max-width: 600px\)/)
+  assert.match(starterStyles, /\.accent-teal/)
+  assert.match(starterStyles, /\.accent-amber/)
+  assert.match(starterStyles, /\.accent-blue/)
+  assert.match(starterStyles, /\.accent-violet/)
+  assert.match(starterStyles, /box-shadow: none/)
 })

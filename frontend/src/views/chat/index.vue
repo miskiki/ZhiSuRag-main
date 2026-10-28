@@ -56,7 +56,8 @@
                             </div>
                             <div class="suggested-questions-grid">
                                 <button v-for="card in starterQuestionCards" :key="card.question" type="button"
-                                    class="suggested-question-card" @click="handleSuggestedQuestionClick(card.question)">
+                                    class="suggested-question-card" :class="'accent-' + card.accent"
+                                    @click="handleSuggestedQuestionClick(card.question)">
                                     <span class="starter-question-card__heading">
                                         <span class="starter-question-card__icon"><t-icon :name="card.icon" /></span>
                                         <span class="starter-question-card__copy">

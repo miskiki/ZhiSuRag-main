@@ -36,7 +36,8 @@
                         </div>
                         <div class="suggested-questions-grid">
                             <button v-for="(card, index) in starterQuestionCards" :key="card.question" type="button"
-                                class="suggested-question-card" :class="{ 'sq-card-visible': sqCardsRevealed }"
+                                class="suggested-question-card"
+                                :class="['accent-' + card.accent, { 'sq-card-visible': sqCardsRevealed }]"
                                 :style="{ transitionDelay: sqCardsRevealed ? `${index * 50}ms` : '0ms' }"
                                 @click="handleSuggestedQuestionClick(card.question)">
                                 <span class="starter-question-card__heading">

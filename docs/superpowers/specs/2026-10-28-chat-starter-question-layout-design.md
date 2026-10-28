@@ -11,12 +11,13 @@ Make the new-chat starter questions easier to scan while keeping the suggestions
 - Give every card an icon, a short topic, a brief explanation, and the original sendable suggestion question.
 - Derive the topic and explanation from the suggestion's wording and source; never replace or rewrite the actual question.
 - Use quiet colors that do not compete with the composer or conversation.
+- Use a restrained topic accent palette with vector icons and no card shadows.
 - Preserve the current suggestion endpoint, agent selection, refresh, and click-to-send behavior.
 - Do not change post-answer follow-up suggestions.
 
 ## Approach
 
-Request four suggestions from the existing agent endpoint and enforce the same cap in both starter views. Derive a compact icon, topic, and explanation from each suggestion's wording and source while retaining its original question as the clickable prompt. Update the shared styles to use a two-column card grid, wrapping text, and subdued surfaces. Preserve responsive layout by collapsing to one column on narrow screens.
+Request four suggestions from the existing agent endpoint and enforce the same cap in both starter views. Derive a compact icon, topic, and explanation from each suggestion's wording and source while retaining its original question as the clickable prompt. Use soft teal, blue, amber, and violet accents by topic, keep the cards flat without shadows, and preserve responsive layout by collapsing to one column on narrow screens.
 
 ## Verification
 

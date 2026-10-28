@@ -15,6 +15,7 @@
 - Starter question count is at most four.
 - Card text wraps within its card and never overflows horizontally.
 - Every card visibly includes an icon, short topic, explanation, and original sendable question.
+- Topic accents use restrained color, vector icons, and no shadows.
 - Card colors remain visually subdued.
 - Existing selected-agent content, refresh, and click-to-send behavior remain intact.
 - Follow-up suggestions are outside scope.
