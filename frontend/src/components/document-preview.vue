@@ -1,6 +1,8 @@
 // @ts-nocheck
 <script setup lang="ts">
 import { ref, shallowRef, watch, onUnmounted, nextTick, defineAsyncComponent } from 'vue';
+import { EXCEL_PREVIEW_ROWS, EXCEL_PREVIEW_COLUMNS, type ExcelPreviewPage } from '@/utils/excelPreviewTypes';
+import { slicePreviewText } from '@/utils/attachmentPreview';
 import { previewKnowledgeFile } from '@/api/knowledge-base/index';
 import { previewTemporaryAttachment } from '@/api/chat/temporary-attachments';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -31,6 +33,8 @@ const error = ref('');
 const previewType = ref<'pdf' | 'docx' | 'image' | 'excel' | 'text' | 'markdown' | 'pptx' | 'audio' | 'unsupported'>('unsupported');
 const blobUrl = ref('');
 const textContent = ref('');
+const textPage = ref(1);
+const TEXT_PREVIEW_CHARACTERS = 50000;
 const highlightedCode = ref('');
 const markdownHtml = ref('');
 const excelHtml = ref('');
@@ -39,6 +43,58 @@ const docxContainer = ref<HTMLElement | null>(null);
 const imageNaturalWidth = ref(0);
 const imageNaturalHeight = ref(0);
 let loadedForId = '';
+let previewGeneration = 0;
+let downloadController: AbortController | null = null;
+let excelWorker: Worker | null = null;
+let excelRequestId = 0;
+const excelPending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
+const excelSheets = ref<string[]>([]);
+const excelSheet = ref(0);
+const excelPage = ref<ExcelPreviewPage | null>(null);
+const excelPageLoading = ref(false);
+let excelPageGeneration = 0;
+const isCurrentPreview = (generation: number) => generation === previewGeneration && props.active;
+
+function stopExcelWorker() {
+  excelPageGeneration++;
+  excelWorker?.terminate();
+  excelWorker = null;
+  for (const pending of excelPending.values()) pending.reject(new DOMException('Preview cancelled', 'AbortError'));
+  excelPending.clear();
+  excelPageLoading.value = false;
+}
+
+function requestExcelPage(message: Record<string, unknown>, bytes?: ArrayBuffer): Promise<any> {
+  if (!excelWorker) return Promise.reject(new Error('Preview worker is not active'));
+  const id = ++excelRequestId;
+  return new Promise((resolve, reject) => {
+    excelPending.set(id, { resolve, reject });
+    excelWorker!.postMessage({ ...message, id }, bytes ? [bytes] : []);
+  });
+}
+
+async function changeExcelPage(sheet: number, rowPage = 1, columnPage = 1) {
+  const generation = ++excelPageGeneration;
+  excelPageLoading.value = true;
+  try {
+    const result = await requestExcelPage({ type: 'page', sheet, rowPage, columnPage });
+    if (generation !== excelPageGeneration || !props.active) return;
+    excelSheet.value = sheet;
+    excelPage.value = result.page;
+    excelHtml.value = sanitizeHTML(result.page.html);
+  } catch (err: any) {
+    if (generation === excelPageGeneration && err?.name !== 'AbortError') error.value = err?.message || t('preview.loadFailed');
+  } finally {
+    if (generation === excelPageGeneration) excelPageLoading.value = false;
+  }
+}
+
+function onExcelSheetChange(value: unknown) { void changeExcelPage(Number(value)); }
+function onExcelRowPageChange(page: number) {
+  if (excelPage.value) void changeExcelPage(excelSheet.value, page, excelPage.value.columnPage);
+}
+function onTextPageChange(page: number) { textPage.value = page; renderTextPage(props.fileType); }
+
 
 const isFullscreen = ref(false);
 
@@ -119,8 +175,9 @@ const preprocessMathDelimiters = (rawText: string): string => {
     .replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');
 };
 
-async function renderDocx(blob: Blob) {
+async function renderDocx(blob: Blob, generation: number) {
   const { renderAsync } = await import('docx-preview');
+  if (!isCurrentPreview(generation)) return;
   if (docxContainer.value) {
     docxContainer.value.innerHTML = '';
     await renderAsync(blob, docxContainer.value, undefined, {
@@ -138,79 +195,50 @@ async function renderDocx(blob: Blob) {
   }
 }
 
-function isValidUTF8(bytes: Uint8Array): boolean {
-  for (let i = 0; i < bytes.length;) {
-    const b = bytes[i];
-    let remaining = 0;
-    if (b <= 0x7F) { remaining = 0; }
-    else if ((b & 0xE0) === 0xC0) { remaining = 1; }
-    else if ((b & 0xF0) === 0xE0) { remaining = 2; }
-    else if ((b & 0xF8) === 0xF0) { remaining = 3; }
-    else { return false; }
-    if (i + remaining >= bytes.length) return false;
-    for (let j = 1; j <= remaining; j++) {
-      if ((bytes[i + j] & 0xC0) !== 0x80) return false;
-    }
-    i += 1 + remaining;
-  }
-  return true;
+async function renderExcel(blob: Blob, fileType: string, generation: number) {
+  const bytes = await blob.arrayBuffer();
+  if (!isCurrentPreview(generation)) return;
+  excelWorker = new Worker(new URL('../workers/excel-preview.worker.ts', import.meta.url), { type: 'module' });
+  excelWorker.onmessage = ({ data }) => {
+    const pending = excelPending.get(data.id);
+    if (!pending) return;
+    excelPending.delete(data.id);
+    if (data.error) pending.reject(new Error(data.error)); else pending.resolve(data);
+  };
+  excelWorker.onerror = (event) => {
+    for (const pending of excelPending.values()) pending.reject(new Error(event.message || t('preview.loadFailed')));
+    excelPending.clear();
+  };
+  const result = await requestExcelPage({ type: 'load', bytes, fileType }, bytes);
+  if (!isCurrentPreview(generation)) return;
+  excelSheets.value = result.sheets;
+  excelSheet.value = 0;
+  excelPage.value = result.page;
+  excelHtml.value = sanitizeHTML(result.page.html);
 }
 
-function decodeCSVBlob(arrayBuffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(arrayBuffer);
-  if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
-    return new TextDecoder('utf-8').decode(bytes);
-  }
-  if (isValidUTF8(bytes)) {
-    return new TextDecoder('utf-8').decode(bytes);
-  }
-  return new TextDecoder('gbk').decode(bytes);
-}
-
-async function renderExcel(blob: Blob, fileType?: string) {
-  const XLSX = await import('xlsx');
-  const arrayBuffer = await blob.arrayBuffer();
-
-  let workbook;
-  if (fileType?.toLowerCase() === 'csv') {
-    const csvText = decodeCSVBlob(arrayBuffer);
-    workbook = XLSX.read(csvText, { type: 'string' });
-  } else {
-    workbook = XLSX.read(arrayBuffer, { type: 'array' });
-  }
-
-  let html = '';
-  workbook.SheetNames.forEach((name, sheetIdx) => {
-    const sheet = workbook.Sheets[name];
-    const sheetHtml = XLSX.utils.sheet_to_html(sheet, { id: `sheet-${sheetIdx}` });
-    html += `<div class="excel-sheet">`;
-    if (workbook.SheetNames.length > 1) {
-      html += `<div class="excel-sheet-name">${name}</div>`;
-    }
-    html += sheetHtml;
-    html += `</div>`;
-  });
-  excelHtml.value = sanitizeHTML(html);
-}
-
-async function renderText(blob: Blob, fileType: string) {
-  const text = await blob.text();
-  textContent.value = text;
-
+function renderTextPage(fileType: string) {
+  const text = slicePreviewText(textContent.value, textPage.value, TEXT_PREVIEW_CHARACTERS);
   const lang = getHighlightLang(fileType);
-  if (lang && hljs.getLanguage(lang)) {
-    try {
-      highlightedCode.value = hljs.highlight(text, { language: lang }).value;
-      return;
-    } catch { /* fallthrough */ }
+  if (text.length <= 20000 && lang && hljs.getLanguage(lang)) {
+    try { highlightedCode.value = hljs.highlight(text, { language: lang }).value; return; }
+    catch { /* display source safely */ }
   }
-  const auto = hljs.highlightAuto(text);
-  highlightedCode.value = auto.value;
+  highlightedCode.value = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-async function renderMarkdown(blob: Blob) {
+async function renderText(blob: Blob, fileType: string, generation: number) {
+  const text = await blob.text();
+  if (!isCurrentPreview(generation)) return;
+  textContent.value = text;
+  textPage.value = 1;
+  renderTextPage(fileType);
+}
+
+async function renderMarkdown(blob: Blob, generation: number) {
   const { marked } = await import('marked');
   const text = await blob.text();
+  if (!isCurrentPreview(generation)) return;
 
   // 校验文本内容是否有效
   if (!text || typeof text !== 'string') {
@@ -259,12 +287,12 @@ function getPreviewSourceKey(): string {
   return '';
 }
 
-async function fetchPreviewBlob(): Promise<Blob> {
+async function fetchPreviewBlob(signal: AbortSignal): Promise<Blob> {
   if (props.knowledgeId) {
-    return previewKnowledgeFile(props.knowledgeId);
+    return previewKnowledgeFile(props.knowledgeId, signal);
   }
   if (props.sessionId && props.attachmentId) {
-    return previewTemporaryAttachment(props.sessionId, props.attachmentId);
+    return previewTemporaryAttachment(props.sessionId, props.attachmentId, signal);
   }
   throw new Error('Missing preview source');
 }
@@ -272,10 +300,12 @@ async function fetchPreviewBlob(): Promise<Blob> {
 async function loadPreview() {
   const sourceKey = getPreviewSourceKey();
   const ft = props.fileType;
-  if (!sourceKey || !ft) return;
+  if (!props.active || !sourceKey || !ft) return;
   if (loadedForId === sourceKey) return;
 
   cleanup();
+  const generation = previewGeneration;
+  downloadController = new AbortController();
   loading.value = true;
   error.value = '';
   previewType.value = resolvePreviewType(ft);
@@ -286,12 +316,14 @@ async function loadPreview() {
   }
 
   try {
-    const rawBlob = await fetchPreviewBlob();
+    const rawBlob = await fetchPreviewBlob(downloadController.signal);
+    if (!isCurrentPreview(generation)) return;
     const blob = ensureBlobType(rawBlob, ft);
     loadedForId = sourceKey;
 
     loading.value = false;
     await nextTick();
+    if (!isCurrentPreview(generation)) return;
 
     switch (previewType.value) {
       case 'pdf': {
@@ -303,23 +335,25 @@ async function loadPreview() {
         break;
       }
       case 'docx': {
-        await renderDocx(blob);
+        await renderDocx(blob, generation);
         break;
       }
       case 'excel': {
-        await renderExcel(blob, ft);
+        loading.value = true;
+        await renderExcel(blob, ft, generation);
         break;
       }
       case 'text': {
-        await renderText(blob, ft);
+        await renderText(blob, ft, generation);
         break;
       }
       case 'markdown': {
-        await renderMarkdown(blob);
+        await renderMarkdown(blob, generation);
         break;
       }
       case 'pptx': {
-        pptxData.value = await blob.arrayBuffer();
+        const data = await blob.arrayBuffer();
+        if (isCurrentPreview(generation)) pptxData.value = data;
         break;
       }
       case 'audio': {
@@ -328,14 +362,22 @@ async function loadPreview() {
       }
     }
   } catch (err: any) {
+    if (!isCurrentPreview(generation) || err?.name === 'AbortError') return;
     console.error('Document preview failed:', err);
     error.value = err?.message || t('preview.loadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrentPreview(generation)) loading.value = false;
   }
 }
 
 function cleanup() {
+  previewGeneration++;
+  downloadController?.abort();
+  downloadController = null;
+  stopExcelWorker();
+  excelSheets.value = [];
+  excelPage.value = null;
+  loading.value = false;
   if (blobUrl.value) {
     URL.revokeObjectURL(blobUrl.value);
     blobUrl.value = '';
@@ -354,10 +396,12 @@ function cleanup() {
 }
 
 watch(
-  () => [props.active, props.knowledgeId, props.sessionId, props.attachmentId],
+  () => [props.active, props.knowledgeId, props.sessionId, props.attachmentId, props.fileType],
   ([active]) => {
     if (active && getPreviewSourceKey()) {
       loadPreview();
+    } else {
+      cleanup();
     }
   },
   { immediate: true }
@@ -430,8 +474,17 @@ onUnmounted(() => {
     </div>
 
     <!-- Excel -->
-    <div v-else-if="previewType === 'excel' && excelHtml" class="preview-excel">
-      <div class="excel-container" v-html="excelHtml" />
+    <div v-else-if="previewType === 'excel' && excelPage" class="preview-excel">
+      <div class="excel-preview-controls">
+        <t-select :value="excelSheet" :options="excelSheets.map((label, value) => ({ label, value }))" :aria-label="$t('preview.sheet')"
+          :disabled="excelPageLoading" @change="onExcelSheetChange" />
+        <span v-if="excelPage">{{ $t('preview.columnsRange', { start: excelPage.columns ? (excelPage.columnPage - 1) * EXCEL_PREVIEW_COLUMNS + 1 : 0, end: Math.min(excelPage.columnPage * EXCEL_PREVIEW_COLUMNS, excelPage.columns), total: excelPage.columns }) }}</span>
+        <t-button size="small" :disabled="excelPageLoading || !excelPage || excelPage.columnPage <= 1" @click="changeExcelPage(excelSheet, excelPage.rowPage, excelPage.columnPage - 1)">{{ $t('preview.previousColumns') }}</t-button>
+        <t-button size="small" :disabled="excelPageLoading || !excelPage || excelPage.columnPage * EXCEL_PREVIEW_COLUMNS >= excelPage.columns" @click="changeExcelPage(excelSheet, excelPage.rowPage, excelPage.columnPage + 1)">{{ $t('preview.nextColumns') }}</t-button>
+      </div>
+      <t-loading :loading="excelPageLoading"><div class="excel-container" v-html="excelHtml" /></t-loading>
+      <t-pagination v-if="excelPage && excelPage.rows > EXCEL_PREVIEW_ROWS" :current="excelPage.rowPage" :total="excelPage.rows" :page-size="EXCEL_PREVIEW_ROWS" :show-page-size="false" :disabled="excelPageLoading"
+        @current-change="onExcelRowPageChange" />
     </div>
 
     <!-- Markdown -->
@@ -442,6 +495,8 @@ onUnmounted(() => {
     <!-- Text / Code -->
     <div v-else-if="previewType === 'text' && highlightedCode" class="preview-text">
       <pre class="code-preview"><code class="hljs" v-html="highlightedCode"></code></pre>
+      <t-pagination v-if="textContent.length > TEXT_PREVIEW_CHARACTERS" :current="textPage" :total="textContent.length" :page-size="TEXT_PREVIEW_CHARACTERS" :show-page-size="false"
+        @current-change="onTextPageChange" />
     </div>
 
     <!-- Audio -->
@@ -995,4 +1050,9 @@ html[theme-mode="dark"] {
     background-color: #67060c;
   }
 }
+</style>
+
+<style scoped>
+.excel-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.excel-preview-controls :deep(.t-select__wrap) { width: 200px; max-width: 100%; }
 </style>

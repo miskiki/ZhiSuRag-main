@@ -5338,6 +5338,11 @@
     }
   },
   preview: {
+    sheet: 'Worksheet',
+    columnsRange: 'Columns {start}–{end} of {total}',
+    previousColumns: 'Previous columns',
+    nextColumns: 'Next columns',
+
     tab: 'Preview',
     loading: 'Loading document preview...',
     loadFailed: 'Failed to load document preview',

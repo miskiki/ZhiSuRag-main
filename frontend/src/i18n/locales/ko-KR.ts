@@ -1603,6 +1603,11 @@
     }
   },
   preview: {
+    sheet: '워크시트',
+    columnsRange: '열 {start}–{end} / {total}',
+    previousColumns: '이전 열',
+    nextColumns: '다음 열',
+
     tab: '미리보기',
     loading: '문서 미리보기 로딩 중...',
     loadFailed: '문서 미리보기 로드 실패',

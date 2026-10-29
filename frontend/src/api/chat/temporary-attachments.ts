@@ -48,8 +48,8 @@ export function getTemporaryAttachment(sessionId: string, attachmentId: string):
   return get(`/api/v1/sessions/${sessionId}/attachments/${attachmentId}`);
 }
 
-export function previewTemporaryAttachment(sessionId: string, attachmentId: string): Promise<Blob> {
-  return getDown(`/api/v1/sessions/${sessionId}/attachments/${attachmentId}/preview`);
+export function previewTemporaryAttachment(sessionId: string, attachmentId: string, signal?: AbortSignal): Promise<Blob> {
+  return getDown(`/api/v1/sessions/${sessionId}/attachments/${attachmentId}/preview`, { signal });
 }
 
 export function deleteTemporaryAttachment(sessionId: string, attachmentId: string): Promise<void> {

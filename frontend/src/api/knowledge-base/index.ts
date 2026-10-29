@@ -337,12 +337,12 @@ export function renameKnowledgeFolder(kbId: string, from: string, to: string) {
   return put(`/api/v1/knowledge-bases/${kbId}/knowledge/folders`, { from, to });
 }
 
-export function getKnowledgeDetails(id: string, options?: { agent_id?: string; agent_source_tenant_id?: string }) {
+export function getKnowledgeDetails(id: string, options?: { agent_id?: string; agent_source_tenant_id?: string }, signal?: AbortSignal) {
   const query = new URLSearchParams();
   if (options?.agent_id) query.set('agent_id', options.agent_id);
   if (options?.agent_source_tenant_id) query.set('agent_source_tenant_id', options.agent_source_tenant_id);
   const qs = query.toString();
-  return get(qs ? `/api/v1/knowledge/${id}?${qs}` : `/api/v1/knowledge/${id}`);
+  return get(qs ? `/api/v1/knowledge/${id}?${qs}` : `/api/v1/knowledge/${id}`, { signal });
 }
 
 export function updateManualKnowledge(
@@ -360,9 +360,9 @@ export function cancelKnowledgeParse(id: string) {
   return post(`/api/v1/knowledge/${id}/cancel-parse`);
 }
 
-export function getKnowledgeSpans(id: string, attempt?: number) {
+export function getKnowledgeSpans(id: string, attempt?: number, signal?: AbortSignal) {
   const qs = attempt ? `?attempt=${attempt}` : '';
-  return get(`/api/v1/knowledge/${id}/spans${qs}`);
+  return get(`/api/v1/knowledge/${id}/spans${qs}`, { signal });
 }
 
 export function delKnowledgeDetails(id: string) {
@@ -378,8 +378,8 @@ export function downKnowledgeDetails(id: string) {
   return getDown(`/api/v1/knowledge/${id}/download`);
 }
 
-export function previewKnowledgeFile(id: string) {
-  return getDown(`/api/v1/knowledge/${id}/preview`);
+export function previewKnowledgeFile(id: string, signal?: AbortSignal) {
+  return getDown(`/api/v1/knowledge/${id}/preview`, { signal });
 }
 
 /** @param idsQueryString - query string with ids (e.g. ids=xxx&ids=yyy) */
@@ -393,8 +393,8 @@ export function batchQueryKnowledge(idsQueryString: string, kbId?: string, agent
 
 export const KNOWLEDGE_CHUNK_PAGE_SIZE = 25;
 
-export function getKnowledgeDetailsCon(id: string, page: number) {
-  return get(`/api/v1/chunks/${id}?page=${page}&page_size=${KNOWLEDGE_CHUNK_PAGE_SIZE}`);
+export function getKnowledgeDetailsCon(id: string, page: number, signal?: AbortSignal) {
+  return get(`/api/v1/chunks/${id}?page=${page}&page_size=${KNOWLEDGE_CHUNK_PAGE_SIZE}`, { signal });
 }
 
 export interface ChunkEditPayload {

@@ -2,10 +2,12 @@
 import { ref, reactive, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
+import { createLatestTask } from '@/utils/latestTask'
 import { copyWithToast } from '@/utils/clipboard'
 import { getKnowledgeSpans, reparseKnowledge, cancelKnowledgeParse, getKnowledgeDetails } from '@/api/knowledge-base/index'
 import {
   groupPostprocessGraphSpans,
+  expandTimelineStages,
   knowledgeSpansPayloadHasTrace,
   summarizePostprocessTasks,
   type KnowledgeTraceNode,
@@ -145,6 +147,9 @@ let unmounted = false
 // network black hole), the worst case is one stuck request blocking
 // retries until axios timeout (30s); the loop itself stays alive.
 let fetchInFlight = false
+const traceTask = createLatestTask()
+const overridesTask = createLatestTask()
+const historyTasks = new Map<number, AbortController>()
 
 const stages = computed<SpanNode[]>(() => {
   const trace = data.value?.trace
@@ -338,44 +343,23 @@ function shouldPollNow(): boolean {
 }
 
 async function fetchSpans(opts: { manual?: boolean } = {}) {
-  if (!props.knowledgeId) return
+  if (!props.knowledgeId || unmounted) return
   if (fetchInFlight) return
   fetchInFlight = true
+  const request = traceTask.begin()
   if (opts.manual) refreshing.value = true
   if (!data.value) loading.value = true
   let attemptOk = false
   try {
-    const res: any = await getKnowledgeSpans(props.knowledgeId, selectedAttempt.value)
+    const res: any = await getKnowledgeSpans(props.knowledgeId, selectedAttempt.value, request.signal)
+    if (!request.isCurrent() || unmounted) return
     if (res?.success && res.data) {
       data.value = res.data as SpansResponse
       attemptOk = true
       if (selectedAttempt.value === undefined) {
         selectedAttempt.value = data.value.attempt
       }
-      // Auto-expand rule, applied on EVERY fetch and walked over
-      // EVERY level of the tree (stage + subspan + sub-subspan, …):
-      //   - Row has children + user hasn't toggled it → expand
-      //   - Row has no children → leave whatever state it was in
-      //   - User has toggled the row (either direction) → don't touch
-      // Walking the full depth (not just stages) is what makes deep
-      // subspans like postprocess.wiki — whose own children like
-      // postprocess.wiki.extract / .summary / .classify / .page[*]
-      // appear later in the run — surface automatically. Without this
-      // the user would click the chevron on postprocess.wiki and see
-      // nothing change, because the row would default to collapsed
-      // and the auto-expand pass would skip it.
-      const expanded = new Set(expandedRows.value)
-      expanded.add('__root__')
-      const autoExpand = (n: SpanNode) => {
-        const key = n.span_id || `stage:${n.name}`
-        const kids = n.children || []
-        if (kids.length > 0 && !userToggledRows.value.has(key)) {
-          expanded.add(key)
-        }
-        for (const c of kids) autoExpand(c)
-      }
-      for (const stage of data.value.trace?.children || []) autoExpand(stage)
-      expandedRows.value = expanded
+      expandedRows.value = expandTimelineStages(data.value.trace?.children || [], expandedRows.value, userToggledRows.value)
       const latestAttempt = data.value.latest_attempt || data.value.attempt || 0
       const tabStatus = resolveTimelineHeaderStatus({
         parseStatus: data.value.parse_status,
@@ -391,23 +375,26 @@ async function fetchSpans(opts: { manual?: boolean } = {}) {
   } catch (e) {
     // Surface the error in the console — silent failures here is
     // exactly what hid the polling-stalled bug from us before.
+    if (!request.isCurrent() || unmounted) return
     console.warn('[KnowledgeTimeline] fetchSpans failed', e)
     emit('update:hasSpans', false)
   } finally {
-    // Track every attempt, not just successful ones — otherwise a
-    // failing endpoint would leave "更新于 X 秒前" frozen forever while
-    // the spinner spins. Pair with failedAttempts to render a "fetch
-    // failed" hint when consecutive errors pile up.
-    lastFetchedAt.value = Date.now()
-    lastFetchOk.value = attemptOk
-    if (attemptOk) {
-      failedAttempts.value = 0
-    } else {
-      failedAttempts.value += 1
+    if (request.isCurrent() && !unmounted) {
+      // Track every attempt, not just successful ones — otherwise a
+      // failing endpoint would leave "更新于 X 秒前" frozen forever while
+      // the spinner spins. Pair with failedAttempts to render a "fetch
+      // failed" hint when consecutive errors pile up.
+      lastFetchedAt.value = Date.now()
+      lastFetchOk.value = attemptOk
+      if (attemptOk) {
+        failedAttempts.value = 0
+      } else {
+        failedAttempts.value += 1
+      }
+      loading.value = false
+      refreshing.value = false
+      fetchInFlight = false
     }
-    loading.value = false
-    refreshing.value = false
-    fetchInFlight = false
   }
 }
 
@@ -415,9 +402,12 @@ function ensureAttemptStatuses() {
   const latest = data.value?.latest_attempt || 0
   if (latest <= 1) return
   for (let n = 1; n <= latest; n++) {
-    if (attemptStatuses.has(n)) continue
-    getKnowledgeSpans(props.knowledgeId, n)
+    if (attemptStatuses.has(n) || historyTasks.has(n)) continue
+    const controller = new AbortController()
+    historyTasks.set(n, controller)
+    getKnowledgeSpans(props.knowledgeId, n, controller.signal)
       .then((res: any) => {
+        if (controller.signal.aborted || unmounted) return
         if (res?.success && res.data?.trace) {
           attemptStatuses.set(n, resolveTimelineHeaderStatus({
             parseStatus: res.data.parse_status,
@@ -427,6 +417,7 @@ function ensureAttemptStatuses() {
         }
       })
       .catch(() => { })
+      .finally(() => { if (historyTasks.get(n) === controller) historyTasks.delete(n) })
   }
 }
 
@@ -501,6 +492,8 @@ async function onCancelParseConfirm() {
 
 function onAttemptChange(n: number) {
   if (Number.isNaN(n)) return
+  traceTask.cancel()
+  fetchInFlight = false
   selectedAttempt.value = n
   selectedSpanId.value = null
   // New attempt: forget per-row user choices so the auto-expand
@@ -513,6 +506,11 @@ function onAttemptChange(n: number) {
 watch(
   () => props.knowledgeId,
   () => {
+    traceTask.cancel()
+    overridesTask.cancel()
+    for (const controller of historyTasks.values()) controller.abort()
+    historyTasks.clear()
+    fetchInFlight = false
     selectedAttempt.value = undefined
     data.value = null
     processOverrides.value = null
@@ -534,8 +532,10 @@ function onKeydown(ev: KeyboardEvent) {
 
 async function fetchProcessOverrides() {
   if (props.compact || !props.knowledgeId) return
+  const request = overridesTask.begin()
   try {
-    const res: any = await getKnowledgeDetails(props.knowledgeId)
+    const res: any = await getKnowledgeDetails(props.knowledgeId, undefined, request.signal)
+    if (!request.isCurrent() || unmounted) return
     if (res?.success && res.data) {
       processOverrides.value = res.data.metadata?.process_overrides ?? null
       currentKnowledgeFileType.value = normalizeFileType(
@@ -543,6 +543,7 @@ async function fetchProcessOverrides() {
       )
     }
   } catch {
+    if (!request.isCurrent() || unmounted) return
     processOverrides.value = null
     currentKnowledgeFileType.value = ''
   }
@@ -572,6 +573,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  traceTask.cancel()
+  overridesTask.cancel()
+  for (const controller of historyTasks.values()) controller.abort()
+  historyTasks.clear()
   if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null

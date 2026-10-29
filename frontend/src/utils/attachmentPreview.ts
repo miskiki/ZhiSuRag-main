@@ -17,6 +17,15 @@ export type ChatAttachmentLike = {
   file_type?: string;
 };
 
+/** Preserve surrogate pairs when bounding the text shown by a preview page. */
+export function slicePreviewText(text: string, page: number, pageSize: number): string {
+  const boundary = (offset: number) => {
+    const code = text.charCodeAt(offset);
+    return offset > 0 && code >= 0xdc00 && code <= 0xdfff ? offset - 1 : offset;
+  };
+  return text.slice(boundary((page - 1) * pageSize), boundary(page * pageSize));
+}
+
 export function resolveAttachmentFileType(fileName?: string, fileType?: string): string {
   const normalizedType = String(fileType || '')
     .trim()

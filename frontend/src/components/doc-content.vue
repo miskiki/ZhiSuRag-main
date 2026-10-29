@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // @ts-nocheck
+import { useRoute } from 'vue-router';
+import { createLatestTask } from '@/utils/latestTask';
 import { marked } from "marked";
 import markedKatex from 'marked-katex-extension';
 import 'katex/dist/katex.min.css';
@@ -28,6 +30,7 @@ import { resolveKnowledgeDownloadFileName } from '@/views/knowledge/knowledgeDow
 
 const { t } = useI18n();
 const authStore = useAuthStore();
+const detailRoute = useRoute();
 
 // canDeleteGeneratedQuestion 对应后端 DELETE /chunks/by-id/:id/questions
 // 的 OwnedChunkKBOrAdminFromChunkID 守卫——KB 创建者或空间 Admin+
@@ -650,6 +653,7 @@ watch(() => props.details?.chunkLoading, (val) => {
   }
 });
 onUnmounted(() => {
+  audioTask.cancel();
   stopSummaryStatusPolling();
   window.removeEventListener('resize', onTraceDrawerWindowResize);
   cleanupTraceDrawerResize();
@@ -759,13 +763,15 @@ const canPreview = (): boolean => {
 };
 
 // 当文档详情加载完成时，file 类型自动切换到「预览」；音频类型使用 merged + 播放器
-watch(() => props.details?.id, (newId) => {
+watch(() => [props.details?.id, props.visible, props.details?.file_type], ([newId]) => {
+  audioTask.cancel();
+  audioLoading.value = false;
   // 清理旧音频
   if (audioBlobUrl.value) {
     URL.revokeObjectURL(audioBlobUrl.value);
     audioBlobUrl.value = '';
   }
-  if (!newId) return;
+  if (!newId || !props.visible) return;
   if (isAudioFile(props.details?.file_type)) {
     viewMode.value = 'merged'; // 音频默认全文视图，播放器已内嵌
     loadAudioPreview();
@@ -795,21 +801,27 @@ const isAudioFile = (fileType?: string): boolean => {
 };
 const audioBlobUrl = ref('');
 const audioLoading = ref(false);
+const audioTask = createLatestTask();
 
 const loadAudioPreview = async () => {
-  if (!props.details?.id || audioBlobUrl.value) return;
+  if (!props.visible || !props.details?.id || audioBlobUrl.value) return;
+  const request = audioTask.begin();
   audioLoading.value = true;
   try {
-    const blob = await previewKnowledgeFile(props.details.id);
+    const blob = await previewKnowledgeFile(props.details.id, request.signal);
+    if (!request.isCurrent() || !props.visible) return;
     audioBlobUrl.value = URL.createObjectURL(blob);
   } catch (err) {
+    if (!request.isCurrent()) return;
     console.error('Audio preview load failed:', err);
   } finally {
-    audioLoading.value = false;
+    if (request.isCurrent()) audioLoading.value = false;
   }
 };
 const runMarkdownPostRenderPipeline = async () => {
+  if (!props.visible || viewMode.value === 'preview') return;
   await nextTick();
+  if (!props.visible) return;
   const renderRoot = getMarkdownRenderRoot();
   if (!renderRoot) {
     return;
@@ -950,12 +962,17 @@ const processMarkdown = (markdownText) => {
 
   return result;
 };
+const mergedHtml = computed(() => props.visible && viewMode.value === 'merged' ? processMarkdown(mergedContent.value) : '');
+
 const handleClose = () => {
+  closeTimeline();
   emit("closeDoc", false);
   const scrollEl = document.querySelector('.doc-main-drawer .t-drawer__body') as HTMLElement | null;
   if (scrollEl) scrollEl.scrollTop = 0;
   viewMode.value = 'merged';
 };
+
+watch(() => detailRoute.fullPath, () => { if (props.visible || timelineDrawerVisible.value) handleClose(); });
 
 // 获取显示标题
 const getDisplayTitle = () => {
@@ -1588,7 +1605,7 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
         <div class="doc-drawer-resize-line" />
       </div>
     </teleport>
-    <t-drawer :visible="visible" :zIndex="2000" :size="`${mainDrawerWidth}px`" attach="body" :closeBtn="true"
+    <t-drawer :visible="visible" :show-overlay="false" :prevent-scroll-through="false" :zIndex="2000" :size="`${mainDrawerWidth}px`" attach="body" :closeBtn="true"
       :footer="false" :class="['doc-main-drawer', { 'doc-main-drawer--resizing': mainDrawerResizing }]"
       @close="handleClose">
       <template #header>
@@ -1621,7 +1638,7 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
            link's status dot / duration stays live even before the user
            opens the secondary drawer. -->
       <div class="kp-trigger-shadow" aria-hidden="true">
-        <KnowledgeProcessingTimeline v-if="details.id" :knowledge-id="details.id" :parse-status="details.parse_status"
+        <KnowledgeProcessingTimeline v-if="details.id && visible && !timelineDrawerVisible" :knowledge-id="details.id" :parse-status="details.parse_status"
           :compact="true" :grace-poll="false" @update:has-spans="hasTimelineSpans = $event"
           @update:summary="timelineSummary = $event" />
       </div>
@@ -1636,16 +1653,17 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
         </div>
       </teleport>
       <t-drawer :visible="timelineDrawerVisible" :zIndex="2100" :size="`${timelineDrawerWidth}px`" attach="body"
-        :closeBtn="false" :footer="false" :header="false" :showOverlay="true" :closeOnOverlayClick="true"
+        :closeBtn="false" :footer="false" :header="false" :showOverlay="false" :preventScrollThrough="false"
         placement="right" :class="['kp-secondary-drawer', { 'kp-secondary-drawer--resizing': timelineDrawerResizing }]"
         @close="closeTimeline">
         <div class="kp-drawer-shell" :class="{ 'kp-drawer-shell--resizing': timelineDrawerResizing }">
           <KnowledgeProcessingTimeline v-if="details.id && timelineDrawerVisible" :knowledge-id="details.id"
-            :parse-status="details.parse_status" :doc-title="details.title" show-close @close="closeTimeline" />
+            :parse-status="details.parse_status" :doc-title="details.title" show-close @close="closeTimeline"
+            @update:has-spans="hasTimelineSpans = $event" @update:summary="timelineSummary = $event" />
         </div>
       </t-drawer>
 
-      <div ref="docMarkdownRoot" class="doc-markdown-root doc-drawer-body setting-drawer__body">
+      <div v-if="visible" ref="docMarkdownRoot" class="doc-markdown-root doc-drawer-body setting-drawer__body">
         <section v-if="details.id" class="setting-drawer__section">
           <h4 class="setting-drawer__section-title">{{ $t('knowledgeBase.detailSectionMeta') }}</h4>
           <div class="doc-detail-rows">
@@ -1866,7 +1884,7 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
             </div>
             <template v-else>
               <div v-if="!mergedContent" class="no_content">{{ $t('common.noData') }}</div>
-              <div v-else class="md-content" v-html="processMarkdown(mergedContent)"></div>
+              <div v-else class="md-content" v-html="mergedHtml"></div>
             </template>
           </div>
 
@@ -2143,7 +2161,7 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
 
           <div v-else-if="viewMode === 'preview'">
             <DocumentPreview :knowledgeId="details.id" :fileType="details.file_type" :fileName="details.title"
-              :active="viewMode === 'preview'" />
+              :active="visible && viewMode === 'preview'" />
           </div>
         </section>
       </div>

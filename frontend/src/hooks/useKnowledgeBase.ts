@@ -1,4 +1,5 @@
-import { ref, reactive } from "vue";
+import { createLatestTask } from '@/utils/latestTask';
+import { ref, reactive, onScopeDispose } from "vue";
 import { storeToRefs } from "pinia";
 import { formatStringDate, kbFileTypeVerification } from "../utils/index";
 import { MessagePlugin } from "tdesign-vue-next";
@@ -42,6 +43,16 @@ export default function (knowledgeBaseId?: string) {
   let knowledgeListGeneration = 0;
   let chunkRequestGeneration = 0;
   let activeKnowledgeId = '';
+  const detailTask = createLatestTask();
+  const chunkTask = createLatestTask();
+  const cancelDetails = () => {
+    detailTask.cancel();
+    chunkTask.cancel();
+    chunkRequestGeneration++;
+    activeKnowledgeId = '';
+    details.chunkLoading = false;
+  };
+  onScopeDispose(cancelDetails);
   const getKnowled = (
     query: {
       page: number;
@@ -181,7 +192,9 @@ export default function (knowledgeBaseId?: string) {
         uploadInput.value.value = "";
       });
   };
-  const getCardDetails = (item: any) => {
+  const getCardDetails = (item: any, options: { loadChunks?: boolean } = {}) => {
+    cancelDetails();
+    const request = detailTask.begin();
     activeKnowledgeId = item.id;
     chunkRequestGeneration++;
     Object.assign(details, {
@@ -201,8 +214,9 @@ export default function (knowledgeBaseId?: string) {
       chunkLoadError: "",
       tags: item?.tags ? [...item.tags] : [],
     });
-    getKnowledgeDetails(item.id)
+    getKnowledgeDetails(item.id, undefined, request.signal)
       .then((result: any) => {
+        if (!request.isCurrent()) return;
         if (result.success && result.data) {
           const { data } = result;
           Object.assign(details, {
@@ -223,16 +237,17 @@ export default function (knowledgeBaseId?: string) {
         }
       })
       .catch(() => {});
-    getfDetails(item.id, 1);
+    if (options.loadChunks !== false) getfDetails(item.id, 1);
   };
   
   const getfDetails = (id: string, page: number) => {
     const requestGeneration = ++chunkRequestGeneration;
+    const request = chunkTask.begin();
     details.chunkLoading = true;
     details.chunkLoadError = "";
-    getKnowledgeDetailsCon(id, page)
+    getKnowledgeDetailsCon(id, page, request.signal)
       .then((result: any) => {
-        if (requestGeneration !== chunkRequestGeneration || activeKnowledgeId !== id) return;
+        if (!request.isCurrent() || requestGeneration !== chunkRequestGeneration || activeKnowledgeId !== id) return;
         if (result.success && result.data) {
           const { data, total: totalResult } = result;
           details.md = data;
@@ -242,7 +257,7 @@ export default function (knowledgeBaseId?: string) {
         }
       })
       .catch((err: any) => {
-        if (requestGeneration !== chunkRequestGeneration || activeKnowledgeId !== id) return;
+        if (!request.isCurrent() || requestGeneration !== chunkRequestGeneration || activeKnowledgeId !== id) return;
         details.chunkLoadError = err?.message || t('knowledgeBase.chunkLoadFailed');
         console.error("[ChunkLoad] failed", {
           knowledgeId: id,
@@ -251,7 +266,7 @@ export default function (knowledgeBaseId?: string) {
         });
       })
       .finally(() => {
-        if (requestGeneration === chunkRequestGeneration) {
+        if (request.isCurrent() && requestGeneration === chunkRequestGeneration) {
           details.chunkLoading = false;
         }
       });
@@ -266,6 +281,7 @@ export default function (knowledgeBaseId?: string) {
     onVisibleChange,
     requestMethod,
     getCardDetails,
+    cancelDetails,
     total,
     getfDetails,
   };

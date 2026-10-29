@@ -1605,6 +1605,11 @@
     }
   },
   preview: {
+    sheet: '工作表',
+    columnsRange: '第 {start}–{end} 列，共 {total} 列',
+    previousColumns: '上一组列',
+    nextColumns: '下一组列',
+
     tab: '预览',
     loading: '正在加载文档预览...',
     loadFailed: '加载文档预览失败',

@@ -23,6 +23,17 @@ export interface KnowledgeTraceNode {
   children?: KnowledgeTraceNode[]
 }
 
+/** Show stage summaries by default; nested task lists remain user-controlled. */
+export function expandTimelineStages(stages: KnowledgeTraceNode[], current: Set<string>, toggled: Set<string>): Set<string> {
+  const expanded = new Set(current)
+  expanded.add('__root__')
+  for (const stage of stages) {
+    const key = stage.span_id || `stage:${stage.name}`
+    if (stage.children?.length && stage.children.length <= 20 && !toggled.has(key)) expanded.add(key)
+  }
+  return expanded
+}
+
 export interface PostprocessTaskSummary {
   running: number
   failed: number

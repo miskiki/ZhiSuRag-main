@@ -336,7 +336,7 @@ const canDownloadKnowledge = computed(() => {
 });
 
 const knowledgeList = ref<Array<{ id: string; name: string; type?: string }>>([]);
-let { cardList, total, moreIndex, details, getKnowled, delKnowledge, openMore, onVisibleChange: _onVisibleChange, getCardDetails, getfDetails } = useKnowledgeBase(kbId.value)
+let { cardList, total, moreIndex, details, getKnowled, delKnowledge, openMore, onVisibleChange: _onVisibleChange, getCardDetails, getfDetails, cancelDetails } = useKnowledgeBase(kbId.value)
 
 const kbDocumentCount = computed(() => {
   const raw = Number((kbInfo.value as any)?.knowledge_count);
@@ -1443,6 +1443,7 @@ const updateStatus = (analyzeList: KnowledgeCard[]) => {
 // 恢复文档处理状态（用于刷新后恢复）
 
 const closeDoc = () => {
+  cancelDetails();
   isCardDetails.value = false;
 };
 const openCardDetails = (item: KnowledgeCard) => {
@@ -1932,7 +1933,7 @@ const handleViewTrace = (index: number, item: KnowledgeCard) => {
     cardList.value[index].isMore = false;
   }
   moreIndex.value = -1;
-  getCardDetails(item);
+  getCardDetails(item, { loadChunks: false });
   details.id = item.id;
   details.parse_status = item.parse_status;
   nextTick(() => {
