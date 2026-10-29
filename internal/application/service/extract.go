@@ -676,49 +676,9 @@ func (s *DataTableSummaryService) processTableData(ctx context.Context, resource
 	}
 	logger.Debugf(ctx, "column describe of knowledge %s: %s", resources.knowledge.ID, columnDescription)
 
-	// 构建chunks：一个表格摘要chunk + 多个列描述chunks
-	chunks := s.buildChunks(resources, tableDescription, columnDescription)
-	return chunks, nil
-}
-
-// buildChunks 构建chunk对象
-// tableDescription和columnDescriptions分别生成一个chunk
-func (s *DataTableSummaryService) buildChunks(resources *extractionResources, tableDescription string, columnDescription string) []*types.Chunk {
-	chunks := make([]*types.Chunk, 0, 2)
-
-	// 表格摘要chunk
-	summaryChunk := &types.Chunk{
-		ID:              uuid.New().String(),
-		TenantID:        resources.knowledge.TenantID,
-		KnowledgeID:     resources.knowledge.ID,
-		KnowledgeBaseID: resources.knowledge.KnowledgeBaseID,
-		Content:         tableDescription,
-		ChunkIndex:      0,
-		IsEnabled:       true,
-		ChunkType:       types.ChunkTypeTableSummary,
-		Status:          int(types.ChunkStatusStored),
-	}
-	chunks = append(chunks, summaryChunk)
-
-	// 列描述chunk（所有列的描述合并为一个chunk）
-	columnChunk := &types.Chunk{
-		ID:              uuid.New().String(),
-		TenantID:        resources.knowledge.TenantID,
-		KnowledgeID:     resources.knowledge.ID,
-		KnowledgeBaseID: resources.knowledge.KnowledgeBaseID,
-		Content:         columnDescription,
-		ChunkIndex:      1,
-		IsEnabled:       true,
-		ChunkType:       types.ChunkTypeTableColumn,
-		ParentChunkID:   summaryChunk.ID,
-		Status:          int(types.ChunkStatusStored),
-	}
-	chunks = append(chunks, columnChunk)
-
-	summaryChunk.NextChunkID = columnChunk.ID
-	columnChunk.PreChunkID = summaryChunk.ID
-
-	return chunks
+	// 按本次上传配置拆分摘要和字段说明，并检查包含上下文的最终输入长度。
+	return buildTableMetadataChunks(ctx, resources, tableDescription, columnDescription,
+		embedding.NewInputBudget(resources.embeddingModel))
 }
 
 // indexToVectorDB 将chunks索引到向量数据库
@@ -733,7 +693,7 @@ func (s *DataTableSummaryService) indexToVectorDB(
 	indexInfoList := make([]*types.IndexInfo, 0, len(chunks))
 	for _, chunk := range chunks {
 		indexInfoList = append(indexInfoList, &types.IndexInfo{
-			Content:         chunk.Content,
+			Content:         chunk.EmbeddingContent(),
 			SourceID:        chunk.ID,
 			SourceType:      types.ChunkSourceType,
 			ChunkID:         chunk.ID,

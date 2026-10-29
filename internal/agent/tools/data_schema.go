@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -83,38 +85,40 @@ func (t *DataSchemaTool) Execute(ctx context.Context, args json.RawMessage) (*ty
 	chunkTypes := t.targetChunkTypes
 	page := &types.Pagination{
 		Page:     1,
-		PageSize: 100, // Should be enough for schema chunks
+		PageSize: 100,
 	}
 	enabled := true
 
-	chunks, _, err := t.chunkRepo.ListPagedChunksByKnowledgeID(
-		ctx,
-		knowledge.TenantID,
-		input.KnowledgeID,
-		page,
-		chunkTypes,
-		nil, // tagIDs
-		"",  // keyword
-		"",  // searchField
-		"",  // sortOrder
-		"",  // knowledgeType
-		&enabled,
-	)
-	if err != nil {
-		return &types.ToolResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to list chunks for knowledge ID '%s': %v", input.KnowledgeID, err),
-		}, err
+	var chunks []*types.Chunk
+	for {
+		batch, total, listErr := t.chunkRepo.ListPagedChunksByKnowledgeID(
+			ctx,
+			knowledge.TenantID,
+			input.KnowledgeID,
+			page,
+			chunkTypes,
+			nil,   // tagIDs
+			"",    // keyword
+			"",    // searchField
+			"asc", // sortOrder
+			"",    // knowledgeType
+			&enabled,
+		)
+		if listErr != nil {
+			return &types.ToolResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to list chunks for knowledge ID '%s': %v", input.KnowledgeID, listErr),
+			}, listErr
+		}
+		chunks = append(chunks, batch...)
+		if len(batch) == 0 || int64(len(chunks)) >= total {
+			break
+		}
+		page.Page++
 	}
 
-	var summaryContent, columnContent string
-	for _, chunk := range chunks {
-		if chunk.ChunkType == types.ChunkTypeTableSummary {
-			summaryContent = chunk.Content
-		} else if chunk.ChunkType == types.ChunkTypeTableColumn {
-			columnContent = chunk.Content
-		}
-	}
+	summaryContent := tableSchemaContent(chunks, types.ChunkTypeTableSummary)
+	columnContent := tableSchemaContent(chunks, types.ChunkTypeTableColumn)
 
 	if summaryContent == "" || columnContent == "" {
 		return &types.ToolResult{
@@ -133,4 +137,29 @@ func (t *DataSchemaTool) Execute(ctx context.Context, args json.RawMessage) (*ty
 			"columns": columnContent,
 		},
 	}, nil
+}
+
+// tableSchemaContent joins source slices, removing configured overlap while
+// keeping legacy metadata chunks (which have no source offsets) readable.
+func tableSchemaContent(chunks []*types.Chunk, kind types.ChunkType) string {
+	ordered := append([]*types.Chunk(nil), chunks...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].ChunkIndex < ordered[j].ChunkIndex })
+	var out strings.Builder
+	end := 0
+	for _, c := range ordered {
+		if c.ChunkType != kind {
+			continue
+		}
+		runes := []rune(c.Content)
+		if c.EndAt > c.StartAt && c.EndAt-c.StartAt == len(runes) {
+			skip := max(0, end-c.StartAt)
+			if skip < len(runes) {
+				out.WriteString(string(runes[skip:]))
+			}
+			end = max(end, c.EndAt)
+		} else {
+			out.WriteString(c.Content)
+		}
+	}
+	return out.String()
 }
