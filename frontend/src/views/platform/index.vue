@@ -1,5 +1,6 @@
 <template>
-    <div class="main wenyuan-platform" ref="dropzone">
+    <div class="main wenyuan-platform knowledge-space" ref="dropzone">
+        <PlatformAmbient />
         <Menu></Menu>
         <div v-if="isRouterAlive" class="platform-route-outlet">
             <header class="wenyuan-topbar" style="--wails-draggable: drag">
@@ -32,6 +33,7 @@
     </div>
 </template>
 <script setup lang="ts">
+import PlatformAmbient from '@/components/knowledge-space/PlatformAmbient.vue'
 import Menu from '@/components/menu.vue'
 import { ref, onMounted, onUnmounted, nextTick, provide, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router'
@@ -285,3 +287,5 @@ img {
 </style>
 
 <style lang="less" src="./wenyuan-platform.less"></style>
+
+<style lang="less" src="./knowledge-space.less"></style>
