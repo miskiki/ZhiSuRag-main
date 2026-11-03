@@ -1,0 +1,187 @@
+# 兜底保障分析报告模板
+#
+# 来源：智能报告助手 agent/template_planners/bottom_line_planner.py
+# 业务域：防止返贫监测 · 民政兜底比对（乡村振兴）
+# 版式：periodic.docx
+#
+# 转换说明同 monitoring.yaml。
+# 额外处理：第五节标题中的年份已抽为 {{year}}，避免模板随时间腐坏。
+
+id: bottom_line
+name: 兜底保障分析报告
+version: 1
+export_template: periodic
+source_template: 来源模板二.docx
+target_docx: periodic.docx
+
+vars:
+  year: 2026
+
+sections:
+  - id: sec_bottom_line_overview
+    title: 全省兜底保障总述与去重比对
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 全省民政低保与特困供养总量
+      - 脱贫户监测对象低保特困去重规模
+      - 四类人员去重规模及占比
+    guideline: |
+      总述省民政厅提供的全省低保、特困、低保边缘家庭、支出型困难家庭人口规模，
+      阐明脱贫户、监测对象与民政救助对象的宏观去重与重叠比对大数。
+    anchors:
+      - bottom_line_overview_bundle
+
+  - id: sec_poverty_population_comparison
+    title: 脱贫人口中兜底保障情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 脱贫户兜底户数及占比
+      - 四类人员比对情况
+      - 低保特困比对情况
+      - 低保边缘与支出型困难家庭比对情况
+      - 残疾人比对情况
+    guideline: |
+      按标准双口径分析5个小项：
+      1. 脱贫人口中兜底保障情况（国家系统数据分析）；
+      2. 与民政四类人员比对情况；
+      3. 与低保、特困户比对情况（含整户低保、整户特困）；
+      4. 与低保边缘家庭、支出型困难家庭比对情况；
+      5. 与残疾人比对情况。
+    anchors:
+      - poverty_population_bundle
+
+  - id: sec_monitor_objects_comparison
+    title: 监测对象中兜底保障情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 监测对象民政四类人员户数/人数及占比
+      - 低保特困比对户数/人数及占比
+      - 低保边缘与支出型困难家庭比对户数/人数及占比
+      - 持证残疾人户数/人数及占比
+    guideline: |
+      针对全体防贫监测对象群体（严格区分于新识别监测对象及脱贫户），
+      严格采用"以户为单位……以人为单位……"句式，详尽列示：
+      1. 民政四类人员比对；
+      2. 低保、特困比对（含整户低保、整户特困）；
+      3. 低保边缘家庭、支出型困难家庭比对；
+      4. 残疾人比对情况。
+    anchors:
+      - monitor_objects_bundle
+
+  - id: sec_deduplicated_comparison
+    title: 脱贫户和监测对象去重比对
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 去重后防贫对象全量底数
+      - 去重后四类人员户数/人数及占比
+      - 去重后低保特困户数/人数及占比
+      - 去重后低保边缘与支出型困难家庭比对
+      - 去重后残疾人比对
+    guideline: |
+      在全量防贫对象底数（脱贫户与监测对象去重）基础上，分4项
+      （四类人员、低保特困、低保边缘与支出型困难家庭、残疾人）
+      按"以户为单位……以人为单位……"分析全口径兜底救助覆盖情况。
+    anchors:
+      - deduplicated_bundle
+
+  - id: sec_new_identified_comparison
+    title: "{{year}} 年以来新识别监测对象比对情况"
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 新识别监测对象四类人员涉及户数与人数
+      - 新识别低保特困户数与人数
+      - 新识别低保边缘与支出型困难家庭户数与人数
+      - 新识别持证残疾人户数与人数
+    guideline: |
+      分4项（四类人员、低保特困、低保边缘与支出型困难家庭、残疾人）
+      按"以户为单位……以人为单位……"分析当年新识别监测对象的
+      民政社会救助与残联比对情况。
+    anchors:
+      - new_identified_bundle
+
+  - id: sec_uneliminated_comparison
+    title: 未消除风险监测对象比对情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 未消除风险对象四类人员户占比与人占比
+      - 未消除风险低保特困及整户比重
+      - 未消除风险低保边缘与支出型困难家庭比重
+      - 未消除风险持证残疾人占比
+    guideline: |
+      分4项（四类人员、低保特困、低保边缘与支出型困难家庭、残疾人）
+      按"以户为单位……以人为单位……"重点分析未消除风险对象的刚性兜底特征。
+    anchors:
+      - uneliminated_bundle
+
+  - id: sec_added_low_income_comparison
+    title: 民政新增低保和监测对象比对情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 新增低保总户数与人数
+      - 新增低保中监测对象涉及户数/人数及占比
+    guideline: |
+      双向比对民政新增农村低保对象中纳入防贫监测对象的协同情况
+      （以户为单位、以人为单位）。
+    anchors:
+      - added_low_income_bundle
+
+indicators:
+  - key: dedup_scale
+    label: 脱贫户与监测对象去重规模
+    section: sec_bottom_line_overview
+    patterns:
+      - 去重.*(户数|人数)
+      - 去重.*规模
+  - key: civil_four_types
+    label: 民政四类人员统计
+    section: sec_bottom_line_overview
+    patterns:
+      - 四类人员
+      - 民政.*统计
+      - 低保
+      - 特困
+  - key: poverty_bottom_line
+    label: 脱贫人口兜底保障比对
+    section: sec_poverty_population_comparison
+    patterns:
+      - 脱贫户.*(低保|特困|残疾|四类人员)
+      - 脱贫人口.*(低保|特困)
+  - key: monitor_bottom_line
+    label: 监测对象兜底保障比对
+    section: sec_monitor_objects_comparison
+    patterns:
+      - 监测对象.*(低保|特困|残疾|四类人员)
+  - key: dedup_comparison
+    label: 去重对象四类人员比对
+    section: sec_deduplicated_comparison
+    patterns:
+      - 去重.*(四类人员|低保|特困|残疾)
+  - key: new_identified
+    label: 新识别监测对象比对
+    section: sec_new_identified_comparison
+    patterns:
+      - 新识别.*(四类人员|低保|特困|残疾)
+  - key: uneliminated
+    label: 未消除风险对象比对
+    section: sec_uneliminated_comparison
+    patterns:
+      - 未消除.*(四类人员|低保|特困|残疾)
+  - key: civil_addition
+    label: 民政新增低保比对
+    section: sec_added_low_income_comparison
+    patterns:
+      - 新增.*低保

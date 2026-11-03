@@ -1,0 +1,173 @@
+# 就业分析报告模板
+#
+# 来源：智能报告助手 agent/template_planners/employment_planner.py
+# 业务域：防止返贫监测 · 就业帮扶（乡村振兴）
+# 版式：periodic.docx
+#
+# 转换说明同 monitoring.yaml。
+# 注意：第四、五节的 omission_disclosure 是经过推敲的公文措辞，
+#       要求「不得输出括号占位符或跳过字眼」，转录时逐字保留，不得改写。
+
+id: employment
+name: 就业分析报告
+version: 1
+export_template: periodic
+source_template: 来源模板三.docx
+target_docx: periodic.docx
+
+sections:
+  - id: sec_labor_employment
+    title: 脱贫劳动力外出就业情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 脱贫人口与监测对象规模
+      - 已落实就业帮扶规模与覆盖率
+      - 主要设区市分布
+    guideline: |
+      详细分析全省脱贫人口及防贫监测对象底数、就业帮扶措施覆盖规模
+      （总对象、未消除对象、新识别对象）及各设区市落实体量排名特征；
+      必须包含【工作提示】督促各地全面摸排脱贫人口就业意愿与务工去向，严禁编造虚假数据。
+    anchors:
+      - labor_employment_bundle
+
+  - id: sec_employment_forms
+    title: 就业形式情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 就业帮扶与产业帮扶结构对比
+      - 因务工就业不稳致贫风险规模与占比
+    guideline: |
+      结合帮扶措施结构与致贫风险数据，对比就业帮扶、公益岗位与产业帮扶的覆盖比重，
+      重点分析因务工就业不稳导致返贫致贫风险的户数、人数及占比，
+      评估务工增收的稳定性与抗风险能力，提出分类稳岗施策方向。
+    anchors:
+      - employment_risk_bundle
+
+  - id: sec_public_welfare_jobs
+    title: 公益性岗位情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 公益岗位帮扶安置户数与人数
+      - 公益岗覆盖比例
+      - 设区市安置分布情况
+    guideline: |
+      结合帮扶措施表分析公益性岗位安置规模（总对象、未消除风险对象、新识别对象）
+      与各设区市分布排名；
+      必须包含【工作提醒】强调乡村公益性岗位"托底安置、人岗相适、规范管理"的原则，
+      防止优亲厚友和变相发钱。
+    anchors:
+      - public_post_bundle
+
+  - id: sec_workshop
+    title: 帮扶车间情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    optional: true
+    required_metrics:
+      - 正常经营车间数
+      - 停工车间数
+      - 吸纳脱贫劳动力人数
+    omission_disclosure: |
+      经核查当前防贫监测周调度数据材料，监测周期内未下发就业帮扶车间经营监测专项子台账，
+      按规范作诚实说明并转入常态化稳岗监测口径。
+    guideline: |
+      若有车间专项台账则统计正常经营/停工车间数及吸纳脱贫劳动力人数；
+      若无专项台账，必须以严谨规范公文语言陈述：
+      "根据当前防贫监测周调度数据材料，监测周期内未下发就业帮扶车间经营监测专项子台账。
+      各地正按照稳岗就业工作部署，常态化做好就业帮扶车间生产运营与带农益农监测。"
+      严禁输出括号占位符或跳过字眼。
+    anchors:
+      - workshop_bundle
+
+  - id: sec_yulu_project
+    title: 雨露计划+实施情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    optional: true
+    required_metrics:
+      - 雨露计划补助发放
+      - 毕业生就业率
+    omission_disclosure: |
+      经核查当前防贫监测周调度数据材料，雨露计划毕业生专项就业跟踪库处于阶段性数据归集期，
+      按规范作诚实说明。
+    guideline: |
+      若有台账则统计雨露计划补助发放及毕业生就业率；
+      若无专项台账，必须以严谨规范公文语言陈述：
+      "经核查当前防贫监测周调度数据材料，雨露计划毕业生专项就业跟踪库处于阶段性数据归集期。
+      下一步将紧密衔接教育与人社部门，全面落实雨露计划毕业生帮扶对接。"
+      严禁输出括号占位符或跳过字眼。
+    anchors:
+      - yulu_bundle
+
+  - id: sec_data_quality
+    title: 系统数据质量情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 信息填报不及时不完整项
+      - 逻辑校验异常提示
+    guideline: |
+      从联系电话填报真实性、务工信息动态更新、帮扶措施落实精准性等维度进行系统数据质量预警。
+      强调数据质量是防返贫监测帮扶的生命线，坚决防止账实不符、虚报瞒报。
+    anchors: []
+
+  - id: sec_recommendations
+    title: 工作要求与对策建议
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 稳岗拓岗建议
+      - 技能培训建议
+      - 动态监测防返贫建议
+    guideline: |
+      立足巩固拓展脱贫攻坚成果，提出三方面对策举措：
+      一是强化省内外劳务协作，加大重点用工企业对接拓宽就业渠道；
+      二是优化就地就近就业承载力，规范公益岗位管理与特色产业带动；
+      三是健全失业返贫风险动态预警处置闭环机制。
+    anchors: []
+
+indicators:
+  - key: labor_outflow
+    label: 脱贫劳动力外出就业规模
+    section: sec_labor_employment
+    patterns:
+      - 务工人数
+      - 外出务工
+      - 外出就业
+      - 劳动力.*就业
+  - key: employment_form
+    label: 就业形式分布
+    section: sec_employment_forms
+    patterns:
+      - 省外务工
+      - 省内县外
+      - 县内务工
+      - 就业形式
+  - key: public_post
+    label: 公益性岗位安置
+    section: sec_public_welfare_jobs
+    patterns:
+      - 公益岗位
+      - 公益岗
+  - key: workshop
+    label: 就业帮扶车间
+    section: sec_workshop
+    patterns:
+      - 帮扶车间
+      - 车间
+  - key: yulu
+    label: 雨露计划毕业生就业
+    section: sec_yulu_project
+    patterns:
+      - 雨露计划
+      - 毕业生

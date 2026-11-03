@@ -1,0 +1,241 @@
+# 周监测分析报告模板
+#
+# 来源：智能报告助手 agent/template_planners/weekly_monitoring_planner.py
+# 业务域：防止返贫监测（乡村振兴）
+# 版式：monitoring.docx
+#
+# 转换说明：
+#   1. 章节标题去掉了「一、二、」手写序号，序号由渲染器按 level 生成（契约 V8）
+#   2. 原代码中 f-string 拼接的「已核验基准」数据已从 guideline 剥离，
+#      改由 anchors 声明，运行时注入
+#   3. required_metrics 保持原文，用于指标契约判定
+
+id: monitoring
+name: 周监测分析报告
+version: 1
+export_template: monitoring
+source_template: 来源模板一.docx
+target_docx: monitoring.docx
+
+sections:
+  - id: sec_overview
+    title: 总体情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 脱贫人口总量
+      - 防止返贫致贫对象累计识别量
+      - 风险消除率
+      - 未消除风险率
+      - 新识别人数
+    guideline: |
+      按公文总体情况表述：全省脱贫人口规模、防止返贫致贫对象累计识别规模及占脱贫人口比例、
+      脱贫户与监测对象去重规模、由脱贫户纳入与由普通农户纳入规模及占比；
+      按小标题细分**已消除风险防止返贫致贫对象。**、**未消除风险防止返贫致贫对象。**、**新识别防止返贫致贫对象。**
+    anchors:
+      - overview_bundle
+
+  - id: sec_population
+    title: 脱贫人口情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 自然增加人数
+      - 自然减少人数
+      - 净增加人数
+      - 当前脱贫总人口
+    guideline: |
+      分析脱贫人口动态变化：自然增加人数、自然减少人数、净增加人数及当前全省脱贫总户数与总人数。
+    anchors:
+      - population_bundle
+
+  - id: sec_identification
+    title: 防止返贫致贫对象新识别情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 每月新识别规模
+      - 无新识别且无自然增减县区
+      - 再标注情况
+      - 乡村识别覆盖情况
+    guideline: |
+      详细分析新识别对象的时序特征（各月新识别户数、人数及人占比）、无新识别且无自然增减的县区数、
+      累计及当年再标注对象户数人数、前3个县区及主要致贫风险分布、
+      乡村识别覆盖情况（有对象乡镇村数、无对象乡镇村数、今年无新识别乡镇村数）。
+    anchors:
+      - identification_bundle
+
+  - id: sec_elimination
+    title: 防止返贫致贫对象风险消除情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 风险消除总体情况
+      - 当年消除规模
+      - 各地消除风险率区间排名
+      - 未消除风险识别时间分布
+      - 未消除占比大于2%村情况
+    guideline: |
+      分5个小点详细分析：
+      1. 风险消除总体情况（已消除、未消除、帮扶消除、自然消除规模与占比）；
+      2. 当年风险消除及各月分布；
+      3. 各地消除风险情况（65%以下、65%-70%、70%-75%、75%以上县区个数，最低与最高县区，
+         消除率较高前3个与较低后3个设区市）；
+      4. 未消除风险识别时间分布（6个月内、6个月至1年、1年至2年、2年以上、兜底保障户、
+         剔除兜底和6个月内新识别去重、可研判风险消除）；
+      5. 未消除风险占比大于等于2%的村个数（含总体与剔除兜底保障户两个口径）及比例最高村详情。
+    anchors:
+      - elimination_bundle
+      - uneliminated_time_dist
+      - high_uneliminated_villages
+
+  - id: sec_risks
+    title: 防止返贫致贫对象主要致（返）贫风险情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 总对象11类致贫风险排序
+      - 未消除风险对象11类致贫风险排序
+      - 当年新识别对象致贫风险排序
+    guideline: |
+      分别对总对象、未消除风险对象、当年新识别对象的11类主要致（返）贫风险
+      （因病、因残、缺劳动力、因学、因意外事故、因务工就业不稳、因安全住房、
+      因产业项目失败、因自然灾害、因安全饮水、其他）完整列出户数、人数及户占比。
+    anchors:
+      - risks_total
+      - risks_uneliminated
+      - risks_newly_identified
+
+  - id: sec_measures
+    title: 防止返贫致贫对象享受帮扶措施情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 总对象14类帮扶措施落实情况
+      - 未消除对象14类帮扶措施落实情况
+      - 当年新识别对象14类帮扶措施落实情况
+    guideline: |
+      分别统计总对象、未消除风险对象、当年新识别对象的享受帮扶措施户数、覆盖率、
+      户均享受帮扶措施个数，并完整列示全部14项分类帮扶措施的户数与户占比。
+    anchors:
+      - measures_total_all
+      - unelim_assistance
+      - new_assistance
+
+  - id: sec_income
+    title: 防止返贫致贫对象收入情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 识别时人均纯收入6个分档规模与占比
+    guideline: |
+      按识别时人均纯收入全部6个区间分档分析新识别群体的收入分布特征：
+      6000元以下、6000-8900元、8900-10000元、10000-13770元、13770-18000元、18000元以上。
+    anchors:
+      - income_distribution
+
+  - id: sec_warning
+    title: 三线预警情况
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    optional: true
+    required_metrics:
+      - 部门共享派发情况
+      - 模型运算派发情况
+    omission_disclosure: |
+      注：当前连接的数据材料中未包含三线预警部门共享台账，跳过该项细分统计，严禁凭空估算数据。
+    guideline: |
+      若有三线预警数据则核算部门共享与模型运算派发情况；若无数据则按标准披露客观说明并跳过细分统计。
+    anchors: []
+
+  - id: sec_focus
+    title: 数据监测需要重点关注方面
+    level: 1
+    style_role: heading1
+    evidence: mixed
+    required_metrics:
+      - 新识别监测重点
+      - 收入监测重点
+      - 两不愁三保障监测重点
+      - 帮扶措施落实监测重点
+      - 风险消除监测重点
+    guideline: |
+      从新识别、收入监测、两不愁三保障、帮扶措施、风险消除等 5 个维度
+      提炼业务督导发现与对策建议（如风险消除率靠后的县区督导、未落实帮扶措施核查等）。
+    anchors: []
+
+indicators:
+  - key: population_scale
+    label: 脱贫人口户数与人数
+    section: sec_overview
+    patterns:
+      - 脱贫户.*户数
+      - 脱贫人口.*人数
+  - key: monitor_scale
+    label: 防止返贫致贫对象户数与人数
+    section: sec_overview
+    patterns:
+      - 防止返贫致贫对象.*(户数|人数)
+      - 防贫监测对象.*(户数|人数)
+      - 监测对象.*(户数|人数)
+  - key: population_change
+    label: 自然增减与净增减
+    section: sec_population
+    patterns:
+      - 自然增加
+      - 自然减少
+      - 净增
+  - key: new_identification
+    label: 各月新识别与再标注
+    section: sec_identification
+    patterns:
+      - 新识别
+      - 再标注
+  - key: risk_elimination
+    label: 已消除/未消除风险规模
+    section: sec_elimination
+    patterns:
+      - 已消除.*(户数|人数)
+      - 未消除.*(户数|人数)
+      - 风险消除率
+  - key: risk_categories
+    label: 11类致贫风险分类
+    section: sec_risks
+    patterns:
+      - 致.*贫风险
+      - 风险类型
+      - 因病
+      - 因残
+      - 因学
+      - 因务工
+      - 因产业
+      - 因自然
+      - 因安全住房
+      - 因安全饮水
+      - 缺劳动力
+      - 因意外
+  - key: assistance_measures
+    label: 14类帮扶措施落实
+    section: sec_measures
+    patterns:
+      - 帮扶措施
+      - 产业帮扶
+      - 就业帮扶
+      - 公益岗位
+  - key: income_distribution
+    label: 人均纯收入分档
+    section: sec_income
+    patterns:
+      - 人均纯收入
+      - 纯收入
+      - 收入分档
+      - 6000元
+      - 8900元
