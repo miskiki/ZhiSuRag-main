@@ -34,11 +34,14 @@ services:
         - APK_MIRROR_ARG=${APK_MIRROR_ARG:-}
         - GOPROXY_ARG=${GOPROXY_ARG:-https://goproxy.cn,direct}
         - WITH_ANYDOC=${WITH_ANYDOC:-1}
+        - VERSION_ARG=${ZHISHU_VERSION:-latest}
+        - COMMIT_ID_ARG=${ZHISHU_COMMIT_ID:-unknown}
     container_name: ZhiShu-app
     ports:
       - "${APP_PORT:-8080}:8080"
     volumes:
       - data-files:/data/files
+      - report-tasks:/data/report-tasks
       - docreader-tmp:/tmp/docreader:ro
       - ./config/config.yaml:/app/config/config.yaml
       - ./config/analysis_report_templates:/app/config/analysis_report_templates:ro
@@ -93,6 +96,7 @@ services:
       # 默认信任 loopback + 私网段（容器网络内 nginx 已覆盖）
       # - ZHISHU_TRUSTED_PROXIES=${ZHISHU_TRUSTED_PROXIES:-}
       # Word 母版和 PDF 渲染器。可以将部署环境提供的字体只读挂载到 /fonts。
+      - REPORT_WORK_DIR=${REPORT_WORK_DIR:-/data/report-tasks}
       - REPORT_REFERENCE_DIR=${REPORT_REFERENCE_DIR:-/app/config/analysis_report_templates}
       - REPORT_PDF_CONVERTER=${REPORT_PDF_CONVERTER:-/usr/bin/soffice}
       # 启动时自动执行数据库迁移；设为 false 禁用，默认启用
@@ -1021,6 +1025,7 @@ networks:
 volumes:
   postgres-data:
   data-files:
+  report-tasks:
   docreader-tmp:
   minio_data:
   neo4j-data:

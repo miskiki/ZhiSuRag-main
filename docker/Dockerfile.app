@@ -116,8 +116,8 @@ RUN if [ -n "$APK_MIRROR_ARG" ]; then \
 COPY docker/report-fonts.conf /etc/fonts/conf.d/60-zhishu-report.conf
 
 # Create data directories and set permissions
-RUN mkdir -p /data/files && \
-    chown -R appuser:appuser /app /data/files
+RUN mkdir -p /data/files /data/report-tasks && \
+    chown -R appuser:appuser /app /data/files /data/report-tasks
 
 # Copy migrate tool from builder stage
 COPY --from=builder /go/bin/migrate /usr/local/bin/
