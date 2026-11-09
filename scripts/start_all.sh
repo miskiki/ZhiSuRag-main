@@ -686,6 +686,24 @@ if [ "$RESTART_CONTAINER" = true ]; then
     exit $?
 fi
 
+# 本机正式环境通过 override 固定发布版本，与 Windows 启停脚本使用同一组服务。
+# 宿主机模型进程另行管理，避免误启或停止 Ollama。
+if [ -f "$PROJECT_ROOT/docker-compose.override.yml" ] &&
+   { [ "$STOP_SERVICES" = true ] || [ "$START_DOCKER" = true ]; }; then
+    if ! docker compose version > /dev/null 2>&1; then
+        log_error "正式环境启停需要 Docker Compose 插件"
+        exit 1
+    fi
+    cd "$PROJECT_ROOT" || exit 1
+    compose=(docker compose -p zhishu -f docker-compose.yml -f docker-compose.override.yml)
+    if [ "$STOP_SERVICES" = true ]; then
+        "${compose[@]}" stop frontend app docreader redis postgres
+    else
+        "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 120 postgres redis docreader app frontend
+    fi
+    exit $?
+fi
+
 # 执行服务操作
 if [ "$STOP_SERVICES" = true ]; then
     # 停止服务
