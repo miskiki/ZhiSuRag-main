@@ -1427,7 +1427,7 @@ func (h *InitializationHandler) buildConfigResponse(ctx context.Context, models 
 	config := map[string]interface{}{
 		"hasFiles": hasFiles,
 	}
-	includeIntegrationDetail := dto.CanViewIntegrationSecrets(ctx)
+	includeIntegrationDetail := types.IsSystemAdminFromContext(ctx)
 
 	// 按类型分组模型
 	for _, model := range models {
@@ -1435,7 +1435,8 @@ func (h *InitializationHandler) buildConfigResponse(ctx context.Context, models 
 			continue
 		}
 		// Hide sensitive information for builtin models and viewers.
-		baseURL := model.Parameters.BaseURL
+		public := dto.NewModelResponse(ctx, model)
+		baseURL := public.Parameters.BaseURL
 		if model.IsBuiltin || !includeIntegrationDetail {
 			baseURL = ""
 		}
@@ -1443,30 +1444,30 @@ func (h *InitializationHandler) buildConfigResponse(ctx context.Context, models 
 		switch model.Type {
 		case types.ModelTypeKnowledgeQA:
 			config["llm"] = map[string]interface{}{
-				"source":    string(model.Source),
-				"modelName": model.Name,
+				"source":    string(public.Source),
+				"modelName": public.Name,
 				"baseUrl":   baseURL,
 				"credentials": map[string]bool{
-					"apiKey": model.Parameters.APIKey != "" && !model.IsBuiltin,
+					"apiKey": includeIntegrationDetail && model.Parameters.APIKey != "" && !model.IsBuiltin,
 				},
 			}
 		case types.ModelTypeEmbedding:
 			config["embedding"] = map[string]interface{}{
-				"source":    string(model.Source),
-				"modelName": model.Name,
+				"source":    string(public.Source),
+				"modelName": public.Name,
 				"baseUrl":   baseURL,
 				"dimension": model.Parameters.EmbeddingParameters.Dimension,
 				"credentials": map[string]bool{
-					"apiKey": model.Parameters.APIKey != "" && !model.IsBuiltin,
+					"apiKey": includeIntegrationDetail && model.Parameters.APIKey != "" && !model.IsBuiltin,
 				},
 			}
 		case types.ModelTypeRerank:
 			config["rerank"] = map[string]interface{}{
 				"enabled":   true,
-				"modelName": model.Name,
+				"modelName": public.Name,
 				"baseUrl":   baseURL,
 				"credentials": map[string]bool{
-					"apiKey": model.Parameters.APIKey != "" && !model.IsBuiltin,
+					"apiKey": includeIntegrationDetail && model.Parameters.APIKey != "" && !model.IsBuiltin,
 				},
 			}
 		case types.ModelTypeVLLM:
@@ -1477,12 +1478,12 @@ func (h *InitializationHandler) buildConfigResponse(ctx context.Context, models 
 			}
 			multimodal := config["multimodal"].(map[string]interface{})
 			multimodal["vlm"] = map[string]interface{}{
-				"modelName":     model.Name,
+				"modelName":     public.Name,
 				"baseUrl":       baseURL,
-				"interfaceType": model.Parameters.InterfaceType,
+				"interfaceType": public.Parameters.InterfaceType,
 				"modelId":       model.ID,
 				"credentials": map[string]bool{
-					"apiKey": model.Parameters.APIKey != "" && !model.IsBuiltin,
+					"apiKey": includeIntegrationDetail && model.Parameters.APIKey != "" && !model.IsBuiltin,
 				},
 			}
 		}

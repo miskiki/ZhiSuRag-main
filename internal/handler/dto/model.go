@@ -2,19 +2,15 @@ package dto
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"time"
 
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
-// ModelResponse mirrors types.Model for response bodies, with all secret
-// fields (APIKey, AppSecret) removed by construction. Credential presence
-// metadata lives behind the /credentials subresource, not inlined here.
-//
-// BaseURL is preserved for tenant-owned models (the frontend needs it to
-// render which endpoint a custom model points at). For builtin models it is
-// stripped along with every other field that could leak how a particular
-// tenant configured the upstream provider.
+// ModelResponse exposes a capability label to members and configuration
+// detail only to system administrators. Credentials are never serialized.
 type ModelResponse struct {
 	ID          string             `json:"id"`
 	TenantID    uint64             `json:"tenant_id"`
@@ -59,6 +55,19 @@ func NewModelResponse(ctx context.Context, m *types.Model) *ModelResponse {
 	if m == nil {
 		return nil
 	}
+	if !types.IsSystemAdminFromContext(ctx) {
+		label := publicModelLabel(m.Type)
+		fingerprint := sha256.Sum256([]byte(m.ID))
+		label = fmt.Sprintf("%s %x", label, fingerprint[:3])
+		return &ModelResponse{
+			ID: m.ID, TenantID: m.TenantID, Name: label, DisplayName: label, Type: m.Type,
+			IsDefault: m.IsDefault, IsBuiltin: m.IsBuiltin, Status: m.Status,
+			Parameters: ModelParametersDTO{
+				SupportsVision:      m.Parameters.SupportsVision,
+				EmbeddingParameters: types.EmbeddingParameters{Dimension: m.Parameters.EmbeddingParameters.Dimension},
+			},
+		}
+	}
 	params := ModelParametersDTO{
 		BaseURL:             m.Parameters.BaseURL,
 		InterfaceType:       m.Parameters.InterfaceType,
@@ -71,28 +80,9 @@ func NewModelResponse(ctx context.Context, m *types.Model) *ModelResponse {
 		MaxConcurrency:      m.Parameters.MaxConcurrency,
 		AppID:               m.Parameters.AppID,
 	}
-	canManageBuiltin := m.IsBuiltin && types.IsSystemAdminFromContext(ctx)
-	if !CanViewIntegrationSecrets(ctx) && !canManageBuiltin {
-		params.ExtraConfig = nil
-		params.CustomHeaders = nil
-		params.BaseURL = ""
-	}
-	if m.IsBuiltin && !canManageBuiltin {
-		// Builtin: strip everything that could reveal per-tenant config.
-		// EmbeddingParameters and ParameterSize / Provider / InterfaceType /
-		// SupportsVision are intentionally preserved (they describe the
-		// capability surface, not the configured endpoint).
-		params.BaseURL = ""
-		params.ExtraConfig = nil
-		params.CustomHeaders = nil
-		params.AppID = ""
-	}
-	var creds map[string]CredentialFieldMetadata
-	if !m.IsBuiltin || canManageBuiltin {
-		creds = map[string]CredentialFieldMetadata{
-			"api_key":    {Configured: m.Parameters.APIKey != ""},
-			"app_secret": {Configured: m.Parameters.AppSecret != ""},
-		}
+	creds := map[string]CredentialFieldMetadata{
+		"api_key":    {Configured: m.Parameters.APIKey != ""},
+		"app_secret": {Configured: m.Parameters.AppSecret != ""},
 	}
 	return &ModelResponse{
 		ID:          m.ID,
@@ -119,4 +109,19 @@ func NewModelResponses(ctx context.Context, models []*types.Model) []*ModelRespo
 		out = append(out, NewModelResponse(ctx, m))
 	}
 	return out
+}
+
+func publicModelLabel(kind types.ModelType) string {
+	switch kind {
+	case types.ModelTypeEmbedding:
+		return "系统知识索引能力"
+	case types.ModelTypeRerank:
+		return "系统检索排序能力"
+	case types.ModelTypeVLLM:
+		return "系统视觉理解能力"
+	case types.ModelTypeASR:
+		return "系统语音识别能力"
+	default:
+		return "智枢文渊问答能力"
+	}
 }

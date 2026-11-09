@@ -177,13 +177,16 @@ func (c *Client) Complete(ctx context.Context, system, user string) (string, err
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("llm: 构造请求失败: %w", err)
+		return "", fmt.Errorf("报告成文服务暂时不可用")
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("llm: 请求 %s 失败: %w", c.endpoint, err)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", fmt.Errorf("报告成文服务暂时不可用")
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -196,11 +199,7 @@ func (c *Client) Complete(ctx context.Context, system, user string) (string, err
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		message := strings.ToLower(string(raw))
-		if resp.StatusCode == http.StatusRequestEntityTooLarge ||
-			strings.Contains(message, "exceed_context_size") ||
-			strings.Contains(message, "context_length_exceeded") ||
-			strings.Contains(message, "maximum context length") {
+		if resp.StatusCode == http.StatusRequestEntityTooLarge || isContextBudgetMessage(string(raw)) {
 			return "", fmt.Errorf("%w（HTTP %d）", ErrContextBudget, resp.StatusCode)
 		}
 		return "", fmt.Errorf("llm: 服务返回 HTTP %d", resp.StatusCode)
@@ -211,17 +210,28 @@ func (c *Client) Complete(ctx context.Context, system, user string) (string, err
 		return "", fmt.Errorf("llm: 响应不是合法 JSON: %w", err)
 	}
 	if out.Error != nil {
-		return "", fmt.Errorf("llm: 服务报错: %s", out.Error.Message)
+		if isContextBudgetMessage(out.Error.Message) {
+			return "", ErrContextBudget
+		}
+		return "", fmt.Errorf("报告成文服务暂时不可用")
 	}
 	if len(out.Choices) == 0 {
 		return "", fmt.Errorf("llm: 响应不含任何 choice")
 	}
-	switch reason := out.Choices[0].FinishReason; reason {
+	switch out.Choices[0].FinishReason {
 	case "", "stop":
 	case "length", "max_tokens":
 		return "", ErrOutputLimit
 	default:
-		return "", fmt.Errorf("llm: 模型未正常结束（%s）", reason)
+		return "", fmt.Errorf("报告成文未正常结束")
 	}
 	return out.Choices[0].Message.Content, nil
+}
+
+func isContextBudgetMessage(message string) bool {
+	message = strings.ToLower(message)
+	return strings.Contains(message, "exceed_context_size") ||
+		strings.Contains(message, "context_length_exceeded") ||
+		strings.Contains(message, "maximum context length") ||
+		strings.Contains(message, "context length exceeded")
 }

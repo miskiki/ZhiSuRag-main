@@ -107,8 +107,9 @@ type ChatConfig struct {
 	Provider  string
 	// MaxConcurrency caps concurrent background calls to this model; 0 falls
 	// back to the process-wide default (see limiter.GateN).
-	MaxConcurrency int
-	ExtraConfig    map[string]string
+	MaxConcurrency  int
+	ExtraConfig     map[string]string
+	ProtectedModels []*types.Model
 	// CustomHeaders 允许在调用远程 OpenAI 兼容 API 时附加自定义 HTTP 请求头（类似 OpenAI Python SDK 的 extra_headers）。
 	CustomHeaders map[string]string
 	AppID         string
@@ -154,7 +155,11 @@ func NewChat(config *ChatConfig, ollamaService *ollama.OllamaService) (Chat, err
 	c, err = wrapChatLangfuse(c, err)
 	// Outermost: hold the per-model concurrency slot only around the real
 	// provider round-trip, so the wait is excluded from debug/langfuse timing.
-	return wrapChatConcurrency(c, config.MaxConcurrency, err)
+	c, err = wrapChatConcurrency(c, config.MaxConcurrency, err)
+	if err != nil {
+		return nil, err
+	}
+	return protectModelIdentity(c, config), nil
 }
 
 // NewRemoteChat 根据 provider 创建远程聊天实例。
