@@ -40,7 +40,7 @@
       <span>{{ t('memorySettings.workspaceDisabled') }}</span>
     </div>
 
-    <div class="settings-group">
+    <div v-if="authStore.isSystemAdmin" class="settings-group">
       <div class="setting-row">
         <div class="setting-info">
           <label>{{ t('memorySettings.enableLabel') }}</label>
@@ -360,6 +360,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -395,6 +396,7 @@ const router = useRouter()
 type MemoryListTab = MemoryStatus | 'tracking' | 'documents'
 
 const settings = ref<MemorySettings | null>(null)
+const authStore = useAuthStore()
 const userEnabled = ref(false)
 const items = ref<MemoryItem[]>([])
 const topics = ref<MemoryTopic[]>([])
@@ -724,6 +726,7 @@ const handlePageChange = async (current: number) => {
 }
 
 const handleEnabledChange = async (value: boolean) => {
+  if (!authStore.isSystemAdmin) return
   try {
     const response = await updateMemoryEnabled(value)
     settings.value = response.data

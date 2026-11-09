@@ -14,6 +14,7 @@ import { useOrganizationStore } from '@/stores/organization';
 import KnowledgeBaseSelector from './KnowledgeBaseSelector.vue';
 import MentionSelector from './MentionSelector.vue';
 import AgentSelector from './AgentSelector.vue';
+import { agentUsage } from '@/api/agent';
 import { getCaretCoordinates } from '@/utils/caret';
 import { getRootZoom, rectToCssPx, cssViewportSize } from '@/utils/zoom';
 import { type CustomAgent, BUILTIN_QUICK_ANSWER_ID, BUILTIN_SMART_REASONING_ID } from '@/api/agent';
@@ -193,9 +194,9 @@ const hasAgentConfig = computed(() => {
   const sourceTenantId = settingsStore.selectedAgentSourceTenantId;
   if (agent?.is_builtin && !sourceTenantId) {
     const builtinAgent = agents.value.find(a => a.id === agent.id);
-    return !!builtinAgent?.config;
+    return !!agentUsage(builtinAgent);
   }
-  return !!agent?.config;
+  return !!agentUsage(agent);
 });
 
 // 获取当前智能体的实际配置（内置智能体从 agents 列表获取）
@@ -207,9 +208,9 @@ const currentAgentConfig = computed(() => {
   const sourceTenantId = settingsStore.selectedAgentSourceTenantId;
   if (agent?.is_builtin && !sourceTenantId) {
     const builtinAgent = agents.value.find(a => a.id === agent.id);
-    return builtinAgent?.config || {};
+    return agentUsage(builtinAgent) || {};
   }
-  return agent?.config || {};
+  return agentUsage(agent) || {};
 });
 
 // 智能体预配置的知识库 IDs
@@ -862,7 +863,7 @@ const ensureSelectedAgentNotDisabled = () => {
   // selectAgent 内部仅对两个 builtin 常量自动切 isAgentEnabled；自定义 agent 兜底时
   // 需要按其 agent_mode 显式同步一次，保证模式徽标与对话行为一致。
   if (fallback.id !== BUILTIN_QUICK_ANSWER_ID && fallback.id !== BUILTIN_SMART_REASONING_ID) {
-    settingsStore.toggleAgent(fallback.config?.agent_mode === 'smart-reasoning')
+    settingsStore.toggleAgent(agentUsage(fallback)?.agent_mode === 'smart-reasoning')
   }
 }
 
@@ -1595,7 +1596,7 @@ const createSession = async (val: string) => {
     }
     actualAgent = builtin || agentToCheck;
   }
-  const isAgentMode = actualAgent.config?.agent_mode === 'smart-reasoning';
+  const isAgentMode = agentUsage(actualAgent)?.agent_mode === 'smart-reasoning';
   const { keys: notReadyKeys, labels: notReadyReasons } = collectAgentNotReadyReasons(
     actualAgent,
     isAgentMode,
@@ -1795,7 +1796,7 @@ const handleSelectAgent = async (agent: CustomAgent, sourceTenantId?: string) =>
   }
 
   // 根据智能体的 agent_mode 判断是否为 Agent 模式
-  const isAgentType = agent.config?.agent_mode === 'smart-reasoning';
+  const isAgentType = agentUsage(agent)?.agent_mode === 'smart-reasoning';
 
   // 统一检查智能体是否就绪（内置和自定义智能体使用相同逻辑）
   const actualAgent = agent.is_builtin && !sourceTenantId
@@ -1983,7 +1984,7 @@ const collectAgentNotReadyReasons = (
   sourceTenantId?: string,
 ): { keys: AgentNotReadyReasonKey[]; labels: string[] } => {
   const isSharedAgent = !!sourceTenantId;
-  const keys = getAgentNotReadyReasonKeys(agent.config, allModels.value, {
+  const keys = agent.usage ? [] : getAgentNotReadyReasonKeys(agent.config, allModels.value, {
     isAgentMode,
     isSharedAgent,
   });

@@ -18,8 +18,8 @@
               :class="{ selected: isMyAgentSelected(agent) }" @mouseenter="onOptionEnter(agent, $event)"
               @mouseleave="onOptionLeave" @click="selectAgent(agent)">
               <div v-if="agent.id === BUILTIN_QUICK_ANSWER_ID || agent.id === BUILTIN_SMART_REASONING_ID"
-                class="builtin-icon" :class="agent.config?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
-                <TIcon :name="agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                class="builtin-icon" :class="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
+                <TIcon :name="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                   size="13px" />
               </div>
               <div v-else-if="agent.avatar" class="builtin-avatar">{{ agent.avatar }}</div>
@@ -91,8 +91,8 @@
             <template
               v-if="activeDetail.agent.id === BUILTIN_QUICK_ANSWER_ID || activeDetail.agent.id === BUILTIN_SMART_REASONING_ID">
               <div class="builtin-icon detail-icon"
-                :class="activeDetail.agent.config?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
-                <TIcon :name="activeDetail.agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                :class="agentUsage(activeDetail.agent)?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
+                <TIcon :name="agentUsage(activeDetail.agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                   size="14px" />
               </div>
             </template>
@@ -118,7 +118,7 @@
                   }}</span>
                 <span v-if="activeDetail.sourceTenantId && activeDetailNotReadyLabels.length"
                   class="detail-not-ready-shared-hint">{{ $t('agent.selector.sharedNotReadyContact') }}</span>
-                <span v-else-if="!authStore.hasRole('admin') && activeDetailNotReadyLabels.length"
+                <span v-else-if="!authStore.isSystemAdmin && activeDetailNotReadyLabels.length"
                   class="detail-not-ready-shared-hint">{{ $t('agent.selector.notReadyContactForNonAdmin') }}</span>
               </div>
             </div>
@@ -128,7 +128,7 @@
 
           <div class="detail-tags">
             <span class="detail-tag">
-              {{ activeDetail.agent.config?.agent_mode === 'smart-reasoning' ? $t('agent.type.agent') :
+              {{ agentUsage(activeDetail.agent)?.agent_mode === 'smart-reasoning' ? $t('agent.type.agent') :
                 $t('agent.type.normal') }}
             </span>
             <span v-if="getKbCapability(activeDetail.agent)" class="detail-tag">{{ getKbCapability(activeDetail.agent)
@@ -182,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { agentUsage } from '@/api/agent'
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -310,13 +311,13 @@ const canShowDetailHeaderAction = computed(() => {
   // v2.18 业务资产治理对齐（v2.13）：智能体配置编辑收归空间 Admin+，
   // 普通成员不显示「前往设置」入口（避免跳进只读编辑器的死路体验）；
   // 未就绪状态保留只读提示。
-  if (!authStore.hasRole('admin')) return false;
+  if (!authStore.isSystemAdmin) return false;
   if (canLocallyConfigureAgent(detail.sourceTenantId)) return true;
   return activeDetailNotReadyLabels.value.length === 0;
 });
 
 const getKbCapability = (agent: CustomAgent): string => {
-  const config = agent.config || {};
+  const config = agentUsage(agent) || {};
   if (config.kb_selection_mode === 'none') return '';
   if (config.knowledge_bases && config.knowledge_bases.length > 0) {
     return t('agent.capabilities.kbCount', { count: config.knowledge_bases.length });
@@ -326,7 +327,7 @@ const getKbCapability = (agent: CustomAgent): string => {
 };
 
 const isWebSearchEnabledForAgent = (agent: CustomAgent): boolean => {
-  return isAgentWebSearchEnabled(agent.config);
+  return isAgentWebSearchEnabled(agentUsage(agent));
 };
 
 const isWebSearchReadyForAgent = (agent: CustomAgent): boolean => {
@@ -338,7 +339,7 @@ const isWebSearchReadyForAgent = (agent: CustomAgent): boolean => {
 };
 
 const isImageUploadEnabledForAgent = (agent: CustomAgent): boolean => {
-  const config = agent.config || {};
+  const config = agentUsage(agent) || {};
   return config.image_upload_enabled === true;
 };
 
@@ -367,7 +368,7 @@ const getImageUploadCapabilityState = (agent: CustomAgent): string => {
 };
 
 const getMcpCapability = (agent: CustomAgent): string => {
-  const config = agent.config || {};
+  const config = agentUsage(agent) || {};
   if (config.mcp_selection_mode === 'none' || (!config.mcp_services?.length && config.mcp_selection_mode !== 'all')) {
     return '';
   }
@@ -396,8 +397,9 @@ const formatAgentNotReadyReasons = (
 };
 
 const getAgentNotReadyReasonKeysFor = (agent: CustomAgent, sourceTenantId?: string) => {
-  const isAgentMode = agent.config?.agent_mode === 'smart-reasoning';
+  const isAgentMode = agentUsage(agent)?.agent_mode === 'smart-reasoning';
   const isSharedAgent = !!sourceTenantId;
+  if (agent.usage) return [];
   return getAgentNotReadyReasonKeys(agent.config, modelsList.value, {
     isAgentMode,
     isSharedAgent,

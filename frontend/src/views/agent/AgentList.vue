@@ -156,8 +156,8 @@
             </div>
             <div v-show="!isAgentRowHidden(agent)" class="agent-card" :class="{
               'is-builtin': agent.is_builtin,
-              'agent-mode-normal': agent.config?.agent_mode === 'quick-answer',
-              'agent-mode-agent': agent.config?.agent_mode === 'smart-reasoning',
+              'agent-mode-normal': agentUsage(agent)?.agent_mode === 'quick-answer',
+              'agent-mode-agent': agentUsage(agent)?.agent_mode === 'smart-reasoning',
               'shared-agent-card': !agent.isMine
             }" @click="handleCardClick(agent)">
               <!-- 装饰星星 -->
@@ -187,8 +187,8 @@
               <div class="card-header">
                 <div class="card-header-left">
                   <div v-if="agent.is_builtin" class="builtin-avatar"
-                    :class="agent.config?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
-                    <t-icon :name="agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                    :class="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
+                    <t-icon :name="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                       size="18px" />
                   </div>
                   <div v-else-if="agent.avatar" class="builtin-avatar agent-emoji">{{ agent.avatar }}</div>
@@ -211,7 +211,7 @@
                       <div v-if="canManageAnyAgent" class="popup-menu-item" @click="handleCopy(agent)">
                         <t-icon class="menu-icon" name="file-copy" /><span>{{ $t('common.copy') }}</span>
                       </div>
-                      <div v-if="authStore.hasRole('admin')" class="popup-menu-item"
+                      <div v-if="authStore.isSystemAdmin" class="popup-menu-item"
                         @click="handleToggleDisabled(agent)">
                         <t-icon class="menu-icon" name="poweroff" />
                         <span>{{ agent.disabled_by_me ? $t('agent.enable') : $t('agent.disable') }}</span>
@@ -222,7 +222,7 @@
                     </div>
                   </template>
                 </t-popup>
-                <t-popup v-else-if="!agent.isMine && authStore.hasRole('admin')"
+                <t-popup v-else-if="!agent.isMine && authStore.isSystemAdmin"
                   :visible="openMoreAgentId === 'shared-' + agent.share_id" trigger="hover"
                   overlayClassName="card-more-popup" destroy-on-close placement="bottom-right"
                   @update:visible="(v: boolean) => { if (!v) openMoreAgentId = null }">
@@ -253,11 +253,11 @@
                       class="disabled-badge">{{
                         $t('agent.disabled') }}</t-tag>
                     <t-tooltip
-                      :content="agent.config?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
+                      :content="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
                       placement="top">
                       <div class="feature-badge"
-                        :class="{ 'mode-normal': agent.config?.agent_mode === 'quick-answer', 'mode-agent': agent.config?.agent_mode === 'smart-reasoning' }">
-                        <t-icon :name="agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                        :class="{ 'mode-normal': agentUsage(agent)?.agent_mode === 'quick-answer', 'mode-agent': agentUsage(agent)?.agent_mode === 'smart-reasoning' }">
+                        <t-icon :name="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                           size="14px" />
                       </div>
                     </t-tooltip>
@@ -347,8 +347,8 @@
             </div>
             <div v-show="!isAgentRowHidden(agent)" class="agent-card" :class="{
               'is-builtin': agent.is_builtin,
-              'agent-mode-normal': agent.config?.agent_mode === 'quick-answer',
-              'agent-mode-agent': agent.config?.agent_mode === 'smart-reasoning'
+              'agent-mode-normal': agentUsage(agent)?.agent_mode === 'quick-answer',
+              'agent-mode-agent': agentUsage(agent)?.agent_mode === 'smart-reasoning'
             }" @click="handleCardClick(agent)">
               <!-- 装饰星星 -->
               <div class="card-decoration">
@@ -378,8 +378,8 @@
                 <div class="card-header-left">
                   <!-- 内置智能体使用简洁图标 -->
                   <div v-if="agent.is_builtin" class="builtin-avatar"
-                    :class="agent.config?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
-                    <t-icon :name="agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                    :class="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'agent' : 'normal'">
+                    <t-icon :name="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                       size="18px" />
                   </div>
                   <div v-else-if="agent.avatar" class="builtin-avatar agent-emoji">{{ agent.avatar }}</div>
@@ -404,7 +404,7 @@
                         <t-icon class="menu-icon" name="file-copy" />
                         <span>{{ $t('common.copy') }}</span>
                       </div>
-                      <div v-if="authStore.hasRole('admin')" class="popup-menu-item"
+                      <div v-if="authStore.isSystemAdmin" class="popup-menu-item"
                         @click="handleToggleDisabled(agent)">
                         <t-icon class="menu-icon" name="poweroff" />
                         <span>{{ agent.disabled_by_me ? $t('agent.enable') : $t('agent.disable') }}</span>
@@ -433,11 +433,11 @@
                     <t-tag v-if="agent.disabled_by_me" theme="default" size="small" class="disabled-badge">{{
                       $t('agent.disabled') }}</t-tag>
                     <t-tooltip
-                      :content="agent.config?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
+                      :content="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
                       placement="top">
                       <div class="feature-badge"
-                        :class="{ 'mode-normal': agent.config?.agent_mode === 'quick-answer', 'mode-agent': agent.config?.agent_mode === 'smart-reasoning' }">
-                        <t-icon :name="agent.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                        :class="{ 'mode-normal': agentUsage(agent)?.agent_mode === 'quick-answer', 'mode-agent': agentUsage(agent)?.agent_mode === 'smart-reasoning' }">
+                        <t-icon :name="agentUsage(agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                           size="14px" />
                       </div>
                     </t-tooltip>
@@ -523,8 +523,8 @@
                 :name="isAgentSectionCollapsed('sharedReadonly') ? 'chevron-right' : 'chevron-down'" size="14px" />
             </div>
             <div v-show="!isSpaceAgentCollapsed(shared)" class="agent-card shared-agent-card" :class="{
-              'agent-mode-normal': shared.agent?.config?.agent_mode === 'quick-answer',
-              'agent-mode-agent': shared.agent?.config?.agent_mode === 'smart-reasoning'
+              'agent-mode-normal': agentUsage(shared.agent)?.agent_mode === 'quick-answer',
+              'agent-mode-agent': agentUsage(shared.agent)?.agent_mode === 'smart-reasoning'
             }" @click="handleSpaceAgentCardClick(shared)">
               <div class="card-decoration">
                 <svg class="star-icon" width="24" height="24" viewBox="0 0 20 20" fill="none"
@@ -548,7 +548,7 @@
                   <AgentAvatar v-else :name="shared.agent?.name" size="small" />
                   <span class="card-title" :title="shared.agent?.name">{{ shared.agent?.name }}</span>
                 </div>
-                <t-popup v-if="!shared.is_mine && authStore.hasRole('admin')"
+                <t-popup v-if="!shared.is_mine && authStore.isSystemAdmin"
                   :visible="openMoreAgentId === 'shared-tab-' + shared.share_id" trigger="hover"
                   overlayClassName="card-more-popup" destroy-on-close placement="bottom-right"
                   @update:visible="(v: boolean) => { if (!v) openMoreAgentId = null }">
@@ -575,12 +575,12 @@
                     <t-tag v-if="shared.disabled_by_me" theme="default" size="small" class="disabled-badge">{{
                       $t('agent.disabled') }}</t-tag>
                     <t-tooltip
-                      :content="shared.agent?.config?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
+                      :content="agentUsage(shared.agent)?.agent_mode === 'smart-reasoning' ? $t('agent.mode.agent') : $t('agent.mode.normal')"
                       placement="top">
                       <div class="feature-badge"
-                        :class="{ 'mode-normal': shared.agent?.config?.agent_mode === 'quick-answer', 'mode-agent': shared.agent?.config?.agent_mode === 'smart-reasoning' }">
+                        :class="{ 'mode-normal': agentUsage(shared.agent)?.agent_mode === 'quick-answer', 'mode-agent': agentUsage(shared.agent)?.agent_mode === 'smart-reasoning' }">
                         <t-icon
-                          :name="shared.agent?.config?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
+                          :name="agentUsage(shared.agent)?.agent_mode === 'smart-reasoning' ? 'control-platform' : 'chat'"
                           size="14px" />
                       </div>
                     </t-tooltip>
@@ -732,7 +732,7 @@
               <span class="shared-detail-value">{{ $t('organization.share.permissionReadonly') }}</span>
             </div>
             <!-- 能力范围（与共享范围说明一致） -->
-            <template v-if="currentSharedAgent.agent?.config">
+            <template v-if="authStore.isSystemAdmin && currentSharedAgent.agent?.config">
               <div class="shared-detail-section-title">{{ $t('agent.shareScope.title') }}</div>
               <div class="shared-detail-row">
                 <span class="shared-detail-label">{{ $t('agent.shareScope.knowledgeBase') }}</span>
@@ -769,7 +769,7 @@
     </Transition>
 
     <!-- 智能体编辑器弹窗 -->
-    <AgentEditorModal :visible="editorVisible" :mode="editorMode" :agent="editingAgent"
+    <AgentEditorModal v-if="authStore.isSystemAdmin" :visible="editorVisible" :mode="editorMode" :agent="editingAgent"
       :initialSection="editorInitialSection"
       :initialHighlightField="editorInitialHighlightField"
       :readOnly="editorMode === 'edit' && editingAgent != null && !canManageAgent(editingAgent as AgentWithUI)"
@@ -781,6 +781,7 @@
 </template>
 
 <script setup lang="ts">
+import { agentUsage } from '@/api/agent'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MessagePlugin, Icon as TIcon } from 'tdesign-vue-next'
@@ -816,7 +817,7 @@ const authStore = useAuthStore()
 // v2.13 业务资产治理收口：智能体管理（创建/编辑/删除/复制）收归空间
 // Admin+，与后端 routes_agent.go 的 g.Admin() 守卫对齐；原
 // OwnedAgentOrAdmin 的 creator 分支不再覆盖智能体写路径。
-const canManageAnyAgent = computed(() => authStore.hasRole('admin'))
+const canManageAnyAgent = computed(() => authStore.isSystemAdmin)
 
 const uiStore = useUIStore()
 const orgStore = useOrganizationStore()
@@ -1248,9 +1249,13 @@ function closeSharedAgentDetail() {
 async function handleUseSharedAgentInChat(shared: SharedAgentInfo) {
   if (!shared.agent?.id) return
   closeSharedAgentDetail()
+  await startAgentChat(shared.agent.id, String(shared.source_tenant_id))
+}
+
+async function startAgentChat(agentId: string, sourceTenantId?: string) {
   const settingsStore = useSettingsStore()
   const menuStore = useMenuStore()
-  settingsStore.selectAgent(shared.agent.id, String(shared.source_tenant_id))
+  settingsStore.selectAgent(agentId, sourceTenantId)
   try {
     const res = await createSessions({})
     if (res?.data?.id) {
@@ -1268,7 +1273,7 @@ async function handleUseSharedAgentInChat(shared: SharedAgentInfo) {
       menuStore.changeIsFirstSession(false)
       router.push({
         path: `/platform/chat/${sessionId}`,
-        query: { agent_id: shared.agent.id, source_tenant_id: String(shared.source_tenant_id) }
+        query: { agent_id: agentId, source_tenant_id: sourceTenantId }
       })
     } else {
       MessagePlugin.error(t('createChat.messages.createFailed'))
@@ -1280,6 +1285,10 @@ async function handleUseSharedAgentInChat(shared: SharedAgentInfo) {
 }
 
 const handleEdit = (agent: AgentWithUI) => {
+  if (!authStore.isSystemAdmin) {
+    void startAgentChat(agent.id)
+    return
+  }
   openMoreAgentId.value = null
   editingAgent.value = agent
   editorMode.value = 'edit'
@@ -1288,16 +1297,9 @@ const handleEdit = (agent: AgentWithUI) => {
   editorVisible.value = true
 }
 
-// canManageAgent mirrors the server-side Admin-only guard for agent
-// mutations; regular members get read-only + usage.
-// (PR 5 #1303): the agent's creator may always edit / delete; otherwise
-// Admin+ is required. Built-in agents have created_by="" → only Admin+
-// matches, which lines up with the "Admin can mutate tenant-owned
-// agents" rule. The server still enforces the same matrix on every
-// mutation; this gate just hides buttons the user has no authority
-// to use.
+// Only system administrators can open the agent configuration editor.
 function canManageAgent(agent: AgentWithUI): boolean {
-  return authStore.hasRole('admin')
+  return authStore.isSystemAdmin
 }
 
 // isMyAgent 仅用于卡片来源徽章在「我创建」与「同空间其他成员创建」之间切换。
@@ -1349,7 +1351,7 @@ const showShareGroupHeaders = computed(() => true)
 // admin / owner 对整个空间都有编辑权限，"仅查看"反而误导，统一改成
 // "本空间 · 其他成员"——按所有权而非权限来标注。
 const tenantSectionLabelKey = computed(() =>
-  authStore.hasRole('admin')
+  authStore.isSystemAdmin
     ? 'agent.sections.tenantOthers'
     : 'agent.sections.tenantReadonly'
 )
@@ -1357,7 +1359,7 @@ const tenantSectionLabelKey = computed(() =>
 // 与 KB 列表 .tenantSectionIconName 同理：admin/owner 看到"其他成员"配
 // usergroup（多人）；contributor/viewer 看到"仅查看"配 browse（眼睛）。
 const tenantSectionIconName = computed(() =>
-  authStore.hasRole('admin') ? 'usergroup' : 'browse'
+  authStore.isSystemAdmin ? 'usergroup' : 'browse'
 )
 
 // 分组折叠：ephemeral，只在当前会话生效。和 KnowledgeBaseList 共用同一套
@@ -1532,6 +1534,7 @@ const formatDate = (dateStr: string) => {
 
 // 暴露创建方法供外部调用
 const openCreateModal = () => {
+  if (!authStore.isSystemAdmin) return
   editingAgent.value = null
   editorMode.value = 'create'
   editorInitialSection.value = 'basic'

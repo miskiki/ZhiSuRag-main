@@ -1333,6 +1333,10 @@ func (h *TenantHandler) GetTenantKV(c *gin.Context) {
 		h.GetTenantRetrievalConfig(c)
 		return
 	case "memory-config":
+		if !types.IsSystemAdminFromContext(ctx) {
+			c.Error(errors.NewForbiddenError("memory configuration requires system administrator"))
+			return
+		}
 		h.GetTenantMemoryConfig(c)
 		return
 	default:
@@ -1363,9 +1367,9 @@ func (h *TenantHandler) UpdateTenantKV(c *gin.Context) {
 	// SystemAdmin-only（路由层已是 AdminOrSystemAdmin，这里按 key 精确
 	// 收紧）。通过本判定的请求即为系统管理员，天然满足这几键的集成
 	// 凭据可见性要求，原先的 CanViewIntegrationSecrets 检查不再可达、
-	// 随之移除；chat-history-config / memory-config 维持空间 Admin 语义不变。
+	// 随之移除；chat-history-config 维持空间 Admin 语义不变。
 	switch key {
-	case "retrieval-config", "web-search-config", "parser-engine-config", "storage-engine-config":
+	case "retrieval-config", "web-search-config", "parser-engine-config", "storage-engine-config", "memory-config":
 		if !types.IsSystemAdminFromContext(ctx) {
 			c.Error(errors.NewForbiddenError("platform-managed configuration requires system administrator"))
 			return

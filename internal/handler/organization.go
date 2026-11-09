@@ -1537,7 +1537,11 @@ func (h *OrganizationHandler) ListSharedAgents(c *gin.Context) {
 		c.Error(apperrors.NewInternalServerError("Failed to list shared agents"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": list, "total": len(list)})
+	response := make([]sharedAgentResponse, 0, len(list))
+	for _, item := range list {
+		response = append(response, sharedAgentResponse{SharedAgentInfo: item, Agent: agentForResponse(ctx, item.Agent)})
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": response, "total": len(response)})
 }
 
 // listSpaceKnowledgeBasesInOrganization returns merged list of direct shared KBs and agent-carried KBs in the org (for list and count).
@@ -1735,7 +1739,11 @@ func (h *OrganizationHandler) ListOrganizationSharedAgents(c *gin.Context) {
 		c.Error(apperrors.NewInternalServerError("Failed to list shared agents"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": list, "total": len(list)})
+	response := make([]organizationAgentResponse, 0, len(list))
+	for _, item := range list {
+		response = append(response, organizationAgentResponse{OrganizationSharedAgentItem: item, Agent: agentForResponse(ctx, item.Agent)})
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": response, "total": len(response)})
 }
 
 // SetSharedAgentDisabledByMeRequest is the body for POST /shared-agents/disabled
