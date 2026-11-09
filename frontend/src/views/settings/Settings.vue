@@ -124,7 +124,7 @@
                   </div>
 
                   <!-- 长期记忆（空间级开关） -->
-                  <div v-if="currentSection === 'memory'" class="section">
+                  <div v-if="currentSection === 'memory' && authStore.isSystemAdmin" class="section">
                     <MemoryWorkspaceSettings />
                   </div>
 
@@ -366,6 +366,7 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 
 const canSeeSection = (key: string): boolean => {
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
+  if (key === 'memory') return authStore.isSystemAdmin
   // Personal account sections do not depend on workspace membership. Keeping
   // them visible also means "个人设置" never dead-ends while roles load.
   if (SETTINGS_ACCOUNT_SECTIONS.has(key)) return true

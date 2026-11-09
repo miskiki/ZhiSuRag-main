@@ -262,10 +262,14 @@ func (h *CustomAgentHandler) ListAgents(c *gin.Context) {
 	// 内建 agent（IsBuiltin=true, CreatedBy=""）不会有 creator_name，前端按 builtin
 	// 分支单独渲染。
 	enrichAgentCreatorNames(ctx, h.userService, agents)
+	responses := make([]*agentResponse, 0, len(agents))
+	for _, agent := range agents {
+		responses = append(responses, agentForResponse(ctx, agent))
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":                true,
-		"data":                   agents,
+		"data":                   responses,
 		"disabled_own_agent_ids": disabledOwnIDs,
 	})
 }

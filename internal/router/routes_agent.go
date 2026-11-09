@@ -12,38 +12,28 @@ import (
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
 
-// RegisterCustomAgentRoutes registers custom agent routes.
-//
-// Mutating routes use OwnedAgentOrAdmin: the original creator can edit
-// their agent, otherwise Admin+ is required. Built-in agents
-// (IsBuiltin=true) have an empty creator and are always Admin+. Reads
-// are Viewer+, copy is Contributor+ (the copy is owned by the caller).
+// RegisterCustomAgentRoutes separates agent usage from platform-only authoring.
 func RegisterCustomAgentRoutes(r *gin.RouterGroup, agentHandler *handler.CustomAgentHandler, g *rbacGuards) {
 	agents := g.apiKeyGroup(r.Group("/agents"), apiKeyFullAccess())
-	// agentsRead are the agent read endpoints. They stay full-access only for
-	// plain scoped keys (agent config can carry sensitive model/MCP bindings),
-	// but read_agents, chat, or manage_agents may read them.
 	agentsRead := agents.With(apiKeyReadAgents(apiKeyManageAgents(apiKeyChat(apiKeyFullAccess()))))
-	// agentsWrite are the agent authoring endpoints. Owner by default, but a
-	// key granted manage_agents may author agents without full Owner.
 	agentsWrite := agents.With(apiKeyManageAgents(apiKeyFullAccess()))
 	{
-		// Get placeholder definitions (must be before /:id to avoid conflict) — Viewer+
-		agentsRead.GET("/placeholders", g.Viewer(), agentHandler.GetPlaceholders)
-		// List smart-reasoning agent type presets (rag-qa / wiki-qa / hybrid / custom) — Viewer+
-		agentsRead.GET("/type-presets", g.Viewer(), agentHandler.GetAgentTypePresets)
-		// Create custom agent — Contributor+
-		agentsWrite.POST("", g.Admin(), agentHandler.CreateAgent)
+		// Get placeholder definitions (must be before /:id to avoid conflict)
+		agentsRead.GET("/placeholders", g.SystemAdmin(), agentHandler.GetPlaceholders)
+		// List smart-reasoning agent type presets (rag-qa / wiki-qa / hybrid / custom)
+		agentsRead.GET("/type-presets", g.SystemAdmin(), agentHandler.GetAgentTypePresets)
+		// Create custom agent
+		agentsWrite.POST("", g.SystemAdmin(), agentHandler.CreateAgent)
 		// List all agents (including built-in) — Viewer+
 		agentsRead.GET("", g.Viewer(), agentHandler.ListAgents)
-		// Get agent by ID — Viewer+
-		agentsRead.GET("/:id", g.Viewer(), agentHandler.GetAgent)
-		// Update agent — creator OR Admin+
-		agentsWrite.PUT("/:id", g.Admin(), agentHandler.UpdateAgent)
-		// Delete agent — creator OR Admin+
-		agentsWrite.DELETE("/:id", g.Admin(), agentHandler.DeleteAgent)
-		// Copy agent — Contributor+ (copy is owned by the caller)
-		agentsWrite.POST("/:id/copy", g.Admin(), agentHandler.CopyAgent)
+		// Get agent by ID
+		agentsRead.GET("/:id", g.SystemAdmin(), agentHandler.GetAgent)
+		// Update agent
+		agentsWrite.PUT("/:id", g.SystemAdmin(), agentHandler.UpdateAgent)
+		// Delete agent
+		agentsWrite.DELETE("/:id", g.SystemAdmin(), agentHandler.DeleteAgent)
+		// Copy agent (copy is owned by the caller)
+		agentsWrite.POST("/:id/copy", g.SystemAdmin(), agentHandler.CopyAgent)
 	}
 	// Registered outside the group to avoid Gin route conflict with /agents/:id/shares in organization routes
 	g.apiKeyRoute(r, http.MethodGet, "/agents/:id/suggested-questions",
@@ -178,20 +168,12 @@ func RegisterOrganizationRoutes(r *gin.RouterGroup, orgHandler *handler.Organiza
 		kbShares.DELETE("/:share_id", g.OwnedKBOrAdmin(), orgHandler.RemoveShare)
 	}
 
-	// Agent sharing routes — same rationale as KB shares: 分享/取消分享
-	// 跟修改 agent 同等敏感，挂 OwnedAgentOrAdmin。
-	//
-	// GET 走 OwnedAgentOrAdmin 作为 JWT 侧的 owner 校验；service 层
-	// ListSharesByAgent 现在也强制 tenant 归属（与 ListSharesByKnowledgeBase
-	// 对齐），这样 full-access API key（会短路路由 guard）也无法跨空间
-	// 枚举他人 agent 的分享。
-	// 同 KB 分享：分享管理不通过 capability 授予；仅 full-access key
-	// （空间级全权）可管理 agent 分享，scoped key 保持 default-deny。
+	// Sharing changes which workspaces can use the agent and is platform-managed.
 	agentShares := g.apiKeyGroup(r.Group("/agents/:id/shares"), apiKeyFullAccess())
 	{
-		agentShares.POST("", g.OwnedAgentOrAdmin(), orgHandler.ShareAgent)
-		agentShares.GET("", g.OwnedAgentOrAdmin(), orgHandler.ListAgentShares)
-		agentShares.DELETE("/:share_id", g.OwnedAgentOrAdmin(), orgHandler.RemoveAgentShare)
+		agentShares.POST("", g.SystemAdmin(), orgHandler.ShareAgent)
+		agentShares.GET("", g.SystemAdmin(), orgHandler.ListAgentShares)
+		agentShares.DELETE("/:share_id", g.SystemAdmin(), orgHandler.RemoveAgentShare)
 	}
 
 	// Shared knowledge bases route — Viewer+
@@ -201,7 +183,7 @@ func RegisterOrganizationRoutes(r *gin.RouterGroup, orgHandler *handler.Organiza
 	// "Disable by me" 是空间级偏好（写到 tenant_disabled_shared_agents），
 	// 影响整个空间在会话下拉里看到的 agent 列表。任何 Viewer 改这个表就
 	// 等于替整个空间做决定 — 必须 Admin+ 才允许调整。
-	g.apiKeyRoute(r, http.MethodPost, "/shared-agents/disabled", apiKeyManageSpaces(apiKeyFullAccess()), g.Admin(), orgHandler.SetSharedAgentDisabledByMe)
+	g.apiKeyRoute(r, http.MethodPost, "/shared-agents/disabled", apiKeyManageSpaces(apiKeyFullAccess()), g.SystemAdmin(), orgHandler.SetSharedAgentDisabledByMe)
 }
 
 // RegisterEmbedPublicRoutes registers anonymous embed endpoints secured by publish tokens.

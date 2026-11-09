@@ -151,8 +151,14 @@ export interface CustomAgent {
   // creator_name 由后端 list 接口批量回填，仅用于列表卡片来源徽章。
   creator_name?: string;
   config: CustomAgentConfig;
+  usage?: CustomAgentConfig;
   created_at?: string;
   updated_at?: string;
+}
+
+// Use the server-projected capabilities for members without configuration access.
+export function agentUsage(agent?: { id: string; usage?: CustomAgentConfig; config?: CustomAgentConfig } | null): CustomAgentConfig | undefined {
+  return agent?.usage ?? agent?.config
 }
 
 // 创建智能体请求

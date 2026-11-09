@@ -21,7 +21,7 @@ func RegisterMemoryRoutes(r *gin.RouterGroup, memoryHandler *handler.MemoryHandl
 	memoryGroup := g.apiKeyGroup(r.Group("/memory", g.Viewer()), apiKeyFullAccess())
 	{
 		memoryGroup.GET("/settings", memoryHandler.GetSettings)
-		memoryGroup.PUT("/settings", memoryHandler.UpdateSettings)
+		memoryGroup.PUT("/settings", g.SystemAdmin(), memoryHandler.UpdateSettings)
 		memoryGroup.GET("/items", memoryHandler.ListItems)
 		memoryGroup.POST("/items", memoryHandler.CreateItem)
 		memoryGroup.DELETE("/items", memoryHandler.Clear)
