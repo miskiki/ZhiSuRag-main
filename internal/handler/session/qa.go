@@ -17,6 +17,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/event"
 	"github.com/Tencent/WeKnora/internal/logger"
+	modelchat "github.com/Tencent/WeKnora/internal/models/chat"
 	"github.com/Tencent/WeKnora/internal/storageurl"
 	"github.com/Tencent/WeKnora/internal/types"
 	secutils "github.com/Tencent/WeKnora/internal/utils"
@@ -891,6 +892,10 @@ const (
 func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle bool) {
 	ctx := reqCtx.ctx
 	sessionID := reqCtx.sessionID
+	identityAnswer := modelchat.ProductIdentityAnswer(reqCtx.query)
+	if identityAnswer != "" {
+		generateTitle = false
+	}
 
 	// Persist the input-bar state used for this request so reopening the
 	// session can rehydrate agent / model / KB / web-search / MCP selections.
@@ -1028,6 +1033,20 @@ func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle
 			}
 		}()
 
+		if identityAnswer != "" {
+			streamCtx.eventBus.Emit(streamCtx.asyncCtx, event.Event{
+				ID: "product-identity-" + reqCtx.assistantMessage.ID, Type: event.EventAgentFinalAnswer, SessionID: sessionID,
+				Data: event.AgentFinalAnswerData{Content: identityAnswer, Done: true},
+			})
+			if mode == qaModeAgent {
+				streamCtx.eventBus.Emit(streamCtx.asyncCtx, event.Event{
+					Type: event.EventAgentComplete, SessionID: sessionID,
+					Data: event.AgentCompleteData{SessionID: sessionID, MessageID: reqCtx.assistantMessage.ID, FinalAnswer: identityAnswer},
+				})
+			}
+			return
+		}
+
 		// Resolve pre-uploaded attachments (may still be parsing): waits with a
 		// timeline step so the send is not blocked, then injects content/images.
 		h.resolveTemporaryAttachments(streamCtx, reqCtx)
@@ -1061,7 +1080,7 @@ func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle
 					Type:      event.EventError,
 					SessionID: sessionID,
 					Data: event.ErrorData{
-						Error:     serviceErr.Error(),
+						Error:     "智能助手暂时无法完成请求，请稍后重试。",
 						Stage:     stageName,
 						SessionID: sessionID,
 					},

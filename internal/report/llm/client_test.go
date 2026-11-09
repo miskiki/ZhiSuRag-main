@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -89,8 +90,8 @@ func TestCompleteServiceError(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newTestClient(srv).Complete(context.Background(), "s", "u")
-	if err == nil || !strings.Contains(err.Error(), "context length") {
-		t.Errorf("应透出服务端错误信息，实际: %v", err)
+	if err == nil || !errors.Is(err, ErrContextBudget) {
+		t.Errorf("应识别上下文预算错误，实际: %v", err)
 	}
 }
 

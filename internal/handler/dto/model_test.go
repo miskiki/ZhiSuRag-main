@@ -24,7 +24,7 @@ func TestModelResponse_OmitsSecrets(t *testing.T) {
 			Provider:  "openai",
 		},
 	}
-	body, err := json.Marshal(NewModelResponse(adminContext(), m))
+	body, err := json.Marshal(NewModelResponse(context.WithValue(adminContext(), types.SystemAdminContextKey, true), m))
 	assert.NoError(t, err)
 	s := string(body)
 	assert.NotContains(t, s, "sk-real-api-key-do-not-leak")
@@ -103,7 +103,7 @@ func TestModelResponse_SystemAdminCanManageBuiltinConfig(t *testing.T) {
 
 func TestModelResponse_ViewerStripsIntegrationDetail(t *testing.T) {
 	m := &types.Model{
-		ID: "m-2",
+		ID: "m-2", Name: "real-model-v1", DisplayName: "Real Provider", Source: types.ModelSourceLocal,
 		Parameters: types.ModelParameters{
 			BaseURL:       "https://tenant-private.example.com",
 			CustomHeaders: map[string]string{"Authorization": "Bearer secret"},
@@ -112,6 +112,10 @@ func TestModelResponse_ViewerStripsIntegrationDetail(t *testing.T) {
 	}
 	resp := NewModelResponse(viewerContext(), m)
 	assert.Empty(t, resp.Parameters.BaseURL)
+	assert.Empty(t, resp.Parameters.Provider)
+	assert.Empty(t, resp.Source)
+	assert.NotEqual(t, m.Name, resp.Name)
+	assert.NotEqual(t, m.DisplayName, resp.DisplayName)
 	assert.Nil(t, resp.Parameters.CustomHeaders)
 	assert.Nil(t, resp.Parameters.ExtraConfig)
 }

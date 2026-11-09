@@ -669,13 +669,20 @@ func (s *modelService) GetChatModel(ctx context.Context, modelId string) (chat.C
 
 	appID, appSecret := s.resolveWeKnoraCloudCredentials(ctx, &model.Parameters)
 
-	chatModel, err := chat.NewChat(chat.ConfigFromModel(model, appID, appSecret), s.ollamaService)
+	chatConfig := chat.ConfigFromModel(model, appID, appSecret)
+	if !types.IsBackgroundTask(ctx) {
+		models, listErr := s.repo.List(ctx, tenantID, "", "")
+		if listErr == nil {
+			chatConfig.ProtectedModels = models
+		}
+	}
+	chatModel, err := chat.NewChat(chatConfig, s.ollamaService)
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{
 			"model_id":   model.ID,
 			"model_name": model.Name,
 		})
-		return nil, err
+		return nil, errors.New("智能助手暂时不可用，请稍后重试")
 	}
 
 	return chatModel, nil
