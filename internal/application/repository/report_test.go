@@ -242,3 +242,34 @@ func TestCanceledReportIsNotReclassifiedAsLegacyOnReload(t *testing.T) {
 	_, err := r.ResolveSnapshot(ctx, "m1", nil)
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
+func TestTaskReportSavesVersionsThroughReply(t *testing.T) {
+	r, ctx := reportTestRepo(t)
+	require.NoError(t, r.db.Session(&gorm.Session{SkipHooks: true}).Create(&types.Message{ID: "task-message", SessionID: "s1", Role: "assistant", Content: "任务已完成", IsCompleted: true}).Error)
+	original, err := types.NewReportSnapshot("就业分析报告", "## 一、就业情况\n\n就业帮扶252748人。", "employment")
+	require.NoError(t, err)
+	loads := 0
+	r = NewTaskReportRepository(r.db, func(_ context.Context, tenant uint64, id string) (*types.ReportSnapshot, error) {
+		require.Equal(t, uint64(7), tenant)
+		require.Equal(t, "task-message", id)
+		loads++
+		return original, nil
+	})
+	other := context.WithValue(ctx, types.UserIDContextKey, "other")
+	_, err = r.ResolveSnapshot(other, "task-message", nil)
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.Zero(t, loads)
+	v2, err := r.SaveVersion(ctx, "task-message", 1, original.Title, original.BodyMarkdown+"\n\n补充核验说明。")
+	require.NoError(t, err)
+	require.Equal(t, 2, v2.Revision)
+	require.True(t, v2.Saved)
+	r = NewReportRepository(r.db)
+	v1 := 1
+	content, err := r.ResolveSnapshot(ctx, "task-message", &v1)
+	require.NoError(t, err)
+	require.Equal(t, original.BodyMarkdown, content.BodyMarkdown)
+	items, count, err := r.List(ctx, 1, 20)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	require.Equal(t, v2.BodyMarkdown, items[0].BodyMarkdown)
+	require.Equal(t, 1, loads)
+}

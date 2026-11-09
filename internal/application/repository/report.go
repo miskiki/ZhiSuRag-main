@@ -15,7 +15,16 @@ import (
 
 var ErrReportConflict = errors.New("报告已有新版本，请保留草稿并重新打开最新版本")
 
-type ReportRepository struct{ db *gorm.DB }
+type TaskReportSnapshot func(context.Context, uint64, string) (*types.ReportSnapshot, error)
+
+type ReportRepository struct {
+	db           *gorm.DB
+	taskSnapshot TaskReportSnapshot
+}
+
+func NewTaskReportRepository(db *gorm.DB, snapshot TaskReportSnapshot) *ReportRepository {
+	return &ReportRepository{db: db, taskSnapshot: snapshot}
+}
 
 func NewReportRepository(db *gorm.DB) *ReportRepository { return &ReportRepository{db: db} }
 
@@ -42,6 +51,25 @@ func (r *ReportRepository) message(ctx context.Context, id string) (*types.Messa
 		return nil, err
 	}
 	hydrateReportSnapshot(ctx, r.db, &m)
+	if m.ReportSnapshot == nil && r.taskSnapshot != nil {
+		snapshot, err := r.taskSnapshot(ctx, tenant, m.ID)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+		if snapshot != nil {
+			updated := r.db.WithContext(ctx).Model(&types.Message{}).
+				Where("id = ? AND report_snapshot IS NULL", m.ID).
+				Update("report_snapshot", snapshot)
+			if updated.Error != nil {
+				return nil, updated.Error
+			}
+			if updated.RowsAffected > 0 {
+				m.ReportSnapshot = snapshot
+			} else if err := r.db.WithContext(ctx).First(&m, "id = ?", m.ID).Error; err != nil {
+				return nil, err
+			}
+		}
+	}
 	if m.ReportSnapshot == nil || m.ReportSnapshot.BodyMarkdown == "" {
 		return nil, gorm.ErrRecordNotFound
 	}
@@ -126,7 +154,7 @@ func reportVersion(rep *types.Report, revision int, s *types.ReportSnapshot, own
 func (r *ReportRepository) SaveVersion(ctx context.Context, messageID string, baseRevision int, title, markdown string) (types.ReportContent, error) {
 	var out types.ReportContent
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		scoped := NewReportRepository(tx)
+		scoped := NewTaskReportRepository(tx, r.taskSnapshot)
 		m, err := scoped.message(ctx, messageID)
 		if err != nil {
 			return err

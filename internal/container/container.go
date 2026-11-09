@@ -392,7 +392,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 
 	// 分析报告：配置未开启时 service 为 nil，handler 与路由据此整体跳过。
 	must(container.Provide(initReportHandler))
-	must(container.Provide(repository.NewReportRepository))
+	must(container.Provide(initReportRepository))
 	must(container.Provide(handler.NewConfiguredReportDocumentHandler))
 
 	// HTTP handlers layer
@@ -1860,4 +1860,30 @@ func initReportHandler(
 		return nil
 	}
 	return handler.NewReportHandler(svc, knowledge, files)
+}
+
+func initReportRepository(db *gorm.DB, tasks *app.Service, knowledge interfaces.KnowledgeService) *repository.ReportRepository {
+	if tasks == nil {
+		return repository.NewReportRepository(db)
+	}
+	return repository.NewTaskReportRepository(db, func(ctx context.Context, tenant uint64, id string) (*types.ReportSnapshot, error) {
+		ids, err := tasks.SourceIDs(ctx, tenant, id)
+		if errors.Is(err, app.ErrNotFound) {
+			return nil, gorm.ErrRecordNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			k, err := knowledge.GetKnowledgeByID(ctx, id)
+			if err != nil || k == nil || k.TenantID != tenant {
+				return nil, gorm.ErrRecordNotFound
+			}
+		}
+		snapshot, err := tasks.ChatSnapshot(ctx, tenant, id)
+		if errors.Is(err, app.ErrNotFound) {
+			return nil, gorm.ErrRecordNotFound
+		}
+		return snapshot, err
+	})
 }

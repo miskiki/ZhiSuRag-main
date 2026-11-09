@@ -42,7 +42,7 @@
                 <div class="ai-markdown-template markdown-content" v-stable-html="renderedHTML">
                 </div>
             </div>
-            <ReportTaskCard v-if="reportTaskID(session)" :job-id="reportTaskID(session)" />
+            <ReportTaskCard v-if="reportTaskID(session)" :job-id="reportTaskID(session)" @ready="readyReportTaskId = $event" />
             <!-- 复制和添加到知识库按钮 - 非 Agent 模式下显示 -->
             <div v-if="answerFullyRendered && (content || session.content)" class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer"
@@ -50,10 +50,10 @@
                     <t-icon name="copy" />
                 </t-button>
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleAddToKnowledge"
-                    :title="session?.report_snapshot ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
+                    :title="hasReportDocument ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
                     <t-icon name="bookmark-add" />
                 </t-button>
-                <ReportAnswerActions v-if="session?.report_snapshot && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
+                <ReportAnswerActions v-if="hasReportDocument && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
                 <!-- Skill artifact download: only shown when this reply's
                      assistant message actually recorded any generated files.
                      Emptiness is the default: the button stays hidden for
@@ -313,8 +313,12 @@ const handleCopyAnswer = async () => {
 };
 
 // 添加到知识库
+const readyReportTaskId = ref('')
+const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot ||
+  (readyReportTaskId.value && readyReportTaskId.value === reportTaskID(props.session))))
+
 const handleAddToKnowledge = async () => {
-    if (props.session?.report_snapshot) {
+    if (hasReportDocument.value) {
         try {
             const { data: report } = await getReportDocument(messageIdForArtifacts.value);
             uiStore.openManualEditor({ mode: 'create', title: report.title, content: report.body_markdown, status: 'draft',

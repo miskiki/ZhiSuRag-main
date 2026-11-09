@@ -326,7 +326,7 @@
                 <div v-stable-html="renderAnswerContent(event === activeAnswerEventRef ? typedAnswer : event.content)">
                 </div>
               </div>
-              <ReportTaskCard v-if="!embeddedMode && event === activeAnswerEventRef && reportTaskID(session)" :job-id="reportTaskID(session)" />
+              <ReportTaskCard v-if="!embeddedMode && event === activeAnswerEventRef && reportTaskID(session)" :job-id="reportTaskID(session)" @ready="readyReportTaskId = $event" />
               <div v-if="answerFullyRendered && event.done && event.content && event.content.trim() && !embeddedMode"
                 class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer(event)"
@@ -334,10 +334,10 @@
                   <t-icon name="copy" />
                 </t-button>
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleAddToKnowledge(event)"
-                  :title="session.report_snapshot ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
+                  :title="hasReportDocument ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
                   <t-icon name="bookmark-add" />
                 </t-button>
-                <ReportAnswerActions v-if="session.report_snapshot && event === activeAnswerEventRef && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
+                <ReportAnswerActions v-if="hasReportDocument && event === activeAnswerEventRef && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
                 <!-- Skill artifact download: only shown when the persisted
                      assistant message recorded any generated files. Agent
                      mode is the primary path for skills, so this is where
@@ -2831,8 +2831,12 @@ const handleCopyAnswer = async (answerEvent: any) => {
   await copyWithToast(content, 'agentStream.copy.success', 'agentStream.copy.failed');
 };
 
+const readyReportTaskId = ref('')
+const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot ||
+  (readyReportTaskId.value && readyReportTaskId.value === reportTaskID(props.session))))
+
 const handleAddToKnowledge = async (answerEvent: any) => {
-  if (props.session?.report_snapshot && answerEvent === activeAnswerEventRef.value) {
+  if (hasReportDocument.value && answerEvent === activeAnswerEventRef.value) {
     try {
       const { data: report } = await getReportDocument(messageIdForArtifacts.value);
       uiStore.openManualEditor({ mode: 'create', title: report.title, content: report.body_markdown, status: 'draft',
