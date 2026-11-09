@@ -41,6 +41,7 @@ services:
       - data-files:/data/files
       - docreader-tmp:/tmp/docreader:ro
       - ./config/config.yaml:/app/config/config.yaml
+      - ./config/analysis_report_templates:/app/config/analysis_report_templates:ro
       - ./config/prompt_templates:/app/config/prompt_templates
       # 内置智能体与智能体类型预设：挂载宿主机文件，改 YAML 后重启 app 容器即生效（无需重建镜像）
       - ./config/builtin_agents.yaml:/app/config/builtin_agents.yaml
@@ -91,6 +92,9 @@ services:
       # gin 信任的代理 CIDR（逗号分隔）；显式设为空字符串则禁用代理信任。
       # 默认信任 loopback + 私网段（容器网络内 nginx 已覆盖）
       # - ZHISHU_TRUSTED_PROXIES=${ZHISHU_TRUSTED_PROXIES:-}
+      # Word 母版和 PDF 渲染器。可以将部署环境提供的字体只读挂载到 /fonts。
+      - REPORT_REFERENCE_DIR=${REPORT_REFERENCE_DIR:-/app/config/analysis_report_templates}
+      - REPORT_PDF_CONVERTER=${REPORT_PDF_CONVERTER:-/usr/bin/soffice}
       # 启动时自动执行数据库迁移；设为 false 禁用，默认启用
       - AUTO_MIGRATE=${AUTO_MIGRATE:-true}
       # IM 渠道图片/文件外链的外部可达 URL。IM 显示知识库图片需二选一：

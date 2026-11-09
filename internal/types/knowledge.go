@@ -256,15 +256,17 @@ func (k *Knowledge) BeforeCreate(tx *gorm.DB) (err error) {
 
 // ManualKnowledgeMetadata stores metadata for manual Markdown knowledge content.
 type ManualKnowledgeMetadata struct {
-	Content   string `json:"content"`
-	Format    string `json:"format"`
-	Status    string `json:"status"`
-	Version   int    `json:"version"`
-	UpdatedAt string `json:"updated_at"`
+	SourceReport *ReportKnowledgeSource `json:"source_report,omitempty"`
+	Content      string                 `json:"content"`
+	Format       string                 `json:"format"`
+	Status       string                 `json:"status"`
+	Version      int                    `json:"version"`
+	UpdatedAt    string                 `json:"updated_at"`
 }
 
 // ManualKnowledgePayload represents the payload for manual knowledge operations.
 type ManualKnowledgePayload struct {
+	SourceReport  *ReportKnowledgeSource     `json:"source_report,omitempty"`
 	Title         string                     `json:"title"`
 	Content       string                     `json:"content"`
 	Status        string                     `json:"status"`

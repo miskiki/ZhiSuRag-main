@@ -9,10 +9,11 @@
 
 id: bottom_line
 name: 兜底保障分析报告
+document_title: 脱贫户和监测对象兜底保障情况专题分析
 version: 1
-export_template: periodic
+export_template: thematic
 source_template: 来源模板二.docx
-target_docx: periodic.docx
+target_docx: thematic.docx
 
 vars:
   year: 2026
@@ -53,6 +54,7 @@ sections:
       5. 与残疾人比对情况。
     anchors:
       - poverty_population_bundle
+      - registered_relief_bundle
 
   - id: sec_monitor_objects_comparison
     title: 监测对象中兜底保障情况

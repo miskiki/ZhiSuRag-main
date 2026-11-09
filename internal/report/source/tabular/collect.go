@@ -81,6 +81,12 @@ func ScalarByColumn(res QueryResult) (map[string]float64, error) {
 	return out, nil
 }
 
+// ToFloat 把驱动返回值转成 float64。
+//
+// 导出是因为上层取数需要从结果集里取值：HUGEINT 会以 *big.Int 形式返回，
+// 不转换的话既不能参与计算也不能序列化。
+func ToFloat(v interface{}) (float64, bool) { return toFloat(v) }
+
 // toFloat 把驱动返回的数值转成 float64。非数值返回 false。
 func toFloat(v interface{}) (float64, bool) {
 	switch x := v.(type) {

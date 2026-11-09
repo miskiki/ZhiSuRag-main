@@ -43,7 +43,7 @@ func newChatSkillRouter(h *SkillHandler) *gin.Engine {
 	return r
 }
 
-func TestListSkillsHidesThePickerWhenNoSandboxConfigIsSelected(t *testing.T) {
+func TestListSkillsOffersOnlyReportBuiltinsWithoutSandbox(t *testing.T) {
 	lister := &fakeUsableSkillLister{
 		skills: []*types.TenantSkillEntity{{Name: "ppt-generator", Description: "make ppt"}},
 	}
@@ -60,8 +60,11 @@ func TestListSkillsHidesThePickerWhenNoSandboxConfigIsSelected(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.True(t, body.Success)
-	require.Empty(t, body.Data, "preloaded and unscoped skills must not appear in @")
-	require.False(t, body.SkillsAvailable)
+	require.Len(t, body.Data, 3, "instruction-only reports do not require a sandbox; host script skills remain hidden")
+	require.Equal(t, "report-monitoring", body.Data[0].Name)
+	require.Equal(t, "report-employment", body.Data[1].Name)
+	require.Equal(t, "report-bottom-line", body.Data[2].Name)
+	require.True(t, body.SkillsAvailable)
 	require.Empty(t, lister.configID)
 }
 
@@ -90,7 +93,6 @@ func TestListSkillsReturnsUsableInstalledSkillsForTheSelectedConfig(t *testing.T
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.True(t, body.Success)
 	require.True(t, body.SkillsAvailable)
-	require.Equal(t, []SkillInfoResponse{
-		{Name: "ppt-generator", Description: "make ppt"},
-	}, body.Data)
+	require.Len(t, body.Data, 4)
+	require.Equal(t, SkillInfoResponse{Name: "ppt-generator", Description: "make ppt"}, body.Data[3])
 }

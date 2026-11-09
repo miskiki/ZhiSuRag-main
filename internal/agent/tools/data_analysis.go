@@ -20,7 +20,7 @@ import (
 var dataAnalysisTool = BaseTool{
 	name: ToolDataAnalysis,
 	description: "Use this tool when the knowledge is CSV or Excel files. It loads the data into memory and executes SQL for data analysis. " +
-		"For Excel files with multiple sheets, every sheet is loaded into the same table and the source sheet name is exposed as a '__sheet_name' column so you can filter/aggregate per sheet. " +
+		"For report analyst Excel workbooks, pass the exact sheet_name and use FROM report_sheet. For other multi-sheet Excel analysis, filter the combined table by '__sheet_name'. " +
 		"If the user's question requires data statistics, convert the question into SQL and execute it.",
 	schema: utils.GenerateSchema[DataAnalysisInput](),
 }
@@ -105,6 +105,7 @@ func buildMissingColumnSuggestion(sqlErr error, schema *TableSchema) string {
 type DataAnalysisInput struct {
 	KnowledgeID string `json:"knowledge_id" jsonschema:"short dN document ID to query"`
 	Sql         string `json:"sql" jsonschema:"SQL to be executed on knowledge"`
+	SheetName   string `json:"sheet_name,omitempty" jsonschema:"For report analyst Excel workbooks: exact worksheet name returned by data_schema"`
 }
 
 type DataAnalysisTool struct {
@@ -126,6 +127,7 @@ type DataAnalysisTool struct {
 	storageResolver interfaces.StorageBackendResolver
 	searchTargets   types.SearchTargets
 	scopeEnforced   bool
+	reportWorkbook  *reportWorkbookReader
 }
 
 // WithSearchTargets enables the Agent-only authorization boundary. Other
@@ -232,7 +234,7 @@ func (t *DataAnalysisTool) Execute(ctx context.Context, args json.RawMessage) (*
 		}
 	}
 
-	schema, err := t.LoadFromKnowledgeID(ctx, input.KnowledgeID)
+	schema, err := t.loadQuerySchema(ctx, &input)
 	if err != nil {
 		logger.Errorf(ctx, "[Tool][DataAnalysis] Failed to load knowledge ID '%s': %v", input.KnowledgeID, err)
 		return &types.ToolResult{

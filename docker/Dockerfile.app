@@ -95,7 +95,7 @@ RUN if [ -n "$APK_MIRROR_ARG" ]; then \
         python3 python3-pip python3-dev libffi-dev libssl-dev \
         nodejs npm \
         gosu \
-        ffmpeg && \
+        ffmpeg libreoffice-writer fonts-noto-cjk fontconfig && \
     python3 -m pip install --break-system-packages --upgrade pip setuptools wheel && \
     mkdir -p /home/appuser/.local/bin && \
     if [ -f "/app/packages/uv-x86_64-unknown-linux-gnu.tar.gz" ]; then \
@@ -112,6 +112,8 @@ RUN if [ -n "$APK_MIRROR_ARG" ]; then \
     chmod +x /usr/local/bin/uvx && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
+
+COPY docker/report-fonts.conf /etc/fonts/conf.d/60-zhishu-report.conf
 
 # Create data directories and set permissions
 RUN mkdir -p /data/files && \

@@ -111,3 +111,33 @@ extract:
 tenant:
   # Enable cross-tenant access (can be enabled for intranet environments)
   enable_cross_tenant_access: false
+
+# 分析报告
+# 默认关闭：报告依赖独立的模型端点与中文字体，缺任一项都会在生成时失败。
+# 部署环境确认具备条件后再打开，打开后 /api/v1/reports 才会注册。
+report:
+  enable: false
+  # 任务工作目录，空则用系统临时目录下的 zhishu-reports
+  work_dir: ""
+  # 模板与锚点文件，空则按仓库默认位置查找 config/report_templates 与 config/report_anchors.yaml
+  template_dir: ""
+  anchor_file: ""
+  # 留空沿用内置导出版式。容器可指定只读的 DOCX 母版目录及 LibreOffice。
+  reference_dir: ""
+  pdf_converter: ""
+  # 单次提交的材料上限
+  max_material_mb: 64
+  max_files: 20
+  # 排队上限与并发。默认并发 1：单任务就会把本地模型打满
+  max_queue: 10
+  concurrency: 1
+  # 产物保留时长与单任务总时限
+  retain_hours: 24
+  job_timeout_minutes: 20
+  # OpenAI 兼容端点
+  llm_base_url: "http://127.0.0.1:8081/v1"
+  llm_model: "qwen3.6-35b-a3b"
+  llm_timeout_seconds: 120
+  # 中文字体。留空走系统查找，找不到会直接报错而不是产出无字形的 PDF
+  font_body: ""
+  font_head: ""

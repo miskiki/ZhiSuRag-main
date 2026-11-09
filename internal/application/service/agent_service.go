@@ -242,8 +242,7 @@ func (s *agentService) CreateAgentEngine(
 	// remains so tests (and any caller that still points at a host
 	// directory) can construct a manager. Install mode initializes for
 	// the shell without hanging a skills manager on the engine.
-	offerSkills := config.SkillsEnabled &&
-		(len(config.SkillDirs) > 0 || len(config.TenantSkills) > 0)
+	offerSkills := config.SkillsEnabled
 	if offerSkills || config.SkillInstallMode() {
 		skillsManager, err := s.initializeSkillsManager(ctx, sessionID, config, toolRegistry)
 		if err != nil {
@@ -360,6 +359,11 @@ func (s *agentService) resolveKBAndDocInfos(
 		logger.Warnf(ctx, "Failed to get selected document details: %v", err)
 		selectedDocs = []*agent.SelectedDocumentInfo{}
 	}
+	if config.ReportWorkbook && len(selectedDocs) > 0 {
+		for _, kb := range kbInfos {
+			kb.RecentDocs = nil
+		}
+	}
 
 	return kbInfos, selectedDocs
 }
@@ -393,6 +397,7 @@ func (s *agentService) initializeSkillsManager(
 
 	// Create skills manager
 	skillsConfig := &skills.ManagerConfig{
+		ReportSkills:  true,
 		SkillDirs:     config.SkillDirs,
 		AllowedSkills: config.AllowedSkills,
 		Enabled:       config.SkillsEnabled,
@@ -561,6 +566,11 @@ func (s *agentService) registerTools(
 	chatModel chat.Chat,
 	sessionID string,
 ) error {
+	analysisTool := tools.NewDataAnalysisTool(s.knowledgeBaseService, s.knowledgeService, s.tenantService, s.fileService, s.duckdb, sessionID, s.storageResolver).
+		WithSearchTargets(config.SearchTargets)
+	if config.ReportWorkbook {
+		analysisTool.UseReportWorkbook()
+	}
 	// Source of truth policy:
 	//   - `config.AllowedTools` is the explicit, user-editable whitelist —
 	//     populated by the agent-type preset on create and freely editable
@@ -765,6 +775,9 @@ func (s *agentService) registerTools(
 			toolToRegister = tools.NewGrepChunksTool(s.db, config.SearchTargets)
 			logger.Infof(ctx, "Registered grep_chunks tool with searchTargets: %d targets", len(config.SearchTargets))
 		case tools.ToolListKnowledgeChunks:
+			if config.ReportWorkbook {
+				continue // Whole spreadsheet chunks can exhaust the report model's context.
+			}
 			toolToRegister = tools.NewListKnowledgeChunksTool(s.knowledgeService, s.chunkService, config.SearchTargets)
 		case tools.ToolQueryKnowledgeGraph:
 			toolToRegister = tools.NewQueryKnowledgeGraphTool(s.knowledgeBaseService, config.SearchTargets).
@@ -802,13 +815,16 @@ func (s *agentService) registerTools(
 			logger.Infof(ctx, "Registered web_fetch tool for session: %s", sessionID)
 
 		case tools.ToolDataAnalysis:
-			toolToRegister = tools.NewDataAnalysisTool(s.knowledgeBaseService, s.knowledgeService, s.tenantService, s.fileService, s.duckdb, sessionID, s.storageResolver).
-				WithSearchTargets(config.SearchTargets)
+			toolToRegister = analysisTool
 			logger.Infof(ctx, "Registered data_analysis tool for session: %s", sessionID)
 
 		case tools.ToolDataSchema:
-			toolToRegister = tools.NewDataSchemaTool(s.knowledgeService, s.chunkService.GetRepository()).
+			schemaTool := tools.NewDataSchemaTool(s.knowledgeService, s.chunkService.GetRepository()).
 				WithSearchTargets(config.SearchTargets)
+			if config.ReportWorkbook {
+				schemaTool.WithReportWorkbook(analysisTool)
+			}
+			toolToRegister = schemaTool
 			logger.Infof(ctx, "Registered data_schema tool")
 
 		// Wiki tools — only registered when wiki KBs are detected

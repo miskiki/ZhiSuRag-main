@@ -19,7 +19,8 @@ const (
 	// BuiltinDeepResearcherID is the ID for the built-in deep researcher agent
 	BuiltinDeepResearcherID = "builtin-deep-researcher"
 	// BuiltinDataAnalystID is the ID for the built-in data analyst agent
-	BuiltinDataAnalystID = "builtin-data-analyst"
+	BuiltinDataAnalystID   = "builtin-data-analyst"
+	BuiltinReportAnalystID = "builtin-report-analyst"
 	// BuiltinKnowledgeGraphExpertID is the ID for the built-in knowledge graph expert agent
 	BuiltinKnowledgeGraphExpertID = "builtin-knowledge-graph-expert"
 	// BuiltinDocumentAssistantID is the ID for the built-in document assistant agent
@@ -579,6 +580,7 @@ var builtinAgentIDsOrdered = []string{
 	BuiltinWikiResearcherID,
 	BuiltinDeepResearcherID,
 	BuiltinDataAnalystID,
+	BuiltinReportAnalystID,
 	BuiltinKnowledgeGraphExpertID,
 	BuiltinDocumentAssistantID,
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/event"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/models/chat"
+	reportbody "github.com/Tencent/WeKnora/internal/report/body"
 	"github.com/Tencent/WeKnora/internal/searchutil"
 	"github.com/Tencent/WeKnora/internal/types"
 )
@@ -30,6 +31,9 @@ func (e *AgentEngine) streamFinalAnswerToEventBus(
 	state *types.AgentState,
 	sessionID string,
 ) error {
+	if e.completeReport(ctx, state, sessionID) {
+		return nil
+	}
 	totalToolCalls := countTotalToolCalls(state.RoundSteps)
 	logger.Infof(ctx, "[Agent][FinalAnswer] Synthesizing from %d steps, %d tool calls",
 		len(state.RoundSteps), totalToolCalls)
@@ -86,6 +90,9 @@ Requirements:
 %s
 
 Now generate the final answer:`, query, imageRequirement)
+	if e.reportTemplateID != "" {
+		finalPrompt += "\nWrite the formal report directly in Markdown. Use one # heading for the report title and ## headings with the exact template section names in order. Use the SQL results already supplied and express all data, rankings and breakdowns in prose paragraphs. Do not use Markdown or HTML tables. Mark missing indicators explicitly and preserve their sections. Do not ask for another tool call."
+	}
 
 	messages = append(messages, chat.Message{
 		Role:    "user",
@@ -187,6 +194,9 @@ func (e *AgentEngine) handleMaxIterations(
 func (e *AgentEngine) emitCompletionEvent(
 	ctx context.Context, state *types.AgentState, sessionID, messageID string, startTime time.Time,
 ) {
+	if state.ReportSnapshot == nil && ctx.Err() == nil && e.reportTemplateID != "" {
+		state.ReportSnapshot = reportbody.ExtractCompletedTemplate(e.reportTemplateID, state.FinalAnswer)
+	}
 	// Convert knowledge refs to interface{} slice for event data
 	knowledgeRefsInterface := make([]interface{}, 0, len(state.KnowledgeRefs))
 	for _, ref := range state.KnowledgeRefs {
@@ -198,6 +208,7 @@ func (e *AgentEngine) emitCompletionEvent(
 		Type:      event.EventAgentComplete,
 		SessionID: sessionID,
 		Data: event.AgentCompleteData{
+			ReportSnapshot:  state.ReportSnapshot,
 			FinalAnswer:     state.FinalAnswer,
 			KnowledgeRefs:   knowledgeRefsInterface,
 			AgentSteps:      state.RoundSteps, // Include detailed execution steps for message storage

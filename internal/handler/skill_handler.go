@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/Tencent/WeKnora/internal/agent/skills"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +36,7 @@ type SkillInfoResponse struct {
 
 // ListSkills godoc
 // @Summary      获取当前沙盒配置上可执行的 Skills
-// @Description  返回指定沙盒配置镜像内、智能体实际能调用的已安装技能（ready 且启用）。不传 sandbox_config_id 时列表为空。
+// @Description  返回内置报告技能，以及指定沙盒配置内可调用的已安装技能。内置报告技能仅含指令，无需沙盒。
 // @Tags         Skills
 // @Accept       json
 // @Produce      json
@@ -46,21 +47,16 @@ type SkillInfoResponse struct {
 // @Router       /skills [get]
 func (h *SkillHandler) ListSkills(c *gin.Context) {
 	configID := c.Query("sandbox_config_id")
-	if configID == "" || h.usableSkills == nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success":          true,
-			"data":             []SkillInfoResponse{},
-			"skills_available": false,
-		})
-		return
+	response := make([]SkillInfoResponse, 0)
+	for _, meta := range skills.BuiltinReportMetadata() {
+		response = append(response, SkillInfoResponse{Name: meta.Name, Description: meta.Description})
 	}
-
-	rows := h.usableSkills.ListUsableSkills(
-		c.Request.Context(), sandboxConfigTenantID(c), configID,
-	)
-	response := make([]SkillInfoResponse, 0, len(rows))
+	var rows []*types.TenantSkillEntity
+	if configID != "" && h.usableSkills != nil {
+		rows = h.usableSkills.ListUsableSkills(c.Request.Context(), sandboxConfigTenantID(c), configID)
+	}
 	for _, row := range rows {
-		if row == nil {
+		if row == nil || skills.ReportTemplateID(row.Name) != "" {
 			continue
 		}
 		response = append(response, SkillInfoResponse{

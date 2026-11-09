@@ -84,6 +84,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/models/embedding"
 	"github.com/Tencent/WeKnora/internal/models/limiter"
 	"github.com/Tencent/WeKnora/internal/models/utils/ollama"
+	"github.com/Tencent/WeKnora/internal/report/app"
 	"github.com/Tencent/WeKnora/internal/router"
 	"github.com/Tencent/WeKnora/internal/storageallowlist"
 	"github.com/Tencent/WeKnora/internal/stream"
@@ -298,6 +299,9 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	must(container.Provide(memory.NewMemoryService))
 
 	logger.Debugf(ctx, "[Container] Registering session service...")
+	// The chat pipeline invokes SessionService while the container is still
+	// being assembled. Register its optional report task service first.
+	must(container.Provide(initReportService))
 	must(container.Provide(service.NewSessionService))
 	must(container.Provide(service.NewTenantSkillService))
 
@@ -385,6 +389,11 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	// block above — starting the reaper any earlier panics.
 	must(container.Invoke(startTenantSkillReaper))
 	logger.Debugf(ctx, "[Container] Tenant skill reaper registered")
+
+	// 分析报告：配置未开启时 service 为 nil，handler 与路由据此整体跳过。
+	must(container.Provide(initReportHandler))
+	must(container.Provide(repository.NewReportRepository))
+	must(container.Provide(handler.NewConfiguredReportDocumentHandler))
 
 	// HTTP handlers layer
 	logger.Debugf(ctx, "[Container] Registering HTTP handlers...")
@@ -1803,4 +1812,52 @@ func startAuditLogRetention(
 		runner.Stop()
 		return nil
 	})
+}
+
+// initReportService 构造分析报告任务服务。
+//
+// 未开启时返回 nil：报告依赖独立模型端点与中文字体，缺任一项都会在生成时
+// 失败，不适合在所有部署里默认暴露。开启但配置有误时故意让启动失败——
+// 运营方主动打开了功能，就该在启动时知道它起不来，而不是等用户提交后才报错。
+func initReportService(cfg *config.Config) (*app.Service, error) {
+	rc := cfg.Report
+	if rc == nil || !rc.Enable {
+		logger.Debugf(context.Background(), "[Report] Disabled (set report.enable=true to enable)")
+		return nil, nil
+	}
+
+	svc, err := app.New(app.Config{
+		WorkDir:       rc.WorkDir,
+		TemplateDir:   rc.TemplateDir,
+		AnchorFile:    rc.AnchorFile,
+		ReferenceDir:  rc.ReferenceDir,
+		PDFConverter:  rc.PDFConverter,
+		MaxMaterialMB: rc.MaxMaterialMB,
+		MaxFiles:      rc.MaxFiles,
+		MaxQueue:      rc.MaxQueue,
+		Concurrency:   rc.Concurrency,
+		RetainHours:   rc.RetainHours,
+		JobTimeout:    time.Duration(rc.JobTimeoutMinutes) * time.Minute,
+		LLMBaseURL:    rc.LLMBaseURL,
+		LLMModel:      rc.LLMModel,
+		LLMTimeout:    time.Duration(rc.LLMTimeoutSeconds) * time.Second,
+		FontBody:      rc.FontBody,
+		FontHead:      rc.FontHead,
+	})
+	if err != nil {
+		return nil, err
+	}
+	logger.Infof(context.Background(), "[Report] Enabled: work_dir=%s templates=%d",
+		rc.WorkDir, len(svc.Templates()))
+	return svc, nil
+}
+
+// initReportHandler 在报告能力关闭时返回 nil，路由层据此不注册整组接口。
+func initReportHandler(
+	svc *app.Service, knowledge interfaces.KnowledgeService, files interfaces.FileService,
+) *handler.ReportHandler {
+	if svc == nil {
+		return nil
+	}
+	return handler.NewReportHandler(svc, knowledge, files)
 }

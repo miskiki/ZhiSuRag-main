@@ -20,6 +20,7 @@ var dataSchemaTool = BaseTool{
 
 type DataSchemaInput struct {
 	KnowledgeID string `json:"knowledge_id" jsonschema:"short dN document ID to query"`
+	SheetName   string `json:"sheet_name,omitempty" jsonschema:"For report analyst Excel workbooks: omit to list sheets or specify one sheet to get SQL columns"`
 }
 
 type DataSchemaTool struct {
@@ -29,6 +30,17 @@ type DataSchemaTool struct {
 	targetChunkTypes []types.ChunkType
 	searchTargets    types.SearchTargets
 	scopeEnforced    bool
+	reportAnalysis   *DataAnalysisTool
+}
+
+func (t *DataSchemaTool) WithReportWorkbook(analysis *DataAnalysisTool) {
+	t.reportAnalysis = analysis
+}
+
+func (t *DataSchemaTool) Cleanup(ctx context.Context) {
+	if t.reportAnalysis != nil {
+		t.reportAnalysis.Cleanup(ctx)
+	}
 }
 
 // WithSearchTargets enables Agent request-scope authorization. An Agent turn
@@ -78,6 +90,14 @@ func (t *DataSchemaTool) Execute(ctx context.Context, args json.RawMessage) (*ty
 			Success: false,
 			Error:   fmt.Sprintf("Failed to get knowledge '%s': %v", input.KnowledgeID, err),
 		}, err
+	}
+
+	if t.reportAnalysis != nil && isReportExcel(knowledge) {
+		output, err := t.reportAnalysis.describeReportWorkbook(ctx, knowledge, input.SheetName)
+		if err != nil {
+			return &types.ToolResult{Success: false, Error: err.Error()}, err
+		}
+		return &types.ToolResult{Success: true, Output: output}, nil
 	}
 
 	// Get chunks for the knowledge ID using ChunkRepository

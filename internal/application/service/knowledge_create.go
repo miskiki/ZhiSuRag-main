@@ -773,6 +773,18 @@ func (s *knowledgeService) CreateKnowledgeFromManual(ctx context.Context,
 
 	fileName := ensureManualFileName(title)
 	meta := types.NewManualKnowledgeMetadata(cleanContent, status, 1)
+	meta.SourceReport = payload.SourceReport
+	var reportHash string
+	if payload.SourceReport != nil {
+		reportHash = types.ReportCollectionHash(*payload.SourceReport, title, cleanContent)
+		found, _, err := s.repo.CheckKnowledgeExists(ctx, tenantID, kbID, &types.KnowledgeCheckParams{Type: types.KnowledgeTypeManual, FileHash: reportHash})
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			return nil, werrors.NewConflictError("该报告版本的相同内容已收藏到此知识库")
+		}
+	}
 
 	knowledge := &types.Knowledge{
 		TenantID:         tenantID,
@@ -789,6 +801,7 @@ func (s *knowledgeService) CreateKnowledgeFromManual(ctx context.Context,
 		EmbeddingModelID: kb.EmbeddingModelID,
 		FileName:         fileName,
 		FileType:         types.KnowledgeTypeManual,
+		FileHash:         reportHash,
 	}
 	if err := knowledge.SetManualMetadata(meta); err != nil {
 		logger.Errorf(ctx, "Failed to set manual metadata: %v", err)
@@ -1036,6 +1049,9 @@ func (s *knowledgeService) UpdateManualKnowledge(ctx context.Context,
 	}
 
 	meta := types.NewManualKnowledgeMetadata(cleanContent, status, version)
+	if previous, err := existing.ManualMetadata(); err == nil && previous != nil {
+		meta.SourceReport = previous.SourceReport
+	}
 	if err := existing.SetManualMetadata(meta); err != nil {
 		logger.Errorf(ctx, "Failed to set manual metadata during update: %v", err)
 		return nil, err
@@ -1047,6 +1063,9 @@ func (s *knowledgeService) UpdateManualKnowledge(ctx context.Context,
 		existing.Title = fmt.Sprintf("手工知识-%s", time.Now().Format("20060102-150405"))
 	}
 	existing.FileName = ensureManualFileName(existing.Title)
+	if meta.SourceReport != nil {
+		existing.FileHash = types.ReportCollectionHash(*meta.SourceReport, existing.Title, cleanContent)
+	}
 	existing.FileType = types.KnowledgeTypeManual
 	existing.Type = types.KnowledgeTypeManual
 	existing.Source = types.KnowledgeTypeManual

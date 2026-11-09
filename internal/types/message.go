@@ -260,6 +260,11 @@ type Message struct {
 	RequestID string `json:"request_id"`
 	// Message text content
 	Content string `json:"content"`
+	// Original report body; user edits live in the independent version store.
+	ReportSnapshot *ReportSnapshot `json:"report_snapshot,omitempty" gorm:"type:jsonb;column:report_snapshot"`
+	// Distinguishes old messages eligible for compatibility extraction from
+	// checked terminal turns, including cancelled or non-report responses.
+	ReportChecked bool `json:"-" gorm:"column:report_checked;default:false"`
 	// Message role: "user", "assistant", "system"
 	Role string `json:"role"`
 	// References to knowledge chunks used in the response

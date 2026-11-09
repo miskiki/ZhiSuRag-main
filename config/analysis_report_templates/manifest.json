@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "templates": {
+    "monitoring": {
+      "label": "版式一",
+      "file": "monitoring.docx",
+      "version": 1,
+      "source": "来源模板一.docx",
+      "source_sha256": "84aa86db117b9bfc7dca70c9d3387663d4057325f3f8f94a3d9d715ed0bd2ebb",
+      "sha256": "4be9e1616618f343a826580437a058b440de92028f967cec066225ee3bf527d8",
+      "roles": {
+        "notice": 0,
+        "notice_detail": 1,
+        "masthead": 2,
+        "title": 3,
+        "publisher": 4,
+        "issue": 5,
+        "heading1": 6,
+        "heading2": 7,
+        "heading3": 8,
+        "paragraph": 9,
+        "lead": 10
+      },
+      "required_fonts": [
+        "仿宋_GB2312",
+        "黑体",
+        "宋体"
+      ],
+      "source_paragraphs": {
+        "notice": 0,
+        "notice_detail": 1,
+        "masthead": 3,
+        "title": 3,
+        "publisher": 7,
+        "issue": 7,
+        "heading1": 11,
+        "heading2": 13,
+        "heading3": 13,
+        "paragraph": 12,
+        "lead": 13
+      },
+      "visual_status": "pending"
+    },
+    "thematic": {
+      "label": "版式二",
+      "file": "thematic.docx",
+      "version": 1,
+      "source": "来源模板二.docx",
+      "source_sha256": "63dbee9093192ba3a1e81883fecb32692b6edc3f3def4204b3ec2678b7869be3",
+      "sha256": "d04d8316ff91674e1e0472eba54867d396930be706311327ba0b71b8ad78e66f",
+      "roles": {
+        "notice": 0,
+        "notice_detail": 1,
+        "masthead": 2,
+        "title": 3,
+        "publisher": 4,
+        "issue": 5,
+        "heading1": 6,
+        "heading2": 7,
+        "heading3": 8,
+        "paragraph": 9,
+        "lead": 10
+      },
+      "required_fonts": [
+        "仿宋_GB2312",
+        "黑体",
+        "楷体_GB2312",
+        "方正小标宋简体"
+      ],
+      "source_paragraphs": {
+        "notice": 1,
+        "notice_detail": 2,
+        "masthead": 4,
+        "title": 11,
+        "publisher": 8,
+        "issue": 6,
+        "heading1": 16,
+        "heading2": 18,
+        "heading3": 18,
+        "paragraph": 18,
+        "lead": 18
+      },
+      "visual_status": "pending"
+    },
+    "periodic": {
+      "label": "版式三",
+      "file": "periodic.docx",
+      "version": 1,
+      "source": "来源模板三.docx",
+      "source_sha256": "2290c0a2498d59a3b6a91fcab0e733a17654a66ce7816f69b9542d6d693f4d82",
+      "sha256": "08b5587794587bba41fcdfcd27c0da9205218a91297e960035f9a8ef356f38c4",
+      "roles": {
+        "notice": 0,
+        "notice_detail": 1,
+        "masthead": 2,
+        "title": 3,
+        "publisher": 4,
+        "issue": 5,
+        "heading1": 6,
+        "heading2": 7,
+        "heading3": 8,
+        "paragraph": 9,
+        "lead": 10
+      },
+      "required_fonts": [
+        "仿宋_GB2312",
+        "黑体",
+        "楷体_GB2312",
+        "方正小标宋简体",
+        "方正小标宋_GBK"
+      ],
+      "source_paragraphs": {
+        "notice": 0,
+        "notice_detail": 1,
+        "masthead": 3,
+        "title": 11,
+        "publisher": 9,
+        "issue": 7,
+        "heading1": 14,
+        "heading2": 15,
+        "heading3": 15,
+        "paragraph": 18,
+        "lead": 27
+      },
+      "visual_status": "pending"
+    }
+  }
+}

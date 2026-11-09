@@ -33,12 +33,47 @@ type Config struct {
 	PromptTemplates *PromptTemplatesConfig `yaml:"prompt_templates" json:"prompt_templates"`
 	IM              *IMConfig              `yaml:"im"               json:"im"`
 	Agent           *AgentConfig           `yaml:"agent"            json:"agent"`
+	Report          *ReportConfig          `yaml:"report"           json:"report"`
 	// FrontendBaseURL is the externally-visible origin of the SPA, used
 	// to compose absolute share-link URLs. Empty falls back to a host-
 	// relative URL ("/register?token=…") which the SPA then resolves
 	// against window.location.origin — fine for typical single-origin
 	// deployments. Sourced from FRONTEND_BASE_URL env at startup.
 	FrontendBaseURL string `yaml:"frontend_base_url" json:"frontend_base_url"`
+}
+
+// ReportConfig 配置分析报告能力。
+//
+// 默认关闭：报告依赖独立模型端点与中文字体，缺任一项都会在生成时失败。
+// 让部署方显式打开，比默认暴露一个跑到一半才报错的功能更负责。
+type ReportConfig struct {
+	Enable bool `yaml:"enable" json:"enable"`
+	// WorkDir 是任务工作目录，空则用系统临时目录下的 zhishu-reports。
+	WorkDir      string `yaml:"work_dir" json:"work_dir"`
+	TemplateDir  string `yaml:"template_dir" json:"template_dir"`
+	AnchorFile   string `yaml:"anchor_file" json:"anchor_file"`
+	ReferenceDir string `yaml:"reference_dir" json:"reference_dir"`
+	PDFConverter string `yaml:"pdf_converter" json:"pdf_converter"`
+
+	// MaxMaterialMB 是单次提交的材料总大小上限。
+	MaxMaterialMB int `yaml:"max_material_mb" json:"max_material_mb"`
+	MaxFiles      int `yaml:"max_files" json:"max_files"`
+	MaxQueue      int `yaml:"max_queue" json:"max_queue"`
+	// Concurrency 是同时执行的任务数。默认 1：单任务就会把本地模型打满，
+	// 并发只会让两份报告都变慢。
+	Concurrency int `yaml:"concurrency" json:"concurrency"`
+	RetainHours int `yaml:"retain_hours" json:"retain_hours"`
+	// JobTimeoutMinutes 是单个任务的总时限。
+	JobTimeoutMinutes int `yaml:"job_timeout_minutes" json:"job_timeout_minutes"`
+
+	// LLMBaseURL 是 OpenAI 兼容端点根地址，如 http://127.0.0.1:8081/v1。
+	LLMBaseURL        string `yaml:"llm_base_url" json:"llm_base_url"`
+	LLMModel          string `yaml:"llm_model" json:"llm_model"`
+	LLMTimeoutSeconds int    `yaml:"llm_timeout_seconds" json:"llm_timeout_seconds"`
+
+	// 中文字体路径。留空走系统查找，找不到会直接报错而不是产出无字形的 PDF。
+	FontBody string `yaml:"font_body" json:"font_body"`
+	FontHead string `yaml:"font_head" json:"font_head"`
 }
 
 // AgentConfig represents the global agent settings.

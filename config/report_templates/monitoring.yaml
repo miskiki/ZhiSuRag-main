@@ -12,6 +12,7 @@
 
 id: monitoring
 name: 周监测分析报告
+document_title: 脱贫人口及防止返贫致贫对象周监测情况报告
 version: 1
 export_template: monitoring
 source_template: 来源模板一.docx
@@ -151,7 +152,7 @@ sections:
       - 部门共享派发情况
       - 模型运算派发情况
     omission_disclosure: |
-      注：当前连接的数据材料中未包含三线预警部门共享台账，跳过该项细分统计，严禁凭空估算数据。
+      本期材料未提供三线预警部门共享及模型运算派发台账，本节未开展分项统计。
     guideline: |
       若有三线预警数据则核算部门共享与模型运算派发情况；若无数据则按标准披露客观说明并跳过细分统计。
     anchors: []

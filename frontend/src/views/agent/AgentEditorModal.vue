@@ -1308,7 +1308,7 @@
                       </div>
                     </div>
 
-                    <!-- Skills 选择模式：未选沙箱时只能保持禁用，列表来自所选沙箱 -->
+                    <!-- Instruction-only report skills remain available without a script sandbox. -->
                     <div class="setting-row">
                       <div class="setting-info">
                         <label>{{ $t('agent.editor.skillsSelection') }}</label>
@@ -1316,8 +1316,8 @@
                       </div>
                       <div class="setting-control">
                         <t-radio-group v-model="skillsSelectionMode">
-                          <t-radio-button value="all" :disabled="!hasSandboxSelected">{{ $t('agent.editor.skillsAll') }}</t-radio-button>
-                          <t-radio-button value="selected" :disabled="!hasSandboxSelected">{{ $t('agent.editor.skillsSelected') }}</t-radio-button>
+                          <t-radio-button value="all" :disabled="!skillsAvailable">{{ $t('agent.editor.skillsAll') }}</t-radio-button>
+                          <t-radio-button value="selected" :disabled="!skillsAvailable">{{ $t('agent.editor.skillsSelected') }}</t-radio-button>
                           <t-radio-button value="none">{{ $t('agent.editor.skillsNone') }}</t-radio-button>
                         </t-radio-group>
                       </div>
@@ -1335,7 +1335,7 @@
                           <t-checkbox v-for="skill in skillOptions" :key="skill.name" :value="skill.name"
                             class="skill-checkbox-item">
                             <div class="skill-item-content">
-                              <span class="skill-name">{{ skill.name }}</span>
+                              <span class="skill-name">{{ skillDisplayName(skill.name) }}</span>
                               <span class="skill-desc">{{ skill.description }}</span>
                             </div>
                           </t-checkbox>
@@ -1343,12 +1343,12 @@
                       </div>
                     </div>
 
-                    <div v-if="!hasSandboxSelected && sandboxConfigOptions.length > 0" class="setting-row">
+                    <div v-if="!hasSandboxSelected && skillOptions.length === 0 && sandboxConfigOptions.length > 0" class="setting-row">
                       <div class="setting-info">
                         <p class="desc empty-hint">{{ $t('agent.editor.skillsNeedSandbox') }}</p>
                       </div>
                     </div>
-                    <div v-else-if="hasSandboxSelected && skillOptions.length === 0" class="setting-row">
+                    <div v-else-if="skillOptions.length === 0" class="setting-row">
                       <div class="setting-info">
                         <p class="desc empty-hint">{{ $t('agent.editor.noSkillsAvailable') }}</p>
                       </div>
@@ -1731,7 +1731,7 @@ import {
 } from '@/api/agent';
 import { type ModelConfig } from '@/api/model';
 import { type AgentNotReadyReasonKey, agentRequiresRerankModel } from '@/utils/agent-readiness';
-import { type SkillInfo } from '@/api/skill';
+import { skillDisplayName, type SkillInfo } from '@/api/skill';
 import { type WebSearchProviderEntity } from '@/api/web-search-provider';
 import {
   isNamedSandboxBackend,
@@ -1955,8 +1955,6 @@ const skillsAvailable = ref(false);
 const hasSandboxSelected = computed(() => !!formData.value.config.sandbox_config_id);
 
 function pruneSelectedSkills() {
-  const configId = formData.value.config.sandbox_config_id || ''
-  if (!configId) return
   // 拉取失败时不要把用户已选项清掉
   if (!skillsAvailable.value && skillOptions.value.length === 0) return
   const names = new Set(skillOptions.value.map((skill) => skill.name))

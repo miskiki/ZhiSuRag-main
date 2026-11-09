@@ -54,6 +54,8 @@ type ReportDocument struct {
 	Indicators    []Indicator `json:"indicators,omitempty"`
 	GeneratedAt   string      `json:"generated_at"`
 	DataCutoff    string      `json:"data_cutoff,omitempty"`
+	// Structured documents are assembled from bounded, independently validated blocks.
+	Structured bool `json:"structured,omitempty"`
 }
 
 // Metadata 是发布信息。
@@ -84,6 +86,8 @@ type Block struct {
 	Headers []string   `json:"headers,omitempty"`
 	Rows    [][]string `json:"rows,omitempty"`
 	Caption string     `json:"caption,omitempty"`
+	// RowEvidence identifies the scalar for each metric, value, unit row.
+	RowEvidence []string `json:"row_evidence,omitempty"`
 
 	// —— callout ——
 	Tone CalloutTone `json:"tone,omitempty"`
@@ -138,6 +142,7 @@ func (d ReportDocument) Validate() error {
 	}
 
 	for i, b := range d.Blocks {
+		before := total
 		switch b.Type {
 		case BlockHeading:
 			if b.Level < 1 || b.Level > 3 {
@@ -172,6 +177,9 @@ func (d ReportDocument) Validate() error {
 			total += len([]rune(b.Lead))
 		case BlockTable:
 			hasContent = true
+			if len(b.RowEvidence) != 0 && (len(b.Headers) != 3 || len(b.RowEvidence) != len(b.Rows)) {
+				return fmt.Errorf("doc: 第 %d 块指标表与逐行证据不匹配", i+1)
+			}
 			if len(b.Headers) == 0 || len(b.Headers) > 50 {
 				return fmt.Errorf("doc: 第 %d 块表格列数必须在 1-50（V4）", i+1)
 			}
@@ -196,13 +204,20 @@ func (d ReportDocument) Validate() error {
 		default:
 			return fmt.Errorf("doc: 第 %d 块类型 %q 非法", i+1, b.Type)
 		}
+		if d.Structured && total-before > maxTotalChars {
+			return fmt.Errorf("doc: 第 %d 个正文块超过 %d 字符，需按内容拆分", i+1, maxTotalChars)
+		}
 	}
 
 	if !hasContent {
 		return fmt.Errorf("doc: 至少要有一个段落或表格（V1）")
 	}
-	if total > maxTotalChars {
-		return fmt.Errorf("doc: 正文共 %d 字符，超过 %d 上限（V5），请拆分报告", total, maxTotalChars)
+	limit := maxTotalChars
+	if d.Structured {
+		limit = 10 * maxTotalChars
+	}
+	if total > limit {
+		return fmt.Errorf("doc: 正文共 %d 字符，超过 %d 上限（V5），请拆分报告", total, limit)
 	}
 
 	for _, ind := range d.Indicators {

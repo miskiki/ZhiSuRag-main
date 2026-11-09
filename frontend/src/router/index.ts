@@ -124,6 +124,12 @@ const router = createRouter({
           meta: { requiresInit: true, requiresAuth: true }
         },
         {
+          path: "reports",
+          name: "reportList",
+          component: () => import("../views/report/ReportPage.vue"),
+          meta: { requiresInit: true, requiresAuth: true, requiredCapability: 'reports' }
+        },
+        {
           path: "knowledge-bases/:kbId",
           name: "knowledgeBaseDetail",
           component: () => import("../views/knowledge/KnowledgeBase.vue"),

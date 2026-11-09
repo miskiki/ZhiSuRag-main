@@ -38,6 +38,7 @@ type KnowledgeHandler struct {
 	agentShareService interfaces.AgentShareService
 	asynqClient       interfaces.TaskEnqueuer
 	spanRepo          repository.KnowledgeSpanRepository
+	reports           *repository.ReportRepository
 }
 
 // NewKnowledgeHandler creates a new knowledge handler instance
@@ -49,6 +50,7 @@ func NewKnowledgeHandler(
 	agentShareService interfaces.AgentShareService,
 	asynqClient interfaces.TaskEnqueuer,
 	spanRepo repository.KnowledgeSpanRepository,
+	reports *repository.ReportRepository,
 ) *KnowledgeHandler {
 	return &KnowledgeHandler{
 		cfg:               cfg,
@@ -58,6 +60,7 @@ func NewKnowledgeHandler(
 		agentShareService: agentShareService,
 		asynqClient:       asynqClient,
 		spanRepo:          spanRepo,
+		reports:           reports,
 	}
 }
 
@@ -574,6 +577,18 @@ func (h *KnowledgeHandler) CreateManualKnowledge(c *gin.Context) {
 		return
 	}
 
+	if req.SourceReport != nil {
+		// Validate against the caller's original session tenant, before the KB's
+		// effective tenant is applied (the destination may be a shared KB).
+		if h.reports == nil {
+			c.Error(errors.NewBadRequestError("报告来源不可用"))
+			return
+		}
+		if _, sourceErr := h.reports.ValidateKnowledgeSource(c.Request.Context(), req.SourceReport); sourceErr != nil {
+			c.Error(errors.NewBadRequestError("报告来源版本无效或无权访问"))
+			return
+		}
+	}
 	knowledge, err := h.kgService.CreateKnowledgeFromManual(ctx, kbID, &req, req.Channel)
 	if err != nil {
 		if appErr, ok := errors.IsAppError(err); ok {

@@ -326,6 +326,7 @@
                 <div v-stable-html="renderAnswerContent(event === activeAnswerEventRef ? typedAnswer : event.content)">
                 </div>
               </div>
+              <ReportTaskCard v-if="!embeddedMode && event === activeAnswerEventRef && reportTaskID(session)" :job-id="reportTaskID(session)" />
               <div v-if="answerFullyRendered && event.done && event.content && event.content.trim() && !embeddedMode"
                 class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer(event)"
@@ -333,9 +334,10 @@
                   <t-icon name="copy" />
                 </t-button>
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleAddToKnowledge(event)"
-                  :title="$t('agent.addToKnowledgeBase')">
+                  :title="session.report_snapshot ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
                   <t-icon name="bookmark-add" />
                 </t-button>
+                <ReportAnswerActions v-if="session.report_snapshot && event === activeAnswerEventRef && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
                 <!-- Skill artifact download: only shown when the persisted
                      assistant message recorded any generated files. Agent
                      mode is the primary path for skills, so this is where
@@ -560,6 +562,10 @@ import {
   injectCachedMermaidSvg,
 } from '@/utils/chatMessageShared';
 import { copyWithToast } from '@/utils/clipboard';
+import ReportAnswerActions from '@/components/chat/ReportAnswerActions.vue';
+import ReportTaskCard from '@/components/chat/ReportTaskCard.vue';
+import { reportTaskID } from '@/api/report';
+import { getReportDocument } from '@/api/reportDocument';
 import {
   configureMarkedForChatMarkdown,
   renderChatMarkdown,
@@ -918,7 +924,7 @@ const hasArtifacts = computed(() => artifactList.value.length > 0);
 const artifactCount = computed(() => artifactList.value.length);
 const sessionIdForArtifacts = computed(() => props.sessionId ?? '');
 const messageIdForArtifacts = computed(() =>
-  String(props.session?.id || props.session?.request_id || ''),
+  String(props.session?.assistant_message_id || props.session?.id || props.session?.request_id || ''),
 );
 function openArtifactDrawer() {
   if (!hasArtifacts.value) return;
@@ -2825,7 +2831,15 @@ const handleCopyAnswer = async (answerEvent: any) => {
   await copyWithToast(content, 'agentStream.copy.success', 'agentStream.copy.failed');
 };
 
-const handleAddToKnowledge = (answerEvent: any) => {
+const handleAddToKnowledge = async (answerEvent: any) => {
+  if (props.session?.report_snapshot && answerEvent === activeAnswerEventRef.value) {
+    try {
+      const { data: report } = await getReportDocument(messageIdForArtifacts.value);
+      uiStore.openManualEditor({ mode: 'create', title: report.title, content: report.body_markdown, status: 'draft',
+        sourceReport: { message_id: report.message_id, report_id: report.report_id, revision: report.revision, body_hash: report.body_hash } });
+    } catch { MessagePlugin.error(t('reportDocument.loadFailed')); }
+    return;
+  }
   const content = getActualContent(answerEvent);
   if (!content) {
     MessagePlugin.warning(t('agentStream.saveToKb.emptyContent'));

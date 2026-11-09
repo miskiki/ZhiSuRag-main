@@ -288,11 +288,25 @@ func TestCreateAgentEngineOpensSandboxToolsOnlyForInstallMode(t *testing.T) {
 		for _, meta := range mgr.GetAllMetadata() {
 			names = append(names, meta.Name)
 		}
-		require.Equal(t, []string{"pdf-tools"}, names)
+		require.Equal(t, []string{"report-monitoring", "report-employment", "report-bottom-line", "pdf-tools"}, names)
 	})
 }
 
 func TestSkillToolsFollowSkillsEnabled(t *testing.T) {
+	t.Run("report skills remain readable without a sandbox", func(t *testing.T) {
+		registry := tools.NewToolRegistry()
+		svc := &agentService{}
+		ctx := context.WithValue(context.Background(), types.TenantIDContextKey, uint64(7))
+		mgr, err := svc.initializeSkillsManager(ctx, "report-session", &types.AgentConfig{SkillsEnabled: true, AllowedSkills: []string{"report-employment"}}, registry)
+		require.NoError(t, err)
+		require.Len(t, mgr.GetAllMetadata(), 1)
+		skill, err := mgr.LoadSkill(ctx, "report-employment")
+		require.NoError(t, err)
+		require.Contains(t, skill.Instructions, "finalize_report")
+		require.True(t, toolRegistered(registry, tools.ToolReadSkill))
+		require.False(t, toolRegistered(registry, tools.ToolExecuteSkillScript))
+		require.False(t, toolRegistered(registry, tools.ToolShellExec))
+	})
 	t.Run("skills disabled: no skill tools, shell_exec still available", func(t *testing.T) {
 		registry := tools.NewToolRegistry()
 		svc := &agentService{
@@ -370,7 +384,7 @@ func TestSkillsManagerOffersTheInjectedInstalledSkills(t *testing.T) {
 		}, tools.NewToolRegistry())
 
 		require.NoError(t, err)
-		require.Equal(t, []string{"pdf-tools"}, skillNamesOf(mgr))
+		require.Equal(t, []string{"report-monitoring", "report-employment", "report-bottom-line", "pdf-tools"}, skillNamesOf(mgr))
 	})
 
 	t.Run("host preloaded skills are not offered beside the sandbox image", func(t *testing.T) {
@@ -395,7 +409,7 @@ func TestSkillsManagerOffersTheInjectedInstalledSkills(t *testing.T) {
 		}, tools.NewToolRegistry())
 
 		require.NoError(t, err)
-		require.Equal(t, []string{"pdf-tools"}, skillNamesOf(mgr),
+		require.Equal(t, []string{"report-monitoring", "report-employment", "report-bottom-line", "pdf-tools"}, skillNamesOf(mgr),
 			"the host skills/preloaded tree is not what the sandbox image carries")
 	})
 
@@ -412,10 +426,10 @@ func TestSkillsManagerOffersTheInjectedInstalledSkills(t *testing.T) {
 		}, tools.NewToolRegistry())
 
 		require.NoError(t, err)
-		require.Equal(t, []string{"pdf-tools"}, skillNamesOf(mgr))
+		require.Equal(t, []string{"report-monitoring", "report-employment", "report-bottom-line", "pdf-tools"}, skillNamesOf(mgr))
 	})
 
-	t.Run("an unusable image injects no rows and offers no skills", func(t *testing.T) {
+	t.Run("an unusable image only offers instruction-only builtins", func(t *testing.T) {
 		mgr, err := newSvc().initializeSkillsManager(ctx, "sess-1", &types.AgentConfig{
 			SandboxConfigID: "cfg-remote",
 			SkillsEnabled:   true,
@@ -423,7 +437,7 @@ func TestSkillsManagerOffersTheInjectedInstalledSkills(t *testing.T) {
 		}, tools.NewToolRegistry())
 
 		require.NoError(t, err)
-		require.Empty(t, skillNamesOf(mgr),
+		require.Equal(t, []string{"report-monitoring", "report-employment", "report-bottom-line"}, skillNamesOf(mgr),
 			"a skill the model is told about but cannot invoke burns turns for nothing")
 	})
 }

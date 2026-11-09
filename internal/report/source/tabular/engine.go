@@ -48,10 +48,11 @@ type Options struct {
 
 // TableInfo 描述一张已物化的表。
 type TableInfo struct {
-	Table   string   `json:"table"`
-	Sheet   string   `json:"sheet,omitempty"`
-	Rows    int64    `json:"rows"`
-	Columns []Column `json:"columns"`
+	Table        string   `json:"table"`
+	Sheet        string   `json:"sheet,omitempty"`
+	Rows         int64    `json:"rows"`
+	Columns      []Column `json:"columns"`
+	TotalRegions []string `json:"total_regions,omitempty"`
 }
 
 // Result 是一次 Ensure 的结果。
@@ -142,7 +143,11 @@ func (s *Store) ensureLocked(ctx context.Context, db *sql.DB, ref Ref, src Sourc
 	if err != nil {
 		return Result{}, err
 	}
-	if cached != nil && cached.SHA256 == src.SHA256 && len(cached.Tables) > 0 {
+	fingerprint := src.SHA256
+	if src.PreserveTotals {
+		fingerprint += ":preserve-totals"
+	}
+	if cached != nil && cached.SHA256 == fingerprint && len(cached.Tables) > 0 {
 		return Result{Tables: cached.Tables, Rebuilt: false}, nil
 	}
 
@@ -171,10 +176,13 @@ func (s *Store) ensureLocked(ctx context.Context, db *sql.DB, ref Ref, src Sourc
 		if err != nil {
 			return Result{}, err
 		}
+		if src.PreserveTotals {
+			info.TotalRegions = sourceTotalRegions(sh)
+		}
 		tables = append(tables, info)
 	}
 
-	if err := writeMeta(ctx, db, ref.key(), src.SHA256, tables); err != nil {
+	if err := writeMeta(ctx, db, ref.key(), fingerprint, tables); err != nil {
 		return Result{}, err
 	}
 	return Result{Tables: tables, Rebuilt: true}, nil

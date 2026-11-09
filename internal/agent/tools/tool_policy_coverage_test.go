@@ -16,6 +16,8 @@ func TestEveryBuiltInToolDeclaresAModelHandlePolicy(t *testing.T) {
 	builtIns := []string{
 		ToolThinking,
 		ToolTodoWrite,
+		ToolFinalizeReport,
+		ToolReadReportTemplate,
 		ToolGrepChunks,
 		ToolKnowledgeSearch,
 		ToolListKnowledgeChunks,

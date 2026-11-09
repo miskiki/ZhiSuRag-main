@@ -88,6 +88,8 @@ type RouterParams struct {
 	WeKnoraCloudHandler          *handler.WeKnoraCloudHandler
 	WikiPageHandler              *handler.WikiPageHandler
 	MemoryHandler                *handler.MemoryHandler
+	ReportHandler                *handler.ReportHandler
+	ReportDocumentHandler        *handler.ReportDocumentHandler
 }
 
 // NewRouter 创建新的路由
@@ -233,6 +235,8 @@ func NewRouter(params RouterParams) *gin.Engine {
 		RegisterMyInvitationRoutes(v1, params.TenantInvitationHandler)
 		RegisterKnowledgeBaseRoutes(v1, params.KBHandler, rbacGuards)
 		RegisterWorkbenchRoutes(v1, params.WorkbenchHandler, rbacGuards)
+		RegisterReportRoutes(v1, params.ReportHandler, rbacGuards)
+		RegisterReportDocumentRoutes(v1, params.ReportDocumentHandler, rbacGuards)
 		RegisterKnowledgeBaseActivityRoutes(v1, params.AuditLogHandler, rbacGuards)
 		// KB-scoped image proxy: lets tenants render images embedded in
 		// org-shared / agent-visible KB content, which the tenant-scoped

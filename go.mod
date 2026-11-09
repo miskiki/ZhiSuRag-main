@@ -91,7 +91,15 @@ require (
 	gorm.io/gorm v1.31.1
 )
 
-require golang.org/x/mod v0.36.0 // indirect
+require (
+	github.com/metakeule/fmtdate v1.1.2 // indirect
+	github.com/phpdave11/gofpdi v1.0.14-0.20211212211723-1f10f9844311 // indirect
+	github.com/shakinm/xlsReader v0.9.12 // indirect
+	github.com/yuin/goldmark v1.8.2
+	golang.org/x/mod v0.36.0 // indirect
+)
+
+require github.com/signintech/gopdf v0.38.4
 
 require (
 	cloud.google.com/go/auth v0.20.0 // indirect
