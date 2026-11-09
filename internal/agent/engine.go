@@ -52,6 +52,9 @@ type AgentEngine struct {
 	lastUsage            types.TokenUsage          // Token usage from the most recent LLM call
 	lastSentMsgCount     int                       // Number of messages sent in the most recent LLM call
 	modelContext         *modelcontext.Registry    // single request-local boundary for every model handle
+	reportTool           *agenttools.FinalizeReportTool
+	reportTemplateID     string
+	reportPrompt         string
 }
 
 // ImageDescriberFunc generates a text description of an image.
@@ -130,7 +133,7 @@ func (e *AgentEngine) buildSystemPrompt(ctx context.Context) string {
 	// Memory has to ride in the system prompt: buildMessagesWithLLMContext
 	// drops system messages coming from history, so a separate memory message
 	// would be silently discarded from the second turn onward.
-	return strings.TrimRight(prompt, " \t\r\n") + e.memoryPrompt + e.modelContext.ProtocolPrompt()
+	return strings.TrimRight(prompt, " \t\r\n") + e.memoryPrompt + e.modelContext.ProtocolPrompt() + e.reportPrompt
 }
 
 // SetMemoryPrompt supplies the long-term memory envelope for this run. Empty
@@ -264,6 +267,7 @@ func (e *AgentEngine) Execute(
 		CurrentRound:  0,
 	}
 
+	e.prepareReport(ctx, query)
 	// Build system prompt using progressive RAG prompt
 	// If skills are enabled, include skills metadata (Level 1 - Progressive Disclosure)
 	systemPrompt := e.buildSystemPrompt(ctx)
@@ -657,11 +661,22 @@ func (e *AgentEngine) runReActIteration(
 	// Thought.
 
 	// 3. Act: Execute tool calls
+	if e.reportTool != nil && repeatsReportSQL(state.RoundSteps, response.ToolCalls) {
+		logger.Infof(ctx, "[Agent][Report] Repeated SQL batch detected at round %d; synthesizing from existing results", round)
+		if err := e.streamFinalAnswerToEventBus(ctx, query, state, sessionID); err != nil {
+			return iterOutcomeBreak, err
+		}
+		state.IsComplete = true
+		return iterOutcomeBreak, nil
+	}
 	e.executeToolCalls(ctx, response, &step, state.CurrentRound, sessionID, assistantMessageID)
 	toolCallCount = len(step.ToolCalls)
 
 	// 4. Observe: Add tool results to messages and write to context
 	state.RoundSteps = append(state.RoundSteps, step)
+	if e.completeReport(ctx, state, sessionID) {
+		return iterOutcomeBreak, nil
+	}
 	*messagesPtr = e.appendToolResults(*messagesPtr, step)
 	common.PipelineInfo(ctx, "Agent", "round_end", map[string]interface{}{
 		"iteration":   state.CurrentRound,

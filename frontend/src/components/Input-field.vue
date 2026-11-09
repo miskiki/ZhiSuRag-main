@@ -19,6 +19,7 @@ import { getRootZoom, rectToCssPx, cssViewportSize } from '@/utils/zoom';
 import { type CustomAgent, BUILTIN_QUICK_ANSWER_ID, BUILTIN_SMART_REASONING_ID } from '@/api/agent';
 import { useChatResourcesStore } from '@/stores/chatResources';
 import { useEditorResourcesStore } from '@/stores/editorResources';
+import { skillDisplayName } from '@/api/skill';
 import { useI18n } from 'vue-i18n';
 import AttachmentUpload, { type AttachmentFile } from './AttachmentUpload.vue';
 import {
@@ -558,7 +559,7 @@ const skillMentionItems = computed<MentionItem[]>(() => {
     const skill = editorResources.skills.find(s => s.name === name);
     return {
       id: name,
-      name: skill?.name || name,
+      name: skillDisplayName(name),
       type: 'skill' as const,
       skillName: name,
       description: skill?.description || '',
@@ -1050,7 +1051,7 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
         .filter(skill => isSkillAllowedByAgent(skill.name))
         .map(skill => ({
           id: skill.name,
-          name: skill.name,
+          name: skillDisplayName(skill.name),
           type: 'skill' as const,
           skillName: skill.name,
           description: skill.description || '',
@@ -1059,6 +1060,7 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
           if (!q) return true;
           const keyword = q.toLowerCase();
           return skill.name.toLowerCase().includes(keyword)
+            || skill.skillName.toLowerCase().includes(keyword)
             || (skill.description || '').toLowerCase().includes(keyword);
         });
     }

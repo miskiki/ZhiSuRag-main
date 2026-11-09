@@ -2,6 +2,7 @@ package verify
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/report/doc"
@@ -84,6 +85,18 @@ func Verify(d doc.ReportDocument, ledger *source.Ledger) Result {
 			out = append(out, b)
 
 		case doc.BlockTable:
+			if len(b.RowEvidence) > 0 {
+				if row, ok := unbackedMetricRow(b, ledger); ok {
+					changed = true
+					problems = append(problems, Problem{
+						Code: ProblemTableDemoted, BlockIndex: i,
+						Detail: fmt.Sprintf("指标表第 %d 行与标量证据不一致", row+1),
+					})
+					continue
+				}
+				out = append(out, b)
+				continue
+			}
 			if strings.TrimSpace(b.ClaimKey) == "" {
 				changed = true
 				problems = append(problems, Problem{
@@ -129,6 +142,26 @@ func Verify(d doc.ReportDocument, ledger *source.Ledger) Result {
 
 	d.Blocks = out
 	return Result{Document: d, Problems: problems, Changed: changed}
+}
+
+func unbackedMetricRow(b doc.Block, ledger *source.Ledger) (int, bool) {
+	if len(b.RowEvidence) != len(b.Rows) {
+		return 0, true
+	}
+	for i, row := range b.Rows {
+		e, ok := ledger.Evidence(b.RowEvidence[i])
+		if !ok || e.Value == nil || len(row) != 3 {
+			return i, true
+		}
+		precision := -1
+		if row[2] == "%" {
+			precision = 1
+		}
+		if row[1] != strconv.FormatFloat(*e.Value, 'f', precision, 64) {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // verifySpans 逐个 span 做数字对账，返回保留的 span 与删除数量。

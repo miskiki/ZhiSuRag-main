@@ -1,5 +1,7 @@
 package event
 
+import "github.com/Tencent/WeKnora/internal/types"
+
 // EventData contains common event data structures for different stages
 
 // QueryData represents query-related event data
@@ -134,6 +136,7 @@ type AgentQueryData struct {
 
 // AgentCompleteData represents agent completion event data
 type AgentCompleteData struct {
+	ReportSnapshot  *types.ReportSnapshot  `json:"report_snapshot,omitempty"`
 	SessionID       string                 `json:"session_id"`
 	TotalSteps      int                    `json:"total_steps"`
 	FinalAnswer     string                 `json:"final_answer"`
@@ -192,9 +195,10 @@ type MemoryRecalledData struct {
 
 // AgentFinalAnswerData represents final answer streaming data
 type AgentFinalAnswerData struct {
-	Content    string `json:"content"`
-	Done       bool   `json:"done"`
-	IsFallback bool   `json:"is_fallback,omitempty"` // True when response is a fallback (no knowledge base match)
+	ReportSnapshot *types.ReportSnapshot `json:"report_snapshot,omitempty"`
+	Content        string                `json:"content"`
+	Done           bool                  `json:"done"`
+	IsFallback     bool                  `json:"is_fallback,omitempty"` // True when response is a fallback (no knowledge base match)
 }
 
 // AgentReflectionData represents agent reflection data

@@ -69,6 +69,9 @@ func (s *sessionService) AgentQA(
 	if err != nil {
 		return err
 	}
+	if handled, err := s.submitTemplateReport(ctx, req, agentConfig, eventBus); handled {
+		return err
+	}
 
 	// Set VLM model ID for tool result image analysis (runtime-only field)
 	if req.CustomAgent != nil && req.CustomAgent.Config.VLMModelID != "" {
@@ -95,7 +98,10 @@ func (s *sessionService) AgentQA(
 	// actually run. A disabled KB scope makes all KB tools ineffective, so it
 	// must not force users to configure an otherwise-unused rerank model.
 	var rerankModel rerank.Reranker
-	if agentRequiresRerankModel(req.CustomAgent) {
+	// The report preset can work entirely from supplied evidence. If no
+	// dedicated reranker is configured, knowledge_search uses its chat reranker.
+	if agentRequiresRerankModel(req.CustomAgent) &&
+		(req.CustomAgent.ID != types.BuiltinReportAnalystID || req.CustomAgent.Config.RerankModelID != "") {
 		// Rerank model is resolved purely from the agent config now.
 		// We used to fall back to ConversationConfig.RerankModelID at
 		// the tenant level, but that path encouraged "leave rerank
@@ -278,6 +284,7 @@ func (s *sessionService) buildAgentConfig(
 ) (*types.AgentConfig, error) {
 	customAgent := req.CustomAgent
 	agentConfig := &types.AgentConfig{
+		ReportWorkbook:              customAgent.ID == types.BuiltinReportAnalystID,
 		MaxIterations:               customAgent.Config.MaxIterations,
 		Temperature:                 customAgent.Config.Temperature,
 		WebSearchEnabled:            customAgent.Config.WebSearchEnabled && req.WebSearchEnabled,

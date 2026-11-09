@@ -20,6 +20,7 @@ import (
 type Template struct {
 	ID             string            `yaml:"id" json:"id"`
 	Name           string            `yaml:"name" json:"name"`
+	DocumentTitle  string            `yaml:"document_title" json:"document_title,omitempty"`
 	Version        int               `yaml:"version" json:"version"`
 	ExportTemplate string            `yaml:"export_template" json:"export_template"`
 	SourceTemplate string            `yaml:"source_template" json:"source_template,omitempty"`

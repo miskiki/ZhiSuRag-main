@@ -178,6 +178,8 @@ var toolDisplayNames = map[string]string{
 	agenttools.ToolWebFetch:            "获取网页",
 	agenttools.ToolExecuteSkillScript:  "执行技能脚本",
 	agenttools.ToolReadSkill:           "读取技能",
+	agenttools.ToolReadReportTemplate:  "读取报告模板",
+	agenttools.ToolFinalizeReport:      "完成报告",
 	agenttools.ToolListSandboxFiles:    "列出沙箱文件",
 	agenttools.ToolReadSandboxFile:     "读取沙箱文件",
 	agenttools.ToolShellExec:           "执行沙箱命令",
@@ -186,7 +188,8 @@ var toolDisplayNames = map[string]string{
 // toolHintSensitiveArgs lists tools whose arguments should NOT be shown in hints
 // (e.g., database_query exposes raw SQL which leaks implementation details).
 var toolHintSensitiveArgs = map[string]bool{
-	agenttools.ToolDatabaseQuery: true,
+	agenttools.ToolFinalizeReport: true,
+	agenttools.ToolDatabaseQuery:  true,
 }
 
 // formatToolHint returns a concise human-readable hint for a tool call, e.g. `搜索网页("query text")`.
@@ -420,7 +423,7 @@ func (e *AgentEngine) runToolCall(
 		Data: event.AgentToolCallData{
 			ToolCallID: tc.ID,
 			ToolName:   tc.Function.Name,
-			Arguments:  args,
+			Arguments:  reportVisibleArguments(tc.Function.Name, args),
 			Iteration:  iteration,
 			Hint:       toolHint,
 		},
@@ -489,11 +492,16 @@ func (e *AgentEngine) runToolCall(
 		toolCancel()
 	}
 	duration := time.Since(toolCallStartTime).Milliseconds()
+	if err == nil && result != nil && result.Success && tc.Function.Name == agenttools.ToolReadSkill {
+		if name, ok := args["skill_name"].(string); ok {
+			e.allowLoadedReportSkill(name)
+		}
+	}
 
 	toolCall := types.ToolCall{
 		ID:               tc.ID,
 		Name:             tc.Function.Name,
-		Args:             args,
+		Args:             reportVisibleArguments(tc.Function.Name, args),
 		Result:           result,
 		Duration:         duration,
 		ProviderMetadata: tc.ProviderMetadata,

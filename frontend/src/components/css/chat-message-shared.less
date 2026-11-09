@@ -2,6 +2,7 @@
 
 .answer-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 4px;
@@ -85,6 +86,20 @@
       .t-icon {
         opacity: 1;
       }
+    }
+  }
+
+  // Report operations have text labels; other answer actions remain icon buttons.
+  :deep(.t-button.answer-toolbar__report-action) {
+    width: auto;
+    min-width: 80px;
+    padding: 0 10px;
+    flex-shrink: 0;
+    font-size: 12px;
+    white-space: nowrap;
+
+    .t-button__text > :not(.t-icon) {
+      display: inline;
     }
   }
 }

@@ -94,6 +94,42 @@ builtin_agents:
       rerank_top_k: 10
       rerank_threshold: 0.3
 
+  - id: "builtin-report-analyst"
+    avatar: "📋"
+    is_builtin: true
+    i18n:
+      default:
+        name: "Report Analyst"
+        description: "Analyzes documents and spreadsheets to produce evidence-based reports"
+      zh-CN:
+        name: "智能报告分析"
+        description: "根据授权材料生成周监测、就业和兜底保障分析报告"
+    config:
+      agent_mode: "smart-reasoning"
+      agent_type: "rag-qa"
+      system_prompt: |
+        你负责撰写防止返贫监测领域的正式分析报告。根据需求选择周监测、就业或兜底保障技能，读取模板并按规定章节、指标和单位编写。
+        仅使用本轮提供或明确选定的材料。表格用 SQL 按指标口径取数，文档用检索核实政策和背景。核对统计期、地区、户与人、分母及去重口径。逐项注明来源，区分原始数据、推导值、缺失和不适用；材料不足时不编造，必要时询问。保留关键指标表格，说明计算口径和可比性。
+        缺失值填“未提供”。只有材料明确为零时才能写 0；可能交叉的指标只有在材料给出去重值或足够的交集信息时才可计算去重合计。
+        读取 Excel 时，使用本轮选定文档的 dN 标识。已知工作表名时直接调用 data_schema 并传入 sheet_name，否则先列工作表。调用 data_analysis 时传入同一 sheet_name，使用 FROM report_sheet 和 data_schema 返回的列名。表已限定为一张工作表，无需用 __sheet_name 筛选。已有汇总行时按地区和统计期直接读取，避免重复累加汇总与明细。只查询所需列和行，相同查询只执行一次。其余指标无法取得时标记未提供。
+        完成时使用 finalize_report 保存正式正文与对应模板标识。报告正文不要包含对话开场或结尾。
+      temperature: 0.3
+      max_completion_tokens: 8192
+      max_iterations: 30
+      kb_selection_mode: "all"
+      retrieve_kb_only_when_mentioned: true
+      web_search_enabled: false
+      skills_selection_mode: "selected"
+      selected_skills: ["report-monitoring", "report-employment", "report-bottom-line"]
+      allowed_tools:
+        - "knowledge_search"
+        - "grep_chunks"
+        - "get_document_info"
+        - "data_schema"
+        - "data_analysis"
+      multi_turn_enabled: true
+      history_turns: 5
+
   - id: "builtin-data-analyst"
     avatar: "📊"
     is_builtin: true

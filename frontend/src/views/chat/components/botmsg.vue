@@ -42,6 +42,7 @@
                 <div class="ai-markdown-template markdown-content" v-stable-html="renderedHTML">
                 </div>
             </div>
+            <ReportTaskCard v-if="reportTaskID(session)" :job-id="reportTaskID(session)" />
             <!-- 复制和添加到知识库按钮 - 非 Agent 模式下显示 -->
             <div v-if="answerFullyRendered && (content || session.content)" class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer"
@@ -49,9 +50,10 @@
                     <t-icon name="copy" />
                 </t-button>
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleAddToKnowledge"
-                    :title="$t('agent.addToKnowledgeBase')">
+                    :title="session?.report_snapshot ? $t('reportDocument.collect') : $t('agent.addToKnowledgeBase')">
                     <t-icon name="bookmark-add" />
                 </t-button>
+                <ReportAnswerActions v-if="session?.report_snapshot && messageIdForArtifacts" :message-id="messageIdForArtifacts" />
                 <!-- Skill artifact download: only shown when this reply's
                      assistant message actually recorded any generated files.
                      Emptiness is the default: the button stays hidden for
@@ -105,6 +107,10 @@ import RagPipelineProgress from './RagPipelineProgress.vue';
 import ChatCitationFloat from '@/components/ChatCitationFloat.vue';
 import picturePreview from '@/components/picture-preview.vue';
 import ChatArtifactsDrawer from './ChatArtifactsDrawer.vue';
+import ReportAnswerActions from '@/components/chat/ReportAnswerActions.vue';
+import ReportTaskCard from '@/components/chat/ReportTaskCard.vue';
+import { reportTaskID } from '@/api/report';
+import { getReportDocument } from '@/api/reportDocument';
 import { sanitizeMarkdownHTML, safeMarkdownToHTML, createSafeImage, isValidImageURL, hydrateProtectedFileImages } from '@/utils/security';
 import { useI18n } from 'vue-i18n';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -214,7 +220,7 @@ const artifactCount = computed(() => artifactList.value.length);
 const messageIdForArtifacts = computed(() => {
     // Prefer the persistent message ID; fall back to request_id for the
     // in-flight path where the SSE stream still identifies rows by request.
-    return String((props.session && (props.session.id || props.session.request_id)) || '');
+    return String((props.session && (props.session.assistant_message_id || props.session.id || props.session.request_id)) || '');
 });
 function openArtifactDrawer() {
     if (!hasArtifacts.value) return;
@@ -307,7 +313,15 @@ const handleCopyAnswer = async () => {
 };
 
 // 添加到知识库
-const handleAddToKnowledge = () => {
+const handleAddToKnowledge = async () => {
+    if (props.session?.report_snapshot) {
+        try {
+            const { data: report } = await getReportDocument(messageIdForArtifacts.value);
+            uiStore.openManualEditor({ mode: 'create', title: report.title, content: report.body_markdown, status: 'draft',
+                sourceReport: { message_id: report.message_id, report_id: report.report_id, revision: report.revision, body_hash: report.body_hash } });
+        } catch { MessagePlugin.error(t('reportDocument.loadFailed')); }
+        return;
+    }
     const content = getActualContent();
     if (!content) {
         MessagePlugin.warning(t('chat.emptyContentWarning'));

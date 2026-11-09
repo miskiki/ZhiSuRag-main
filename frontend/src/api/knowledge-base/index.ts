@@ -1,3 +1,4 @@
+import type { ReportSource } from '@/types/report'
 import { get, post, put, del, postUpload, getDown } from "../../utils/request";
 import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess';
 import type { AuditLog, AuditOutcome, ListAuditLogResponse } from '@/api/tenant/audit-log';
@@ -248,6 +249,7 @@ export function createManualKnowledge(
     content: string
     status: string
     tag_ids?: string[]
+    source_report?: ReportSource
     process_config?: KnowledgeProcessOverrides
   },
 ) {

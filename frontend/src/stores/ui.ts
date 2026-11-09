@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { ReportSource } from '@/types/report'
 
 export const useUIStore = defineStore('ui', {
   state: () => ({
@@ -12,6 +13,9 @@ export const useUIStore = defineStore('ui', {
     kbEditorInitialSection: null as string | null,
     settingsInitialSection: null as string | null,
     settingsInitialSubSection: null as string | null,
+    reportEditorVisible: false,
+    reportEditorMessageId: '',
+    manualEditorSourceReport: null as ReportSource | null,
     manualEditorVisible: false,
     manualEditorMode: 'create' as 'create' | 'edit',
     manualEditorKBId: null as string | null,
@@ -67,7 +71,18 @@ export const useUIStore = defineStore('ui', {
       this.kbEditorType = 'document'
     },
 
+    openReportEditor(options: { messageId: string }) {
+      this.reportEditorMessageId = options.messageId
+      this.reportEditorVisible = true
+    },
+
+    closeReportEditor() {
+      this.reportEditorVisible = false
+      this.reportEditorMessageId = ''
+    },
+
     openManualEditor(options: {
+      sourceReport?: ReportSource
       mode?: 'create' | 'edit'
       kbId?: string | null
       knowledgeId?: string | null
@@ -76,6 +91,7 @@ export const useUIStore = defineStore('ui', {
       status?: 'draft' | 'publish'
       onSuccess?: (payload: { kbId: string; knowledgeId: string; status: 'draft' | 'publish' }) => void
     } = {}) {
+      this.manualEditorSourceReport = options.sourceReport || null
       this.manualEditorMode = options.mode || 'create'
       this.manualEditorKBId = options.kbId ?? null
       this.manualEditorKnowledgeId = options.knowledgeId ?? null
@@ -87,6 +103,7 @@ export const useUIStore = defineStore('ui', {
     },
 
     closeManualEditor() {
+      this.manualEditorSourceReport = null
       this.manualEditorVisible = false
       this.manualEditorKnowledgeId = null
       this.manualEditorInitialContent = ''

@@ -52,8 +52,10 @@ type ToolRequirement struct {
 // tools shouldn't silently break).
 var ToolCapabilityRequirements = map[string]ToolRequirement{
 	// ---- base / reasoning (no KB dependency, no file consumption) ----
-	"thinking":   {},
-	"todo_write": {},
+	"thinking":             {},
+	"todo_write":           {},
+	"finalize_report":      {},
+	"read_report_template": {},
 
 	// ---- RAG / chunk retrieval (need at least one chunk-indexed KB) ----
 	"knowledge_search":      {AnyOf: []KBCapability{CapVector, CapKeyword}, ConsumesFiles: true},

@@ -164,19 +164,18 @@ func Logger() gin.HandlerFunc {
 			return
 		}
 
-		// 读取请求体（在Next之前读取，因为Next会消费body）
+		// Report bodies contain source names and private narrative. Let their
+		// handlers enforce body limits without pre-reading the request here.
+		reportRoute := path == "/api/v1/reports" || strings.HasPrefix(path, "/api/v1/reports/") ||
+			path == "/api/v1/report-documents" || strings.HasPrefix(path, "/api/v1/report-documents/")
 		var requestBody string
-		if c.Request.Method == "POST" || c.Request.Method == "PUT" || c.Request.Method == "PATCH" {
-			requestBody = readRequestBody(c)
-		}
-
-		// 创建响应体捕获器
 		responseBody := &bytes.Buffer{}
-		responseWriter := &loggerResponseBodyWriter{
-			ResponseWriter: c.Writer,
-			body:           responseBody,
+		if !reportRoute {
+			if c.Request.Method == "POST" || c.Request.Method == "PUT" || c.Request.Method == "PATCH" {
+				requestBody = readRequestBody(c)
+			}
+			c.Writer = &loggerResponseBodyWriter{ResponseWriter: c.Writer, body: responseBody}
 		}
-		c.Writer = responseWriter
 
 		// Process request
 		c.Next()
@@ -244,7 +243,7 @@ func Logger() gin.HandlerFunc {
 		if responseBodyStr != "" {
 			logMsg = logMsg.WithField("response_body", secutils.SanitizeForLog(responseBodyStr))
 		}
-		if last := c.Errors.Last(); last != nil && last.Err != nil {
+		if last := c.Errors.Last(); !reportRoute && last != nil && last.Err != nil {
 			logMsg = logMsg.WithField("error", secutils.SanitizeForLog(last.Err.Error()))
 		}
 		switch {

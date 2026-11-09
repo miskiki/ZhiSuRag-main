@@ -97,7 +97,7 @@
                         <div class="menu_item-box">
                             <div class="menu_icon">
                                 <img class="icon"
-                                    :src="getImgSrc(item.icon == 'home' ? homeIcon : item.icon == 'zhishiku' ? knowledgeIcon : item.icon == 'agent' ? agentIcon : item.icon == 'organization' ? organizationIcon : item.icon == 'logout' ? logoutIcon : item.icon == 'setting' ? settingIcon : prefixIcon)"
+                                    :src="getImgSrc(item.icon == 'home' ? homeIcon : item.icon == 'zhishiku' ? knowledgeIcon : item.icon == 'report' ? reportIcon : item.icon == 'agent' ? agentIcon : item.icon == 'organization' ? organizationIcon : item.icon == 'logout' ? logoutIcon : item.icon == 'setting' ? settingIcon : prefixIcon)"
                                     alt="">
                             </div>
                             <template v-if="!uiStore.sidebarCollapsed">
@@ -448,6 +448,8 @@ const isMenuItemActive = (itemPath: string): boolean => {
             return currentRoute === 'organizationList' || currentRoute === 'organizationDetail';
         case 'creatChat':
             return currentRoute === 'kbCreatChat' || currentRoute === 'globalCreatChat';
+        case 'reports':
+            return currentRoute === 'reportList';
         case 'settings':
             return currentRoute === 'settings';
         default:
@@ -474,7 +476,7 @@ const getIconActiveState = (itemPath: string) => {
 // 分离上下两部分菜单（使用 visibleMenuArr 以便 lite 模式过滤 logout）
 const topMenuItems = computed<MenuItem[]>(() => {
     return (visibleMenuArr.value as unknown as MenuItem[]).filter((item: MenuItem) =>
-        item.path === 'workbench' || item.path === 'knowledge-bases' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat'
+        item.path === 'workbench' || item.path === 'knowledge-bases' || item.path === 'reports' || item.path === 'agents' || item.path === 'organizations' || item.path === 'creatChat'
     );
 });
 
@@ -1110,6 +1112,7 @@ watch([() => route.name, () => route.params], (newvalue, oldvalue) => {
 });
 let homeIcon = ref('home.svg');
 let knowledgeIcon = ref('zhishiku-green.svg');
+let reportIcon = ref('report.svg');
 let prefixIcon = ref('prefixIcon.svg');
 let logoutIcon = ref('logout.svg');
 let settingIcon = ref('setting.svg');
@@ -1130,6 +1133,9 @@ const getIcon = (path: string) => {
 
     // 知识库图标：只在知识库页面显示绿色
     knowledgeIcon.value = kbActiveState.isKbActive ? 'zhishiku-green.svg' : 'zhishiku.svg';
+
+    // 报告图标：只在报告页面显示绿色
+    reportIcon.value = route.name === 'reportList' ? 'report-green.svg' : 'report.svg';
 
     // 智能体图标：只在智能体页面显示绿色
     agentIcon.value = agentsActiveState ? 'agent-green.svg' : 'agent.svg';
@@ -1181,6 +1187,8 @@ const handleMenuClick = async (path: string) => {
         }
     } else if (path === 'agents') {
         router.push('/platform/agents')
+    } else if (path === 'reports') {
+        router.push('/platform/reports')
     } else if (path === 'organizations') {
         // 组织菜单项：跳转到组织列表
         router.push('/platform/organizations')

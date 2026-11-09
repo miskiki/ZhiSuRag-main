@@ -207,6 +207,23 @@ func (l *Ledger) AddEvidence(e Evidence) (string, error) {
 	return e.ID, nil
 }
 
+// AddDerived 记录一个派生字段的计算结果。
+//
+// 派生值（占比、差值等）不是从材料里直接查来的，但它由已取证的字段
+// 按固定计算式算出，同样可复算。不记录的话，核验会把它当成
+// 「凭空冒出来的数字」把整段正文删掉——实测会让报告里所有含占比的
+// 段落消失。
+func (l *Ledger) AddDerived(key, expr string, v float64) (string, error) {
+	ev := Evidence{
+		Kind:    EvidenceSQL,
+		QueryID: "derived:" + key,
+		SQL:     "derived: " + expr,
+		Source:  "derived",
+		Value:   &v,
+	}
+	return l.AddEvidence(ev)
+}
+
 // AddClaim 登记一条断言。声明了来源类型时必须与证据实际构成一致，
 // 这是"文档型章节不得引用 SQL 证据"规则的落点。
 func (l *Ledger) AddClaim(c Claim) error {

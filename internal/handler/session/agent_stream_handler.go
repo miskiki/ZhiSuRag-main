@@ -13,6 +13,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/event"
 	"github.com/Tencent/WeKnora/internal/logger"
+	reportbody "github.com/Tencent/WeKnora/internal/report/body"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
@@ -26,6 +27,8 @@ type AgentStreamHandler struct {
 	tenantID           uint64 // Tenant that owns this session; used when persisting skill artifacts.
 	assistantMessageID string
 	requestID          string
+	userQuery          string
+	completionHandled  bool
 	receivedAt         time.Time // Handler entry timestamp, used for TTFB logging
 	ttfbLogged         bool      // Guards one-shot TTFB log on first answer chunk
 	assistantMessage   *types.Message
@@ -516,6 +519,9 @@ func (h *AgentStreamHandler) handleFinalAnswer(ctx context.Context, evt event.Ev
 	if data.IsFallback {
 		metadata["is_fallback"] = true
 	}
+	if data.Done && data.ReportSnapshot != nil {
+		metadata["report_snapshot"] = data.ReportSnapshot
+	}
 	h.mu.Unlock()
 
 	// Append this chunk to stream (frontend will accumulate by event ID)
@@ -622,6 +628,11 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 
 	// Update assistant message with final data
 	if data.MessageID == h.assistantMessageID {
+		if h.completionHandled {
+			return nil
+		}
+		h.completionHandled = true
+		h.assistantMessage.ReportChecked = true
 		// h.assistantMessage.Content = data.FinalAnswer
 		h.assistantMessage.IsCompleted = true
 		h.assistantMessage.AgentDurationMs = data.TotalDurationMs
@@ -638,6 +649,14 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 		}
 
 		h.assistantMessage.Content += data.FinalAnswer
+		if data.ReportSnapshot == nil && h.ctx.Err() == nil {
+			data.ReportSnapshot = reportbody.ExtractLegacy(h.userQuery, data.FinalAnswer)
+		}
+		if data.ReportSnapshot != nil && h.ctx.Err() == nil {
+			if snapshot, err := types.NewReportSnapshot(data.ReportSnapshot.Title, data.ReportSnapshot.BodyMarkdown, data.ReportSnapshot.TemplateID); err == nil {
+				h.assistantMessage.ReportSnapshot = snapshot
+			}
+		}
 
 		// Update agent steps if provided
 		if data.AgentSteps != nil {
@@ -725,6 +744,12 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 	completeData := map[string]interface{}{
 		"total_steps":       data.TotalSteps,
 		"total_duration_ms": data.TotalDurationMs,
+	}
+	if h.assistantMessage.ReportSnapshot != nil {
+		completeData["report_snapshot"] = h.assistantMessage.ReportSnapshot
+	}
+	if id, ok := data.Extra["report_job_id"].(string); ok && id != "" {
+		completeData["report_job_id"] = id
 	}
 	// Attach the freshly-collected artifacts so the frontend can render the
 	// download button without waiting for a page refresh. We strip the

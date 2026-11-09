@@ -107,12 +107,20 @@ func (s *skillService) ListPreloadedSkills(ctx context.Context) ([]*skills.Skill
 	}
 
 	logger.Infof(ctx, "Discovered %d preloaded skills", len(metadata))
-
-	return metadata, nil
+	out := skills.BuiltinReportMetadata()
+	for _, meta := range metadata {
+		if meta != nil && skills.ReportTemplateID(meta.Name) == "" {
+			out = append(out, meta)
+		}
+	}
+	return out, nil
 }
 
 // GetSkillByName retrieves a skill by its name
 func (s *skillService) GetSkillByName(ctx context.Context, name string) (*skills.Skill, error) {
+	if skills.ReportTemplateID(name) != "" {
+		return skills.LoadBuiltinReportSkill(name)
+	}
 	if err := s.ensureInitialized(ctx); err != nil {
 		return nil, fmt.Errorf("failed to initialize skill service: %w", err)
 	}

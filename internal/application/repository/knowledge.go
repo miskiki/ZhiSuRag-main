@@ -358,6 +358,18 @@ func (r *knowledgeRepository) CheckKnowledgeExists(
 		Where("tenant_id = ? AND knowledge_base_id = ? AND parse_status <> ?", tenantID, kbID, "failed")
 
 	switch params.Type {
+	case types.KnowledgeTypeManual:
+		if params.FileHash != "" {
+			var knowledge types.Knowledge
+			err := query.Where("type = ? AND file_hash = ?", types.KnowledgeTypeManual, params.FileHash).First(&knowledge).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return false, nil, nil
+			}
+			if err != nil {
+				return false, nil, err
+			}
+			return true, &knowledge, nil
+		}
 	case "file":
 		// File content is only a duplicate within the same file type. This keeps
 		// same-content documents with distinct formats (for example, .md and

@@ -6,6 +6,8 @@ const maxFunctionNameLength = 64
 
 // Tool names constants
 const (
+	ToolFinalizeReport      = "finalize_report"
+	ToolReadReportTemplate  = "read_report_template"
 	ToolThinking            = "thinking"
 	ToolTodoWrite           = "todo_write"
 	ToolGrepChunks          = "grep_chunks"

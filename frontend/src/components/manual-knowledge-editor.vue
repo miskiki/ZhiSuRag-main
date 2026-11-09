@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
+import type { ReportSource } from '@/types/report'
 import SettingDrawer from '@/components/settings/SettingDrawer.vue'
-import { marked } from 'marked'
+import MarkdownEditor from '@/components/markdown/MarkdownEditor.vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useUIStore } from '@/stores/ui'
 import {
@@ -14,7 +15,6 @@ import {
 import { useUploadConfirmStore } from '@/stores/uploadConfirm'
 import { useOrganizationStore } from '@/stores/organization'
 import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess'
-import { sanitizeHTML, safeMarkdownToHTML } from '@/utils/security'
 import { useI18n } from 'vue-i18n'
 
 interface KnowledgeBaseOption {
@@ -85,341 +85,9 @@ const kbLoading = ref(false)
 const contentLoading = ref(false)
 const saving = ref(false)
 const savingAction = ref<ManualStatus>('draft')
-const activeTab = ref<'edit' | 'preview'>('edit')
 const lastUpdatedAt = ref<string>('')
 
-const textareaComponent = ref<any>(null)
-const textareaElement = ref<HTMLTextAreaElement | null>(null)
-const selectionRange = reactive({ start: 0, end: 0 })
-const selectionEvents = ['select', 'keyup', 'click', 'mouseup', 'input']
-
-const resolveTextareaElement = (): HTMLTextAreaElement | null => {
-  const component = textareaComponent.value as any
-  if (!component) return null
-  if (component.textareaRef) {
-    return component.textareaRef as HTMLTextAreaElement
-  }
-  if (component.$el) {
-    const el = component.$el.querySelector('textarea')
-    if (el) {
-      return el as HTMLTextAreaElement
-    }
-  }
-  return null
-}
-
-const handleTextareaSelectionEvent = () => {
-  const textarea = textareaElement.value ?? resolveTextareaElement()
-  if (!textarea) {
-    return
-  }
-  selectionRange.start = textarea.selectionStart ?? 0
-  selectionRange.end = textarea.selectionEnd ?? 0
-}
-
-const detachTextareaListeners = () => {
-  if (!textareaElement.value) {
-    return
-  }
-  selectionEvents.forEach((eventName) => {
-    textareaElement.value?.removeEventListener(eventName, handleTextareaSelectionEvent)
-  })
-  textareaElement.value = null
-}
-
-const attachTextareaListeners = () => {
-  nextTick(() => {
-    const textarea = resolveTextareaElement()
-    if (!textarea) {
-      return
-    }
-    if (textareaElement.value === textarea) {
-      return
-    }
-    detachTextareaListeners()
-    textareaElement.value = textarea
-    selectionEvents.forEach((eventName) => {
-      textarea.addEventListener(eventName, handleTextareaSelectionEvent)
-    })
-    handleTextareaSelectionEvent()
-  })
-}
-
-const setSelectionRange = (start: number, end: number) => {
-  selectionRange.start = start
-  selectionRange.end = end
-  nextTick(() => {
-    const textarea = resolveTextareaElement()
-    if (!textarea || activeTab.value !== 'edit') {
-      return
-    }
-    // Initialization can finish while the drawer is still sliding in. A plain
-    // focus() makes the browser scroll the transformed textarea into view,
-    // which intermittently shifts the drawer away from the right edge for a
-    // frame. Keep keyboard focus without letting it move the viewport.
-    textarea.focus({ preventScroll: true })
-    textarea.setSelectionRange(start, end)
-  })
-}
-
-const getSelectionRange = () => {
-  return {
-    start: selectionRange.start ?? 0,
-    end: selectionRange.end ?? 0,
-  }
-}
-
-const clampRange = (start: number, end: number, length: number) => {
-  let safeStart = Math.max(0, Math.min(start, length))
-  let safeEnd = Math.max(0, Math.min(end, length))
-  if (safeEnd < safeStart) {
-    ;[safeStart, safeEnd] = [safeEnd, safeStart]
-  }
-  return { safeStart, safeEnd }
-}
-
-const updateContentWithSelection = (content: string, start: number, end: number) => {
-  form.content = content
-  setSelectionRange(start, end)
-}
-
-const findLineStart = (value: string, index: number) => {
-  if (index <= 0) return 0
-  const lastNewline = value.lastIndexOf('\n', index - 1)
-  return lastNewline === -1 ? 0 : lastNewline + 1
-}
-
-const findLineEnd = (value: string, index: number) => {
-  if (index >= value.length) return value.length
-  const newlineIndex = value.indexOf('\n', index)
-  return newlineIndex === -1 ? value.length : newlineIndex
-}
-
-const transformSelectedLines = (transformer: (line: string, index: number) => string) => {
-  const value = form.content ?? ''
-  const { start, end } = getSelectionRange()
-  const { safeStart, safeEnd } = clampRange(start, end, value.length)
-  const lineStart = findLineStart(value, safeStart)
-  const lineEnd = findLineEnd(value, safeEnd)
-  const selected = value.slice(lineStart, lineEnd)
-  const lines = selected.split('\n')
-  const transformed = lines.map((line, index) => transformer(line, index))
-  const result = transformed.join('\n')
-  const newContent = value.slice(0, lineStart) + result + value.slice(lineEnd)
-  updateContentWithSelection(newContent, lineStart, lineStart + result.length)
-}
-
-const wrapSelection = (prefix: string, suffix: string, placeholder: string) => {
-  const value = form.content ?? ''
-  const { start, end } = getSelectionRange()
-  const { safeStart, safeEnd } = clampRange(start, end, value.length)
-  const hasSelection = safeEnd > safeStart
-  const selectedText = hasSelection ? value.slice(safeStart, safeEnd) : placeholder
-  const result =
-    value.slice(0, safeStart) + prefix + selectedText + suffix + value.slice(safeEnd)
-  const selectionStart = safeStart + prefix.length
-  const selectionEnd = selectionStart + selectedText.length
-  updateContentWithSelection(result, selectionStart, selectionEnd)
-}
-
-const insertBlock = (
-  text: string,
-  selectionStartOffset?: number,
-  selectionEndOffset?: number,
-) => {
-  const value = form.content ?? ''
-  const { start, end } = getSelectionRange()
-  const { safeStart, safeEnd } = clampRange(start, end, value.length)
-  const before = value.slice(0, safeStart)
-  const after = value.slice(safeEnd)
-  const result = before + text + after
-  const base = safeStart
-  const selectionStart =
-    selectionStartOffset !== undefined ? base + selectionStartOffset : base + text.length
-  const selectionEnd =
-    selectionEndOffset !== undefined ? base + selectionEndOffset : selectionStart
-  updateContentWithSelection(result, selectionStart, selectionEnd)
-}
-
-const applyHeading = (level: number) => {
-  const hashes = '#'.repeat(level)
-  transformSelectedLines((line) => {
-    const trimmed = line.replace(/^#+\s*/, '').trim()
-    const content = trimmed || t('manualEditor.placeholders.heading', { level })
-    return `${hashes} ${content}`
-  })
-}
-
-const listPrefixPattern =
-  /^(\s*(?:[-*+]|\d+\.)\s+|\s*-\s+\[[ xX]\]\s+)/
-
-const applyBulletList = () => {
-  transformSelectedLines((line) => {
-    const trimmed = line.trim()
-    const content = trimmed.replace(listPrefixPattern, '').trim()
-    return `- ${content || t('manualEditor.placeholders.listItem')}`
-  })
-}
-
-const applyOrderedList = () => {
-  transformSelectedLines((line, index) => {
-    const trimmed = line.trim()
-    const content = trimmed.replace(listPrefixPattern, '').trim()
-    return `${index + 1}. ${content || t('manualEditor.placeholders.listItem')}`
-  })
-}
-
-const applyTaskList = () => {
-  transformSelectedLines((line) => {
-    const trimmed = line.trim()
-    const content = trimmed.replace(listPrefixPattern, '').trim()
-    return `- [ ] ${content || t('manualEditor.placeholders.taskItem')}`
-  })
-}
-
-const applyBlockquote = () => {
-  transformSelectedLines((line) => {
-    const trimmed = line.trim().replace(/^>\s?/, '').trim()
-    return `> ${trimmed || t('manualEditor.placeholders.quote')}`
-  })
-}
-
-const insertCodeBlock = () => {
-  const placeholder = t('manualEditor.placeholders.code')
-  const block = `\n\`\`\`\n${placeholder}\n\`\`\`\n`
-  const startOffset = block.indexOf(placeholder)
-  insertBlock(block, startOffset, startOffset + placeholder.length)
-}
-
-const insertHorizontalRule = () => {
-  insertBlock('\n---\n\n')
-}
-
-const insertTable = () => {
-  const cell = t('manualEditor.table.cell')
-  const template = `\n| ${t('manualEditor.table.column1')} | ${t('manualEditor.table.column2')} |\n| --- | --- |\n| ${cell} | ${cell} |\n`
-  const placeholderIndex = template.indexOf(cell)
-  insertBlock(template, placeholderIndex, placeholderIndex + cell.length)
-}
-
-const insertLink = () => {
-  const value = form.content ?? ''
-  const { start, end } = getSelectionRange()
-  const { safeStart, safeEnd } = clampRange(start, end, value.length)
-  const selectedText =
-    safeEnd > safeStart ? value.slice(safeStart, safeEnd) : t('manualEditor.placeholders.linkText')
-  const urlPlaceholder = 'https://'
-  const result =
-    value.slice(0, safeStart) +
-    `[${selectedText}](${urlPlaceholder})` +
-    value.slice(safeEnd)
-  const urlStart = safeStart + selectedText.length + 3
-  const urlEnd = urlStart + urlPlaceholder.length
-  updateContentWithSelection(result, urlStart, urlEnd)
-}
-
-const insertImage = () => {
-  const value = form.content ?? ''
-  const { start, end } = getSelectionRange()
-  const { safeStart, safeEnd } = clampRange(start, end, value.length)
-  const altText = safeEnd > safeStart ? value.slice(safeStart, safeEnd) : t('manualEditor.placeholders.imageAlt')
-  const urlPlaceholder = 'https://'
-  const result =
-    value.slice(0, safeStart) +
-    `![${altText}](${urlPlaceholder})` +
-    value.slice(safeEnd)
-  const urlStart = safeStart + altText.length + 4
-  const urlEnd = urlStart + urlPlaceholder.length
-  updateContentWithSelection(result, urlStart, urlEnd)
-}
-
-type ToolbarAction = () => void
-type ToolbarButton = {
-  key: string
-  tooltip: string
-  action: ToolbarAction
-  icon: string
-}
-type ToolbarGroup = {
-  key: string
-  buttons: ToolbarButton[]
-}
-
-const toolbarGroups = computed<ToolbarGroup[]>(() => [
-  {
-    key: 'format',
-    buttons: [
-      { key: 'bold', icon: 'textformat-bold', tooltip: t('manualEditor.toolbar.bold'), action: () => wrapSelection('**', '**', t('manualEditor.placeholders.bold')) },
-      { key: 'italic', icon: 'textformat-italic', tooltip: t('manualEditor.toolbar.italic'), action: () => wrapSelection('*', '*', t('manualEditor.placeholders.italic')) },
-      { key: 'strike', icon: 'textformat-strikethrough', tooltip: t('manualEditor.toolbar.strike'), action: () => wrapSelection('~~', '~~', t('manualEditor.placeholders.strike')) },
-      { key: 'inline-code', icon: 'code', tooltip: t('manualEditor.toolbar.inlineCode'), action: () => wrapSelection('`', '`', t('manualEditor.placeholders.inlineCode')) },
-    ],
-  },
-  {
-    key: 'heading',
-    buttons: [
-      { key: 'h1', icon: 'numbers-1', tooltip: t('manualEditor.toolbar.heading1'), action: () => applyHeading(1) },
-      { key: 'h2', icon: 'numbers-2', tooltip: t('manualEditor.toolbar.heading2'), action: () => applyHeading(2) },
-      { key: 'h3', icon: 'numbers-3', tooltip: t('manualEditor.toolbar.heading3'), action: () => applyHeading(3) },
-    ],
-  },
-  {
-    key: 'list',
-    buttons: [
-      { key: 'ul', icon: 'view-list', tooltip: t('manualEditor.toolbar.bulletList'), action: applyBulletList },
-      { key: 'ol', icon: 'list-numbered', tooltip: t('manualEditor.toolbar.orderedList'), action: applyOrderedList },
-      { key: 'task', icon: 'check-rectangle', tooltip: t('manualEditor.toolbar.taskList'), action: applyTaskList },
-      { key: 'quote', icon: 'quote', tooltip: t('manualEditor.toolbar.blockquote'), action: applyBlockquote },
-    ],
-  },
-  {
-    key: 'insert',
-    buttons: [
-      { key: 'codeblock', icon: 'code-1', tooltip: t('manualEditor.toolbar.codeBlock'), action: insertCodeBlock },
-      { key: 'link', icon: 'link', tooltip: t('manualEditor.toolbar.link'), action: insertLink },
-      { key: 'image', icon: 'image', tooltip: t('manualEditor.toolbar.image'), action: insertImage },
-      { key: 'table', icon: 'table', tooltip: t('manualEditor.toolbar.table'), action: insertTable },
-      { key: 'hr', icon: 'component-divider-horizontal', tooltip: t('manualEditor.toolbar.horizontalRule'), action: insertHorizontalRule },
-    ],
-  },
-])
-
-const isPreviewMode = computed(() => activeTab.value === 'preview')
-const viewToggleIcon = computed(() => (isPreviewMode.value ? 'edit-1' : 'browse'))
-const viewToggleLabel = computed(() =>
-  isPreviewMode.value ? t('manualEditor.view.editLabel') : t('manualEditor.view.previewLabel'),
-)
-
-const handleToolbarAction = (action: ToolbarAction) => {
-  if (saving.value) {
-    return
-  }
-  if (activeTab.value !== 'edit') {
-    activeTab.value = 'edit'
-    nextTick(() => {
-      attachTextareaListeners()
-      action()
-    })
-  } else {
-    attachTextareaListeners()
-    action()
-  }
-}
-
-const toggleEditorView = () => {
-  activeTab.value = isPreviewMode.value ? 'edit' : 'preview'
-}
-
-marked.use({})
-
-const previewHTML = computed(() => {
-  if (!form.content) {
-    return `<p class="empty-preview">${t('manualEditor.preview.empty')}</p>`
-  }
-  const safeMarkdown = safeMarkdownToHTML(form.content)
-  const html = marked.parse(safeMarkdown, { async: false })
-  return sanitizeHTML(html)
-})
+const markdownEditor = ref<InstanceType<typeof MarkdownEditor>>()
 
 const kbDisabled = computed(() => mode.value === 'edit' && !!form.kbId)
 
@@ -555,12 +223,9 @@ const resetForm = () => {
   form.title = uiStore.manualEditorInitialTitle || ''
   form.content = uiStore.manualEditorInitialContent || ''
   form.status = uiStore.manualEditorInitialStatus || 'draft'
-  activeTab.value = 'edit'
   lastUpdatedAt.value = ''
   initialLoaded.value = false
   manualTagIds.value = mode.value === 'create' ? [...uiStore.selectedTagIds] : []
-  selectionRange.start = 0
-  selectionRange.end = 0
 }
 
 const generateDefaultTitle = () => {
@@ -623,11 +288,13 @@ const handleSave = async (targetStatus: ManualStatus) => {
       status: string
       tag_ids?: string[]
       process_config?: KnowledgeProcessOverrides
+      source_report?: ReportSource
     } = {
       title: form.title.trim(),
       content: form.content,
       status: targetStatus,
     }
+    if (uiStore.manualEditorSourceReport) payload.source_report = { ...uiStore.manualEditorSourceReport }
     payload.tag_ids = [...manualTagIds.value]
 
     if (targetStatus === 'publish') {
@@ -712,27 +379,8 @@ watch(visible, async (val) => {
     await nextTick()
     await initialize()
     await nextTick()
-    attachTextareaListeners()
-    const length = form.content ? form.content.length : 0
-    setSelectionRange(length, length)
-  } else {
-    detachTextareaListeners()
-    resetForm()
-  }
-})
-
-watch(activeTab, (val) => {
-  if (val === 'edit') {
-    nextTick(() => {
-      attachTextareaListeners()
-    })
-  } else {
-    detachTextareaListeners()
-  }
-})
-
-onBeforeUnmount(() => {
-  detachTextareaListeners()
+    markdownEditor.value?.focus()
+  } else resetForm()
 })
 </script>
 
@@ -838,62 +486,8 @@ onBeforeUnmount(() => {
       <section class="setting-drawer__section editor-section">
         <h4 class="setting-drawer__section-title">{{ $t('manualEditor.section.content') }}</h4>
 
-        <div class="editor-area">
-          <div class="editor-toolbar">
-            <div class="editor-toolbar__format">
-              <template v-for="(group, groupIndex) in toolbarGroups" :key="group.key">
-                <div class="toolbar-group">
-                  <template v-for="btn in group.buttons" :key="btn.key">
-                    <t-tooltip :content="btn.tooltip" placement="top">
-                      <button
-                        type="button"
-                        class="toolbar-btn"
-                        :class="`btn-${btn.key}`"
-                        @mousedown.prevent
-                        @click="handleToolbarAction(btn.action)"
-                      >
-                        <t-icon :name="btn.icon" size="18px" />
-                      </button>
-                    </t-tooltip>
-                  </template>
-                </div>
-                <div
-                  v-if="groupIndex < toolbarGroups.length - 1"
-                  class="toolbar-divider"
-                ></div>
-              </template>
-            </div>
-            <div class="editor-toolbar__view">
-              <t-button
-                variant="text"
-                theme="primary"
-                size="small"
-                :class="['toggle-view-btn', { 'is-preview': isPreviewMode }]"
-                :disabled="saving"
-                @click="toggleEditorView"
-              >
-                <template #icon><t-icon :name="viewToggleIcon" /></template>
-                {{ viewToggleLabel }}
-              </t-button>
-            </div>
-          </div>
-
-          <div class="editor-pane" v-show="activeTab === 'edit'">
-            <t-textarea
-              ref="textareaComponent"
-              v-if="!contentLoading"
-              v-model="form.content"
-              :placeholder="$t('manualEditor.form.contentPlaceholder')"
-              class="editor-textarea"
-            />
-            <div v-else class="loading-placeholder">
-              <t-loading size="small" :text="$t('manualEditor.loading.content')" />
-            </div>
-          </div>
-          <div class="editor-pane editor-pane--preview" v-show="activeTab === 'preview'">
-            <div class="preview-container" v-html="previewHTML" />
-          </div>
-        </div>
+        <div v-if="contentLoading" class="loading-placeholder"><t-loading :text="$t('manualEditor.loading.content')" /></div>
+        <MarkdownEditor v-else ref="markdownEditor" v-model="form.content" :disabled="saving" />
       </section>
     </div>
     <div v-else class="loading-wrapper">

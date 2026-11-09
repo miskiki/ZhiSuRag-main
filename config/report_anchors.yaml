@@ -1,0 +1,426 @@
+# 报告数据锚点契约 v1
+#
+# 作用：模板的写作规范里写着「已消除、未消除、帮扶消除、自然消除规模与占比」，
+# 但「占比」是谁比谁、单位是户还是人，只存在于取数实现者的脑子里。本文件把
+# 这份隐含约定显式化，供三个地方消费：
+#   1. 取数：告诉模型每一节到底要取哪些数（hint 是取数口径说明）
+#   2. 核验：报告里出现但锚点没声明的数字，属于「凭空冒出来的数」
+#   3. 校验：模板引用的锚点名必须在此登记，防止拼写错误静默失效
+#
+# 字段名沿用参考项目的实际取值口径（如「四类人员户占比」），那是业务方审核
+# 过的表述；换成自造名称会让报告与存量材料对不上。
+
+version: "1"
+
+# ── 可复用的字段组 ────────────────────────────────────────────────
+groups:
+
+  # 民政救助对象比对。脱贫户 / 监测对象 / 去重后 / 新识别 / 未消除
+  # 五个群体用的是同一套比对口径，只在「总户数」上不同。
+  民政比对组:
+    label: 民政救助对象比对
+    fields:
+      - { key: 总户数, unit: 户, hint: 该群体总户数，作为所有户占比的分母 }
+      - { key: 总人数, unit: 人, hint: 该群体总人数，作为所有人占比的分母 }
+      - { key: 四类人员涉及户数, unit: 户, hint: 民政四类人员（低保、特困、低保边缘、支出型困难）去重后的涉及户数 }
+      - { key: 四类人员户内人口数, unit: 人 }
+      - { key: 四类人员涉及人数, unit: 人 }
+      - { key: 四类人员户占比, unit: "%", derived: true, hint: 四类人员涉及户数 / 总户数, expr: "{四类人员涉及户数} / {总户数} * 100" }
+      - { key: 四类人员人占比, unit: "%", derived: true, hint: 四类人员涉及人数 / 总人数, expr: "{四类人员涉及人数} / {总人数} * 100" }
+      - { key: 低保户数, unit: 户 }
+      - { key: 低保人数, unit: 人 }
+      - { key: 低保户内人口, unit: 人 }
+      - { key: 低保户占比, unit: "%", derived: true, expr: "{低保户数} / {总户数} * 100" }
+      - { key: 低保人占比, unit: "%", derived: true, expr: "{低保人数} / {总人数} * 100" }
+      - { key: 特困户数, unit: 户 }
+      - { key: 特困人数, unit: 人 }
+      - { key: 特困户占比, unit: "%", derived: true, expr: "{特困户数} / {总户数} * 100" }
+      - { key: 特困人占比, unit: "%", derived: true, expr: "{特困人数} / {总人数} * 100" }
+      - { key: 整户低保户数, unit: 户, hint: 家庭成员全部为低保的户数 }
+      - { key: 整户低保人数, unit: 人 }
+      - { key: 整户低保占总户数比, unit: "%", derived: true, expr: "{整户低保户数} / {总户数} * 100" }
+      - { key: 整户特困户数, unit: 户 }
+      - { key: 整户特困人数, unit: 人 }
+      - { key: 整户特困占总户数比, unit: "%", derived: true, expr: "{整户特困户数} / {总户数} * 100" }
+      - { key: 低保边缘家庭户数, unit: 户 }
+      - { key: 低保边缘家庭户占比, unit: "%", derived: true, expr: "{低保边缘家庭户数} / {总户数} * 100" }
+      - { key: 低保边缘家庭人数, unit: 人 }
+      - { key: 低保边缘家庭人占比, unit: "%", derived: true, expr: "{低保边缘家庭人数} / {总人数} * 100" }
+      - { key: 支出型困难家庭户数, unit: 户 }
+      - { key: 支出型困难家庭户占比, unit: "%", derived: true, expr: "{支出型困难家庭户数} / {总户数} * 100" }
+      - { key: 支出型困难家庭人数, unit: 人 }
+      - { key: 支出型困难家庭人占比, unit: "%", derived: true, expr: "{支出型困难家庭人数} / {总人数} * 100" }
+      - { key: 残疾人涉及户数, unit: 户 }
+      - { key: 残疾人户占比, unit: "%", derived: true, expr: "{残疾人涉及户数} / {总户数} * 100" }
+      - { key: 持证残疾人数, unit: 人 }
+      - { key: 持证残疾人人占比, unit: "%", derived: true, expr: "{持证残疾人数} / {总人数} * 100" }
+
+  # 11 类主要致（返）贫风险。类别固定，是政策口径，不随数据变化。
+  11类风险组:
+    label: 11 类主要致（返）贫风险
+    categories:
+      - 因病
+      - 因残
+      - 缺劳动力
+      - 因学
+      - 因意外事故
+      - 因务工就业不稳
+      - 因安全住房
+      - 因产业项目失败
+      - 因自然灾害
+      - 因安全饮水
+      - 其他
+    per_category:
+      - { key: 户数, unit: 户 }
+      - { key: 人数, unit: 人 }
+      - { key: 户占比, unit: "%", derived: true, hint: 该类户数 / 本群体总户数, expr: "{户数} / {base} * 100" }
+
+  # 14 类帮扶措施。同样固定，是政策口径。
+  14类措施组:
+    label: 14 类帮扶措施
+    categories:
+      - 产业帮扶
+      - 就业帮扶
+      - 金融帮扶
+      - 公益岗位帮扶
+      - 住房安全保障
+      - 饮水安全保障
+      - 健康帮扶
+      - 义务教育保障
+      - 教育帮扶
+      - 综合保障
+      - 社会帮扶
+      - 搬迁
+      - 生产生活条件改善
+      - 基础设施建设
+    per_category:
+      - { key: 户数, unit: 户 }
+      - { key: 户占比, unit: "%", derived: true, expr: "{户数} / {base} * 100" }
+
+# ── 锚点定义 ──────────────────────────────────────────────────────
+anchors:
+
+  # ── 周监测模板 ──
+
+  overview_bundle:
+    label: 总体规模与风险消除结构
+    fields:
+      - { key: 脱贫人口户数, unit: 户 }
+      - { key: 脱贫人口人数, unit: 人 }
+      - { key: 监测对象总户数, unit: 户 }
+      - { key: 监测对象总人数, unit: 人 }
+      - { key: 监测对象占脱贫人口人比, unit: "%", derived: true, hint: 监测对象人数 / 脱贫人口人数, expr: "{监测对象总人数} / {脱贫人口人数} * 100" }
+      - { key: 由脱贫户纳入户数, unit: 户, hint: 监测对象中原本是脱贫户的部分 }
+      - { key: 由脱贫户纳入人数, unit: 人 }
+      - { key: 由脱贫户纳入人占比, unit: "%", derived: true, expr: "{由脱贫户纳入人数} / {监测对象总人数} * 100" }
+      - { key: 由普通农户纳入户数, unit: 户 }
+      - { key: 由普通农户纳入人数, unit: 人 }
+      - { key: 由普通农户纳入人占比, unit: "%", derived: true, expr: "{由普通农户纳入人数} / {监测对象总人数} * 100" }
+      - { key: 已消除风险户数, unit: 户 }
+      - { key: 已消除风险人数, unit: 人 }
+      - { key: 已消除风险人占比, unit: "%", derived: true, hint: 已消除风险人数 / 监测对象总人数, expr: "{已消除风险人数} / {监测对象总人数} * 100" }
+      - { key: 含兜底保障已消除风险户数, unit: 户, hint: 口径说明见写作规范：兜底保障户是否计入消除 }
+      - { key: 含兜底保障已消除风险人数, unit: 人 }
+      - { key: 未消除风险户数, unit: 户 }
+      - { key: 未消除风险人数, unit: 人 }
+      - { key: 未消除风险人占比, unit: "%", derived: true, expr: "{未消除风险人数} / {监测对象总人数} * 100" }
+      - { key: 脱贫户和监测对象去重户数, unit: 户, hint: 两类人群并集，不是相加 }
+      - { key: 脱贫户和监测对象去重人数, unit: 人 }
+      - { key: 今年新识别户数, unit: 户 }
+      - { key: 今年新识别人数, unit: 人 }
+
+  population_bundle:
+    label: 脱贫人口自然增减
+    fields:
+      - { key: 上年末脱贫人口户数, unit: 户, hint: 上一年 12 月 31 日口径 }
+      - { key: 上年末脱贫人口人数, unit: 人 }
+      - { key: 自然增加人数, unit: 人, hint: 出生、婚入等 }
+      - { key: 自然减少人数, unit: 人, hint: 死亡、婚出等 }
+      - { key: 净增减人数, unit: 人, derived: true, hint: 自然增加 − 自然减少, expr: "{自然增加人数} - {自然减少人数}" }
+      - { key: 截至目前脱贫户数, unit: 户 }
+      - { key: 截至目前脱贫人数, unit: 人 }
+
+  identification_bundle:
+    label: 新识别对象的类型与时序特征
+    fields:
+      - { key: 今年新识别总户数, unit: 户 }
+      - { key: 今年新识别总人数, unit: 人 }
+      - { key: 边缘易致贫户数, unit: 户 }
+      - { key: 边缘易致贫人数, unit: 人 }
+      - { key: 边缘易致贫人占比, unit: "%", derived: true, expr: "{边缘易致贫人数} / {今年新识别总人数} * 100" }
+      - { key: 脱贫不稳定户数, unit: 户 }
+      - { key: 脱贫不稳定人数, unit: 人 }
+      - { key: 脱贫不稳定人占比, unit: "%", derived: true, expr: "{脱贫不稳定人数} / {今年新识别总人数} * 100" }
+      - { key: 突发严重困难户数, unit: 户 }
+      - { key: 突发严重困难人数, unit: 人 }
+      - { key: 突发严重困难人占比, unit: "%", derived: true, expr: "{突发严重困难人数} / {今年新识别总人数} * 100" }
+      - { key: 各月新识别明细, unit: 条, hint: 1-12 月逐月的户数、人数、人占比 }
+      - { key: 无新识别且无自然增减县区数, unit: 个 }
+      - { key: 累计风险再标注户数, unit: 户, hint: 风险类别发生变化的对象 }
+      - { key: 累计风险再标注人数, unit: 人 }
+      - { key: 当年风险再标注户数, unit: 户 }
+      - { key: 当年风险再标注人数, unit: 人 }
+      - { key: 累计再标注前3县区, unit: 条, hint: 按再标注户数降序，含县区名与户数 }
+      - { key: 有脱贫或监测对象乡镇数, unit: 个 }
+      - { key: 无监测对象乡镇数, unit: 个 }
+      - { key: 今年无新识别乡镇数, unit: 个 }
+      - { key: 有对象行政村数, unit: 个 }
+      - { key: 无对象行政村数, unit: 个 }
+      - { key: 今年无新识别对象行政村数, unit: 个 }
+
+  elimination_bundle:
+    label: 风险消除的规模、时序与地区分布
+    fields:
+      - { key: 已消除风险户数, unit: 户 }
+      - { key: 已消除风险人数, unit: 人 }
+      - { key: 已消除风险人占比, unit: "%", derived: true, expr: "{已消除风险人数} / {overview_bundle.监测对象总人数} * 100" }
+      - { key: 未消除风险户数, unit: 户 }
+      - { key: 未消除风险人数, unit: 人 }
+      - { key: 未消除风险人占比, unit: "%", derived: true, expr: "{未消除风险人数} / {overview_bundle.监测对象总人数} * 100" }
+      - { key: 帮扶消除户数, unit: 户, hint: 通过帮扶措施消除风险 }
+      - { key: 帮扶消除人数, unit: 人 }
+      - { key: 帮扶消除人占比, unit: "%", derived: true, expr: "{帮扶消除人数} / {已消除风险人数} * 100" }
+      - { key: 自然消除户数, unit: 户, hint: 未采取帮扶但风险自然消失 }
+      - { key: 自然消除人数, unit: 人 }
+      - { key: 自然消除人占比, unit: "%", derived: true, expr: "{自然消除人数} / {已消除风险人数} * 100" }
+      - { key: 今年消除风险户数, unit: 户 }
+      - { key: 今年消除风险人数, unit: 人 }
+      - { key: 今年各月消除风险明细, unit: 条 }
+      - { key: 消除率65以下县区数, unit: 个 }
+      - { key: 消除率65至70县区数, unit: 个 }
+      - { key: 消除率70至75县区数, unit: 个 }
+      - { key: 消除率75以上县区数, unit: 个 }
+      - { key: 消除率最低县区, unit: 条, hint: 县区名 + 消除率 }
+      - { key: 消除率最高县区, unit: 条 }
+      - { key: 消除率前3设区市, unit: 条 }
+      - { key: 消除率后3设区市, unit: 条 }
+
+  uneliminated_time_dist:
+    label: 未消除风险的识别时间分布
+    fields:
+      - { key: 未消除总户数, unit: 户 }
+      - { key: 未消除总人数, unit: 人 }
+      - { key: 未消除占监测对象人数比, unit: "%", derived: true, expr: "{未消除总人数} / {overview_bundle.监测对象总人数} * 100" }
+      - { key: 6个月以内户数, unit: 户 }
+      - { key: 6个月以内人数, unit: 人 }
+      - { key: 6个月以内人占比, unit: "%", derived: true, expr: "{6个月以内人数} / {未消除总人数} * 100" }
+      - { key: 6个月至1年户数, unit: 户 }
+      - { key: 6个月至1年人数, unit: 人 }
+      - { key: 6个月至1年人占比, unit: "%", derived: true, expr: "{6个月至1年人数} / {未消除总人数} * 100" }
+      - { key: 1年至2年户数, unit: 户 }
+      - { key: 1年至2年人数, unit: 人 }
+      - { key: 1年至2年人占比, unit: "%", derived: true, expr: "{1年至2年人数} / {未消除总人数} * 100" }
+      - { key: 2年以上户数, unit: 户, hint: 长期未消除，是重点研判对象 }
+      - { key: 2年以上人数, unit: 人 }
+      - { key: 2年以上人占比, unit: "%", derived: true, expr: "{2年以上人数} / {未消除总人数} * 100" }
+      - { key: 标注兜底保障户数, unit: 户 }
+      - { key: 标注兜底保障人数, unit: 人 }
+      - { key: 标注兜底保障人占比, unit: "%", derived: true, expr: "{标注兜底保障人数} / {未消除总人数} * 100" }
+      - { key: 可研判风险消除户数, unit: 户, hint: 剔除兜底保障与 6 个月内新识别后的可消除对象 }
+      - { key: 可研判风险消除人数, unit: 人 }
+      - { key: 可研判风险消除人占比, unit: "%", derived: true, expr: "{可研判风险消除人数} / {未消除总人数} * 100" }
+
+  high_uneliminated_villages:
+    label: 未消除风险占比偏高的村
+    fields:
+      - { key: 未消除占比大于等于2percent村数, unit: 个, hint: 未消除人数占该村监测对象人数比 ≥ 2% }
+      - { key: 未消除占比最高村, unit: 条, hint: 村名 + 占比 }
+      - { key: 剔除兜底未消除占比大于等于2percent村数, unit: 个 }
+      - { key: 剔除兜底未消除占比最高村, unit: 条 }
+
+  risks_total:
+    label: 全部对象的 11 类致贫风险
+    group: 11类风险组
+    base: "{overview_bundle.监测对象总户数}"
+
+  risks_uneliminated:
+    label: 未消除风险对象的 11 类致贫风险
+    group: 11类风险组
+    base: "{overview_bundle.未消除风险户数}"
+
+  risks_newly_identified:
+    label: 当年新识别对象的 11 类致贫风险
+    group: 11类风险组
+    base: "{overview_bundle.今年新识别户数}"
+
+  measures_total_all:
+    label: 全部对象的 14 类帮扶措施
+    group: 14类措施组
+    base: "{overview_bundle.脱贫户和监测对象去重户数}"
+    fields:
+      - { key: 享受帮扶措施总户数, unit: 户 }
+      - { key: 享受帮扶措施户占比, unit: "%", derived: true, expr: "{享受帮扶措施总户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 户均享受帮扶措施数, unit: 个, derived: true, hint: 措施享受总次数 / 享受户数 }
+
+  unelim_assistance:
+    label: 未消除风险对象的 14 类帮扶措施
+    group: 14类措施组
+    base: "{overview_bundle.未消除风险户数}"
+    fields:
+      - { key: 未消除享受帮扶户数, unit: 户 }
+      - { key: 未消除享受帮扶户占比, unit: "%", derived: true, expr: "{未消除享受帮扶户数} / {overview_bundle.未消除风险户数} * 100" }
+
+  new_assistance:
+    label: 当年新识别对象的 14 类帮扶措施
+    group: 14类措施组
+    base: "{overview_bundle.今年新识别户数}"
+    fields:
+      - { key: 新识别享受帮扶户数, unit: 户 }
+      - { key: 新识别享受帮扶户占比, unit: "%", derived: true, expr: "{新识别享受帮扶户数} / {overview_bundle.今年新识别户数} * 100" }
+
+  income_distribution:
+    label: 新识别对象的识别时人均纯收入分布
+    fields:
+      - { key: 新识别总户数, unit: 户 }
+      - { key: 新识别总人数, unit: 人 }
+      - { key: 6000元及以下户数, unit: 户 }
+      - { key: 6000元及以下户占比, unit: "%", derived: true, expr: "{6000元及以下户数} / {新识别总户数} * 100" }
+      - { key: 6000至8900元户数, unit: 户 }
+      - { key: 6000至8900元户占比, unit: "%", derived: true, expr: "{6000至8900元户数} / {新识别总户数} * 100" }
+      - { key: 8900至10000元户数, unit: 户 }
+      - { key: 8900至10000元户占比, unit: "%", derived: true, expr: "{8900至10000元户数} / {新识别总户数} * 100" }
+      - { key: 10000至13770元户数, unit: 户 }
+      - { key: 10000至13770元户占比, unit: "%", derived: true, expr: "{10000至13770元户数} / {新识别总户数} * 100" }
+      - { key: 13770至18000元户数, unit: 户 }
+      - { key: 13770至18000元户占比, unit: "%", derived: true, expr: "{13770至18000元户数} / {新识别总户数} * 100" }
+      - { key: 18000元以上户数, unit: 户 }
+      - { key: 18000元以上户占比, unit: "%", derived: true, expr: "{18000元以上户数} / {新识别总户数} * 100" }
+
+  # ── 兜底保障模板 ──
+
+  bottom_line_overview_bundle:
+    label: 全省民政救助总量与防贫对象去重规模
+    fields:
+      - { key: 全省低保户数, unit: 户 }
+      - { key: 全省低保人数, unit: 人 }
+      - { key: 全省特困户数, unit: 户 }
+      - { key: 全省特困人数, unit: 人 }
+      - { key: 全省低保边缘家庭户数, unit: 户 }
+      - { key: 全省低保边缘家庭人数, unit: 人 }
+      - { key: 全省支出型困难家庭户数, unit: 户 }
+      - { key: 全省支出型困难家庭人数, unit: 人 }
+      - { key: 脱贫户和监测对象去重户数, unit: 户 }
+      - { key: 脱贫户和监测对象去重人数, unit: 人 }
+
+  poverty_population_bundle:
+    label: 脱贫人口中的兜底保障情况
+    group: 民政比对组
+
+  registered_relief_bundle:
+    label: 建档立卡兜底保障
+    fields:
+      - { key: 建档立卡兜底户数, unit: 户 }
+      - { key: 建档立卡兜底人数, unit: 人 }
+      - { key: 建档立卡兜底户占比, unit: "%", derived: true, expr: "{建档立卡兜底户数} / {poverty_population_bundle.总户数} * 100" }
+      - { key: 建档立卡兜底人占比, unit: "%", derived: true, expr: "{建档立卡兜底人数} / {poverty_population_bundle.总人数} * 100" }
+
+  monitor_objects_bundle:
+    label: 监测对象中的兜底保障情况
+    group: 民政比对组
+
+  deduplicated_bundle:
+    label: 脱贫户与监测对象去重后的兜底保障情况
+    group: 民政比对组
+
+  new_identified_bundle:
+    label: 当年新识别监测对象的兜底保障情况
+    group: 民政比对组
+
+  uneliminated_bundle:
+    label: 未消除风险监测对象的兜底保障情况
+    group: 民政比对组
+
+  added_low_income_bundle:
+    label: 民政新增农村低保与防贫对象的双向比对
+    fields:
+      - { key: 新增农村低保总户数, unit: 户 }
+      - { key: 新增农村低保总人数, unit: 人 }
+      - { key: 其中纳入防贫对象户数, unit: 户 }
+      - { key: 其中纳入防贫对象人数, unit: 人 }
+      - { key: 纳入防贫户占比, unit: "%", derived: true, expr: "{其中纳入防贫对象户数} / {新增农村低保总户数} * 100" }
+      - { key: 纳入防贫人占比, unit: "%", derived: true, expr: "{其中纳入防贫对象人数} / {新增农村低保总人数} * 100" }
+
+  # ── 就业模板 ──
+
+  labor_employment_bundle:
+    label: 脱贫劳动力就业帮扶规模与地区分布
+    fields:
+      - { key: 实际外出务工人数, unit: 人 }
+      - { key: 脱贫户数, unit: 户 }
+      - { key: 脱贫人数, unit: 人 }
+      - { key: 监测对象总户数, unit: 户 }
+      - { key: 监测对象总人数, unit: 人 }
+      - { key: 脱贫户和监测对象去重户数, unit: 户 }
+      - { key: 脱贫户和监测对象去重人数, unit: 人 }
+      - { key: 享受帮扶措施总户数, unit: 户 }
+      - { key: 享受帮扶措施户占比, unit: "%", derived: true, expr: "{享受帮扶措施总户数} / {脱贫户和监测对象去重户数} * 100" }
+      - { key: 就业帮扶户数, unit: 户 }
+      - { key: 就业帮扶人数, unit: 人 }
+      - { key: 就业帮扶户占比, unit: "%", derived: true, expr: "{就业帮扶户数} / {脱贫户和监测对象去重户数} * 100" }
+      - { key: 就业帮扶人占比, unit: "%", derived: true, expr: "{就业帮扶人数} / {脱贫户和监测对象去重人数} * 100" }
+      - { key: 未消除风险对象就业帮扶户数, unit: 户 }
+      - { key: 未消除风险对象就业帮扶人数, unit: 人 }
+      - { key: 未消除风险对象就业帮扶户占比, unit: "%" }
+      - { key: 未消除风险对象就业帮扶人占比, unit: "%" }
+      - { key: 新识别对象就业帮扶户数, unit: 户 }
+      - { key: 新识别对象就业帮扶人数, unit: 人 }
+      - { key: 新识别对象就业帮扶户占比, unit: "%" }
+      - { key: 新识别对象就业帮扶人占比, unit: "%" }
+      - { key: 设区市就业帮扶排名, unit: 条, hint: 按就业帮扶户数降序，含设区市名与户数 }
+
+  employment_risk_bundle:
+    label: 就业形式结构与务工就业不稳风险
+    fields:
+      - { key: 就业帮扶户数, unit: 户 }
+      - { key: 就业帮扶户占比, unit: "%", derived: true, expr: "{就业帮扶户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 产业帮扶户数, unit: 户 }
+      - { key: 产业帮扶户占比, unit: "%", derived: true, expr: "{产业帮扶户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 公益岗位帮扶户数, unit: 户 }
+      - { key: 公益岗位帮扶户占比, unit: "%", derived: true, expr: "{公益岗位帮扶户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 总对象因务工就业不稳户数, unit: 户 }
+      - { key: 总对象因务工就业不稳人数, unit: 人 }
+      - { key: 总对象因务工就业不稳户占比, unit: "%", derived: true, expr: "{总对象因务工就业不稳户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 未消除对象因务工就业不稳户数, unit: 户 }
+      - { key: 未消除对象因务工就业不稳人数, unit: 人 }
+      - { key: 未消除对象因务工就业不稳户占比, unit: "%", derived: true, expr: "{未消除对象因务工就业不稳户数} / {overview_bundle.未消除风险户数} * 100" }
+      - { key: 新识别对象因务工就业不稳户数, unit: 户 }
+      - { key: 新识别对象因务工就业不稳人数, unit: 人 }
+      - { key: 新识别对象因务工就业不稳户占比, unit: "%", derived: true, expr: "{新识别对象因务工就业不稳户数} / {overview_bundle.今年新识别户数} * 100" }
+      - { key: 累计因务工就业不稳再标注户数, unit: 户 }
+      - { key: 累计因务工就业不稳再标注人数, unit: 人 }
+      - { key: 今年因务工就业不稳再标注户数, unit: 户 }
+      - { key: 今年因务工就业不稳再标注人数, unit: 人 }
+
+  public_post_bundle:
+    label: 公益性岗位安置情况
+    fields:
+      - { key: 公益岗位帮扶户数, unit: 户 }
+      - { key: 公益岗位帮扶人数, unit: 人 }
+      - { key: 公益岗位帮扶户占比, unit: "%", derived: true, expr: "{公益岗位帮扶户数} / {overview_bundle.脱贫户和监测对象去重户数} * 100" }
+      - { key: 公益岗位帮扶人占比, unit: "%", derived: true, expr: "{公益岗位帮扶人数} / {overview_bundle.脱贫户和监测对象去重人数} * 100" }
+      - { key: 未消除公益岗位户数, unit: 户 }
+      - { key: 未消除公益岗位人数, unit: 人 }
+      - { key: 未消除公益岗位户占比, unit: "%", derived: true, expr: "{未消除公益岗位户数} / {overview_bundle.未消除风险户数} * 100" }
+      - { key: 新识别公益岗位户数, unit: 户 }
+      - { key: 新识别公益岗位人数, unit: 人 }
+      - { key: 新识别公益岗位户占比, unit: "%", derived: true, expr: "{新识别公益岗位户数} / {overview_bundle.今年新识别户数} * 100" }
+      - { key: 设区市公益岗位排名, unit: 条, hint: 按安置户数降序 }
+
+  workshop_bundle:
+    label: 就业帮扶车间运营情况（专项子台账）
+    fields:
+      - { key: 正常经营车间数, unit: 个 }
+      - { key: 停工车间数, unit: 个 }
+      - { key: 吸纳脱贫劳动力人数, unit: 人 }
+    # 该锚点在材料中通常缺失。缺失时按模板 omission_disclosure 的公文表述
+    # 说明「未下发专项子台账」，不得输出占位符或跳过。
+
+  yulu_bundle:
+    label: 雨露计划+实施情况（专项子台账）
+    fields:
+      - { key: 补助发放户数, unit: 户 }
+      - { key: 补助发放金额, unit: 万元 }
+      - { key: 毕业生人数, unit: 人 }
+      - { key: 毕业生就业人数, unit: 人 }
+      - { key: 毕业生就业率, unit: "%", derived: true, expr: "{毕业生就业人数} / {毕业生人数} * 100" }
+    # 同 workshop_bundle：缺失时走披露文案。

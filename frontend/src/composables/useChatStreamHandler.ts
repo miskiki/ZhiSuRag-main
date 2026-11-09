@@ -826,6 +826,7 @@ export function useChatStreamHandler(options: UseChatStreamHandlerOptions) {
           answerEvent.is_fallback = true
           message.is_fallback = true
         }
+        if (dataPayload?.report_snapshot) message.report_snapshot = dataPayload.report_snapshot
         if (data.done && !answerEvent.done) {
           answerEvent.done = true
           onAgentAnswerDone?.(message)
@@ -837,6 +838,8 @@ export function useChatStreamHandler(options: UseChatStreamHandlerOptions) {
         break
       }
       case 'complete': {
+        if (dataPayload?.report_snapshot) message.report_snapshot = dataPayload.report_snapshot
+        if (typeof dataPayload?.report_job_id === 'string') message.report_job_id = dataPayload.report_job_id
         log('[Agent] Complete event received')
         loading.value = false
         isReplying.value = false

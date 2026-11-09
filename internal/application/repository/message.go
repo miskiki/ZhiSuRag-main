@@ -55,6 +55,7 @@ func (r *messageRepository) GetMessagesBySession(
 		Offset((page - 1) * pageSize).Limit(pageSize).Find(&messages).Error; err != nil {
 		return nil, err
 	}
+	hydrateReportSnapshots(ctx, r.db, messages)
 	return messages, nil
 }
 
@@ -81,6 +82,7 @@ func (r *messageRepository) GetRecentMessagesBySession(
 		}
 		return cmp
 	})
+	hydrateReportSnapshots(ctx, r.db, messages)
 	return messages, nil
 }
 
@@ -104,6 +106,7 @@ func (r *messageRepository) GetMessagesBySessionBeforeTime(
 		}
 		return cmp
 	})
+	hydrateReportSnapshots(ctx, r.db, messages)
 	return messages, nil
 }
 

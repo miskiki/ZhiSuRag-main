@@ -86,6 +86,7 @@ type Manager struct {
 	skillDirs     []string
 	allowedSkills []string // Empty means all skills are allowed
 	enabled       bool
+	reportSkills  bool // Instruction-only built-ins, explicitly enabled by the application.
 
 	// Cache
 	metadataCache []*SkillMetadata
@@ -94,6 +95,7 @@ type Manager struct {
 
 // ManagerConfig holds configuration for the skill manager
 type ManagerConfig struct {
+	ReportSkills  bool     // Include the embedded report skills without requiring a sandbox.
 	SkillDirs     []string // Directories to search for skills
 	AllowedSkills []string // Skill names whitelist (empty = allow all)
 	Enabled       bool     // Whether skills are enabled
@@ -113,6 +115,7 @@ func NewManager(config *ManagerConfig, sandboxMgr sandbox.Manager) *Manager {
 		skillDirs:     config.SkillDirs,
 		allowedSkills: config.AllowedSkills,
 		enabled:       config.Enabled,
+		reportSkills:  config.ReportSkills,
 	}
 }
 
@@ -134,6 +137,9 @@ func (m *Manager) WithTenantSource(source SkillSource) *Manager {
 // is the only copy the sandbox can run: falling back to a host preloaded
 // skill would advertise files that are not in the image.
 func (m *Manager) resolveSource(skillName string) SkillSource {
+	if m.reportSkills && ReportTemplateID(skillName) != "" {
+		return reportSkillSource{}
+	}
 	if m.tenantSource != nil {
 		return m.tenantSource
 	}
@@ -145,10 +151,28 @@ func (m *Manager) resolveSource(skillName string) SkillSource {
 // deployment's skills/preloaded directory is not what execute_skill_script
 // would find inside the sandbox.
 func (m *Manager) discoverAllSkills() ([]*SkillMetadata, error) {
+	var metadata []*SkillMetadata
+	var err error
 	if m.tenantSource != nil {
-		return m.tenantSource.DiscoverSkills()
+		metadata, err = m.tenantSource.DiscoverSkills()
+	} else {
+		metadata, err = m.loader.Reload()
 	}
-	return m.loader.Reload()
+	if err != nil {
+		return nil, err
+	}
+	// Built-ins are instruction-only, unlike image-installed script skills.
+	// Their reserved names always resolve to the embedded implementation.
+	if !m.reportSkills {
+		return metadata, nil
+	}
+	out := BuiltinReportMetadata()
+	for _, item := range metadata {
+		if item != nil && ReportTemplateID(item.Name) == "" {
+			out = append(out, item)
+		}
+	}
+	return out, nil
 }
 
 // Initialize discovers all skills and caches their metadata
