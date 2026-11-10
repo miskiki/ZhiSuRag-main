@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/mcp"
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -180,16 +181,16 @@ func TestUpdateMCPService_RespectsScalarFieldPresence(t *testing.T) {
 }
 
 func TestUpdateMCPService_AppliesNonScalarUpdateWithoutName(t *testing.T) {
+	utils.SetSSRFWhitelistFromRaw("mcp-fixture.example.test")
+	t.Cleanup(utils.ResetSSRFWhitelistForTest)
 	ctx := context.Background()
 	svc, repo := newTestService()
 	id := seedService(t, repo, "stored-api", "stored-token")
-	// Use resolvable example.com paths: subdomains like before.example.com fail
-	// SSRF DNS checks because they do not resolve to a public IP.
-	beforeURL := "https://example.com/before"
+	beforeURL := "https://mcp-fixture.example.test/before"
 	repo.store[id].Description = "before"
 	repo.store[id].URL = &beforeURL
 
-	afterURL := "https://example.com/after"
+	afterURL := "https://mcp-fixture.example.test/after"
 	update := &types.MCPService{
 		ID:       id,
 		TenantID: 1,

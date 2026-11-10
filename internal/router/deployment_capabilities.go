@@ -1,12 +1,16 @@
 package router
 
-import "github.com/Tencent/WeKnora/internal/handler"
+import (
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
+	"github.com/Tencent/WeKnora/internal/handler"
+)
 
 func deploymentCapabilitiesFromRouter(params RouterParams) handler.DeploymentCapabilitiesData {
 	return handler.BuildDeploymentCapabilities(handler.Edition, handler.DeploymentFeatureAvailability{
-		Organizations: params.OrganizationHandler != nil,
-		Agents:        params.CustomAgentHandler != nil,
-		IM:            params.IMHandler != nil,
+		Organizations:     params.OrganizationHandler != nil,
+		LiteOrganizations: enterpriseaccess.Enabled(),
+		Agents:            params.CustomAgentHandler != nil,
+		IM:                params.IMHandler != nil,
 		// Match RegisterEmbedChannelRoutes: management routes depend on handler only.
 		Embed:       params.EmbedChannelHandler != nil,
 		API:         params.TenantHandler != nil && params.TenantAPIKeyService != nil,

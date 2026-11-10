@@ -1,3 +1,4 @@
+import { enterpriseEnabled } from '@/config/enterprise'
 import { createRouter, createWebHistory } from 'vue-router'
 import { DEFAULT_PLATFORM_LANDING } from '@/config/routes'
 import type { RouteLocationNormalized } from 'vue-router'
@@ -14,7 +15,8 @@ const LITE_LAST_PATH_KEY = 'zhishu_lite_last_path'
 const AUTO_SETUP_FAILED_KEY = 'zhishu_auto_setup_failed'
 
 function shouldTryAutoSetup() {
-  return localStorage.getItem(AUTO_SETUP_FAILED_KEY) !== 'true'
+  return !enterpriseEnabled &&
+    localStorage.getItem(AUTO_SETUP_FAILED_KEY) !== 'true'
 }
 
 function markAutoSetupFailed() {

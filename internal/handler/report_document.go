@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/config"
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	reportexport "github.com/Tencent/WeKnora/internal/report/export"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
@@ -121,6 +122,16 @@ func (h *ReportDocumentHandler) Export(c *gin.Context) {
 	if err != nil {
 		c.JSON(422, gin.H{"success": false, "message": err.Error(), "error": err.Error()})
 		return
+	}
+	ctx := c.Request.Context()
+	if observe := enterpriseaccess.ResourceObserverFromContext(ctx); observe != nil {
+		workspace, _ := types.TenantIDFromContext(ctx)
+		// The saved snapshot authorizes ownership of the report, but does
+		// not persist verified source dependencies per revision.
+		observe(ctx, enterpriseaccess.ResourceObservation{
+			Stage: "saved_report_delivery", Action: enterpriseaccess.ExportReport,
+			SourceWorkspaces: []uint64{workspace}, Unknown: 1,
+		})
 	}
 	name := strings.Map(func(r rune) rune {
 		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {

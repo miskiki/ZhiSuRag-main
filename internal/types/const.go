@@ -12,6 +12,10 @@ const (
 	TenantInfoContextKey ContextKey = "TenantInfo"
 	// RequestIDContextKey is the context key for request ID
 	RequestIDContextKey ContextKey = "RequestID"
+	// EnterpriseResourceShadowContextKey carries a diagnostic callback for the current request.
+	EnterpriseResourceShadowContextKey ContextKey = "EnterpriseResourceShadow"
+	// EnterpriseFileTrialContextKey carries a synchronous file-only lab gate.
+	EnterpriseFileTrialContextKey ContextKey = "EnterpriseFileTrial"
 	// LoggerContextKey is the context key for logger
 	LoggerContextKey ContextKey = "Logger"
 	// UserContextKey is the context key for user information

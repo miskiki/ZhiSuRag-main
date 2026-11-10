@@ -5,6 +5,8 @@ services:
     # Requires frontend/dist — run ./scripts/build_frontend_dist.sh before --build
     build:
       context: ./frontend
+      args:
+        - VITE_ENTERPRISE_ENABLED=${ZHISHU_ENTERPRISE_ENABLED:-false}
     container_name: ZhiShu-frontend
     ports:
       - "${FRONTEND_PORT:-80}:80"
@@ -116,6 +118,8 @@ services:
       # 认证 / 空间 / RBAC / 审计
       # 禁止新用户注册（生产建议 true）
       - DISABLE_REGISTRATION=${DISABLE_REGISTRATION:-false}
+      - ZHISHU_ENTERPRISE_ENABLED=${ZHISHU_ENTERPRISE_ENABLED:-false}
+      - ZHISHU_ENTERPRISE_NAME=${ZHISHU_ENTERPRISE_NAME:-}
       # 公开注册后的默认空间策略：create_personal（默认，自动创建个人空间）/ tenantless
       - ZHISHU_AUTH_DEFAULT_TENANT_MODE=${ZHISHU_AUTH_DEFAULT_TENANT_MODE:-create_personal}
       # 是否允许普通用户登录后主动创建空间（默认 true；false 仅能邀请加入，超管不受影响）

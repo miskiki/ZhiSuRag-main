@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/searchutil"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -83,11 +84,35 @@ func (s *knowledgeBaseService) processSearchResults(ctx context.Context,
 
 	// Build final search results
 	searchResults := s.assembleSearchResults(ctx, chunks, chunkMap, knowledgeMap, index, skipEnrichment)
+	if observe := enterpriseaccess.ResourceObserverFromContext(ctx); observe != nil && len(searchResults) > 0 {
+		observe(ctx, retrievalResourceObservation(searchResults, chunkMap, knowledgeMap))
+	}
 
 	searchutil.EnrichSearchResultsImageInfo(ctx, s.chunkRepo, tenantID, searchResults)
 
 	logger.Infof(ctx, "Search results processed, total: %d", len(searchResults))
 	return searchResults, nil
+}
+
+func retrievalResourceObservation(results []*types.SearchResult, chunks map[string]*types.Chunk, knowledge map[string]*types.Knowledge) enterpriseaccess.ResourceObservation {
+	event := enterpriseaccess.ResourceObservation{Stage: "retrieval_hydrated", Action: enterpriseaccess.ReadKnowledge}
+	seen := make(map[string]struct{})
+	for _, result := range results {
+		chunk := chunks[result.ID]
+		source := knowledge[result.KnowledgeID]
+		if chunk == nil || source == nil || source.TenantID == 0 || source.KnowledgeBaseID == "" ||
+			chunk.KnowledgeID != source.ID || chunk.TenantID != source.TenantID || chunk.KnowledgeBaseID != source.KnowledgeBaseID {
+			event.Unknown++
+			continue
+		}
+		if _, ok := seen[source.KnowledgeBaseID]; !ok {
+			seen[source.KnowledgeBaseID] = struct{}{}
+			event.KnowledgeBases = append(event.KnowledgeBases, enterpriseaccess.KnowledgeSource{
+				WorkspaceID: source.TenantID, KnowledgeBaseID: source.KnowledgeBaseID,
+			})
+		}
+	}
+	return event
 }
 
 // chunkIndex holds pre-computed lookup structures for processing search results.

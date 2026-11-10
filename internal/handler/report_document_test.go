@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/application/repository"
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -49,11 +50,20 @@ func TestReportDocumentExportUsesStoredSnapshot(t *testing.T) {
 	s := &reportDocumentStub{content: types.ReportContent{Title: "就业报告", BodyMarkdown: "# 就业报告\n\n已保存 V2", Revision: 2}}
 	r := reportDocumentTestRouter(s)
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest("GET", "/messages/m/export?format=docx&revision=2", nil))
+	req := httptest.NewRequest("GET", "/messages/m/export?format=docx&revision=2", nil)
+	ctx := context.WithValue(req.Context(), types.TenantIDContextKey, uint64(42))
+	var observed []enterpriseaccess.ResourceObservation
+	ctx = enterpriseaccess.WithResourceObserver(ctx, func(_ context.Context, event enterpriseaccess.ResourceObservation) {
+		observed = append(observed, event)
+	})
+	r.ServeHTTP(w, req.WithContext(ctx))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.True(t, strings.HasPrefix(w.Body.String(), "PK"))
 	require.Equal(t, 2, *s.gotRevision)
 	require.Contains(t, w.Header().Get("Content-Disposition"), "filename*=UTF-8''")
+	require.Equal(t, []enterpriseaccess.ResourceObservation{{
+		Stage: "saved_report_delivery", Action: enterpriseaccess.ExportReport, SourceWorkspaces: []uint64{42}, Unknown: 1,
+	}}, observed)
 }
 func TestReportDocumentRejectsDraftAndInvalidFormat(t *testing.T) {
 	for _, query := range []string{"format=html", "format=pdf&revision=0", "format=pdf&revision=abc"} {

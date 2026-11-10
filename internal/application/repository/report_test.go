@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -41,6 +42,22 @@ func TestResolveInitialSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, list)
 	require.Zero(t, total)
+}
+
+func TestReportShadowResolvesPersistedReferencesAgainstCurrentRecords(t *testing.T) {
+	r, ctx := reportTestRepo(t)
+	require.NoError(t, r.db.Exec(`CREATE TABLE knowledges (
+id TEXT PRIMARY KEY, tenant_id INTEGER, knowledge_base_id TEXT, deleted_at DATETIME)`).Error)
+	require.NoError(t, r.db.Exec(`INSERT INTO knowledges VALUES ('k1', 9, 'kb1', NULL), ('k2', 7, 'kb2', CURRENT_TIMESTAMP)`).Error)
+	refs := types.References{{KnowledgeID: "k1", KnowledgeBaseID: "kb1"}, {KnowledgeID: "k2", KnowledgeBaseID: "kb2"}}
+	require.NoError(t, r.db.Model(&types.Message{}).Where("id = ?", "m1").Update("knowledge_references", refs).Error)
+	var got enterpriseaccess.ResourceObservation
+	ctx = enterpriseaccess.WithResourceObserver(ctx, func(_ context.Context, event enterpriseaccess.ResourceObservation) { got = event })
+	_, err := r.ResolveSnapshot(ctx, "m1", nil)
+	require.NoError(t, err)
+	require.Equal(t, "saved_report_linked_sources", got.Stage)
+	require.Equal(t, 1, got.Unknown)
+	require.Equal(t, []enterpriseaccess.KnowledgeSource{{WorkspaceID: 9, KnowledgeBaseID: "kb1"}}, got.KnowledgeBases)
 }
 
 func TestSaveCreatesV1AndV2(t *testing.T) {

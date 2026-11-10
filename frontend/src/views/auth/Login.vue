@@ -117,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { enterpriseEnabled } from '@/config/enterprise'
 import AuthAmbient from './AuthAmbient.vue'
 import IdentityPod, { type PodRunResult } from './IdentityPod.vue'
 import { ref, reactive, nextTick, onMounted, onBeforeUnmount, computed } from 'vue'
@@ -580,7 +581,8 @@ onMounted(async () => {
   }
 
   const AUTO_SETUP_FAILED_KEY = 'zhishu_auto_setup_failed'
-  if (localStorage.getItem(AUTO_SETUP_FAILED_KEY) !== 'true') {
+  if (!enterpriseEnabled &&
+      localStorage.getItem(AUTO_SETUP_FAILED_KEY) !== 'true') {
     try {
       const response = await autoSetup()
       if (response.success) {

@@ -17,6 +17,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/config"
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/middleware"
@@ -1544,13 +1545,18 @@ func (h *KnowledgeHandler) DownloadKnowledgeFile(c *gin.Context) {
 	// Keep a handler-level Editor check in addition to the route guard. The
 	// original file is more sensitive than parsed-content reads and must not
 	// be downloadable through a read-only organization share.
-	_, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleEditor)
+	knowledge, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleEditor)
 	if err != nil {
 		c.Error(err)
 		return
 	}
 	logger.Infof(ctx, "Retrieving knowledge file, ID: %s", secutils.SanitizeForLog(id))
 
+	source := enterpriseaccess.KnowledgeSource{WorkspaceID: knowledge.TenantID, KnowledgeBaseID: knowledge.KnowledgeBaseID}
+	trial := enterpriseaccess.FileTrialFromContext(ctx)
+	if trial != nil && !checkEnterpriseFileTrial(c, trial, source) {
+		return
+	}
 	file, filename, err := h.kgService.GetKnowledgeFile(effCtx, id)
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, nil)
@@ -1558,6 +1564,24 @@ func (h *KnowledgeHandler) DownloadKnowledgeFile(c *gin.Context) {
 		return
 	}
 	defer file.Close()
+
+	if observe := enterpriseaccess.ResourceObserverFromContext(ctx); observe != nil {
+		observe(ctx, enterpriseaccess.ResourceObservation{
+			Stage: "original_file_delivery", Action: enterpriseaccess.DownloadFile,
+			KnowledgeBases: []enterpriseaccess.KnowledgeSource{source},
+		})
+	}
+	if trial != nil {
+		current, err := h.kgService.GetKnowledgeByIDOnly(ctx, id)
+		if err != nil || current == nil || current.TenantID != source.WorkspaceID ||
+			current.KnowledgeBaseID != source.KnowledgeBaseID || current.FilePath != knowledge.FilePath {
+			_ = c.Error(errors.NewForbiddenError("Knowledge source unavailable or changed during download"))
+			return
+		}
+		if !checkEnterpriseFileTrial(c, trial, source) {
+			return
+		}
+	}
 
 	logger.Infof(
 		ctx,
@@ -1585,6 +1609,18 @@ func (h *KnowledgeHandler) DownloadKnowledgeFile(c *gin.Context) {
 		logger.Debug(ctx, "File sending completed")
 		return false
 	})
+}
+
+func checkEnterpriseFileTrial(c *gin.Context, trial enterpriseaccess.FileTrial, source enterpriseaccess.KnowledgeSource) bool {
+	allowed, err := trial(c.Request.Context(), source)
+	if err != nil {
+		_ = c.Error(errors.NewServiceUnavailableError("Enterprise file authorization unavailable"))
+		return false
+	}
+	if !allowed {
+		_ = c.Error(errors.NewForbiddenError("Enterprise file permission required"))
+	}
+	return allowed
 }
 
 // mimeTypeByExt returns the MIME type for a given file extension.

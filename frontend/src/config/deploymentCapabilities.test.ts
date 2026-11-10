@@ -39,3 +39,10 @@ test('only route-backed settings sections require deployment capabilities', () =
   assert.equal(SETTINGS_SECTION_CAPABILITY.parser, undefined)
   assert.equal(SETTINGS_SECTION_CAPABILITY['runtime-queues'], undefined)
 })
+
+test('explicit backend support enables shared spaces in the enterprise lab', () => {
+  assert.equal(
+    isDeploymentCapabilitySupported({ organizations: { supported: true } }, 'organizations', { liteMode: true, edition: 'lite' }),
+    true,
+  )
+})

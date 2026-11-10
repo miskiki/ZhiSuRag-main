@@ -37,17 +37,18 @@ type DeploymentCapabilitiesData struct {
 
 // DeploymentFeatureAvailability mirrors injected backend handlers/services.
 type DeploymentFeatureAvailability struct {
-	Organizations bool
-	Agents        bool
-	IM            bool
-	Embed         bool
-	API           bool
-	MCP           bool
-	WebSearch     bool
-	VectorStore   bool
-	Storage       bool
-	Sandbox       bool
-	Reports       bool
+	Organizations     bool
+	LiteOrganizations bool
+	Agents            bool
+	IM                bool
+	Embed             bool
+	API               bool
+	MCP               bool
+	WebSearch         bool
+	VectorStore       bool
+	Storage           bool
+	Sandbox           bool
+	Reports           bool
 }
 
 func supportedDeploymentCapability(supported bool) DeploymentCapability {
@@ -63,8 +64,8 @@ func BuildDeploymentCapabilities(
 	available DeploymentFeatureAvailability,
 ) DeploymentCapabilitiesData {
 	isLite := strings.EqualFold(strings.TrimSpace(edition), "lite")
-	organizations := supportedDeploymentCapability(available.Organizations && !isLite)
-	if isLite {
+	organizations := supportedDeploymentCapability(available.Organizations && (!isLite || available.LiteOrganizations))
+	if isLite && !available.LiteOrganizations {
 		organizations.Reason = "not_supported_in_lite"
 	}
 
