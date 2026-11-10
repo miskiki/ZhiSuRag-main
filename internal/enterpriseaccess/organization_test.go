@@ -46,6 +46,35 @@ func organizationDB(t *testing.T) *sql.DB {
 	return db
 }
 
+func TestDepartmentSaveWithMembersIsAtomic(t *testing.T) {
+	db := organizationDB(t)
+	ctx := context.Background()
+	now := time.Unix(100, 0)
+	active := true
+	create := Change{Operation: "department.set", ID: "child", DepartmentID: "root", Name: "Team", Active: &active, Reason: "Staffing", MemberIDs: []string{"staff", "missing"}}
+	if _, err := ApplyOrganizationChange(ctx, db, "lead", create, now, false); !errors.Is(err, ErrInvalidChange) {
+		t.Fatalf("expected invalid member error, got %v", err)
+	}
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM enterprise_departments WHERE id='child'`).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("department survived rollback: %d, %v", count, err)
+	}
+	create.MemberIDs = []string{"staff"}
+	if _, err := ApplyOrganizationChange(ctx, db, "lead", create, now, false); err != nil {
+		t.Fatal(err)
+	}
+	edit := Change{Operation: "department.rename", DepartmentID: "child", Name: "New name", Reason: "Team expansion", MemberIDs: []string{"staff", "childlead"}}
+	if _, err := ApplyOrganizationChange(ctx, db, "lead", edit, now, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM enterprise_department_people WHERE department_id='child'`).Scan(&count); err != nil || count != 2 {
+		t.Fatalf("unexpected roster: %d, %v", count, err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM enterprise_access_audit WHERE operation='department.member.set'`).Scan(&count); err != nil || count != 2 {
+		t.Fatalf("expected two committed member audit rows: %d, %v", count, err)
+	}
+}
+
 func TestSubordinateDepartmentDelegation(t *testing.T) {
 	db := organizationDB(t)
 	ctx := context.Background()

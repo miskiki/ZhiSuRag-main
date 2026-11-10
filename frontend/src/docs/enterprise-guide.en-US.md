@@ -5,7 +5,7 @@ Each deployment serves one company. **Organization & collaboration** manages peo
 | Your role | Where to start |
 | --- | --- |
 | Employee | Open **Settings → User profile** to see your assignments. Join a shared space and use the resources available to you. |
-| Department lead | Use **Organization management** to create subdepartments. Use **Member collaboration** to manage members in scope and appoint or remove subordinate leads. |
+| Department lead | Use **Organization management** to create subdepartments with initial members or add members while editing. Use **Manage members** to remove members or appoint and remove subordinate leads. |
 | Project lead | Use **Member collaboration** to manage members of your project team. |
 | Executive | Manage departments, project teams and their leads across the company, and review enterprise changes. |
 | System administrator | Appoint executives and configure models, agents and internal system settings. |

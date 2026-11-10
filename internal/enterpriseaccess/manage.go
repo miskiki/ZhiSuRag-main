@@ -18,21 +18,22 @@ var ErrGrantExists = errors.New("an active grant already covers this subject and
 // Change is the administrative command contract. IDs refer to existing users
 // and spaces or to client-generated stable IDs for new directory records.
 type Change struct {
-	Operation             string `json:"operation" binding:"required"`
-	ID                    string `json:"id"`
-	Name                  string `json:"name"`
-	UserID                string `json:"user_id"`
-	DepartmentID          string `json:"department_id"`
-	ProjectID             string `json:"project_id"`
-	WorkspaceID           uint64 `json:"workspace_id"`
-	Active                *bool  `json:"active"`
-	Guest                 bool   `json:"guest"`
-	PrimaryDepartment     bool   `json:"primary_department"`
-	AllEmployees          bool   `json:"all_employees"`
-	IncludeSubdepartments bool   `json:"include_subdepartments"`
-	Action                Action `json:"action"`
-	ExpiresAt             *int64 `json:"expires_at"`
-	Reason                string `json:"reason" binding:"required"`
+	Operation             string   `json:"operation" binding:"required"`
+	ID                    string   `json:"id"`
+	Name                  string   `json:"name"`
+	UserID                string   `json:"user_id"`
+	DepartmentID          string   `json:"department_id"`
+	ProjectID             string   `json:"project_id"`
+	WorkspaceID           uint64   `json:"workspace_id"`
+	Active                *bool    `json:"active"`
+	Guest                 bool     `json:"guest"`
+	PrimaryDepartment     bool     `json:"primary_department"`
+	AllEmployees          bool     `json:"all_employees"`
+	IncludeSubdepartments bool     `json:"include_subdepartments"`
+	Action                Action   `json:"action"`
+	ExpiresAt             *int64   `json:"expires_at"`
+	Reason                string   `json:"reason" binding:"required"`
+	MemberIDs             []string `json:"member_ids,omitempty"`
 }
 
 // ApplyChange serializes directory and grant mutations through the singleton
@@ -73,6 +74,17 @@ func applyChange(ctx context.Context, db *sql.DB, actor string, change Change, n
 	if change.ExpiresAt != nil && *change.ExpiresAt <= at {
 		return 0, ErrInvalidChange
 	}
+	if len(change.MemberIDs) > 50 || (len(change.MemberIDs) > 0 && change.Operation != "department.rename" &&
+		(change.Operation != "department.set" || !*change.Active)) {
+		return 0, ErrInvalidChange
+	}
+	seen := make(map[string]bool, len(change.MemberIDs))
+	for _, id := range change.MemberIDs {
+		if id == "" || len(id) > 36 || strings.TrimSpace(id) != id || seen[id] {
+			return 0, ErrInvalidChange
+		}
+		seen[id] = true
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -102,28 +114,61 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name`, change.Name)
 			return 0, err
 		}
 	}
-	audit, err := newAuditDetails(ctx, tx, actor, change)
-	if err != nil {
+	memberIDs := change.MemberIDs
+	change.MemberIDs = nil
+	if err := applyAuditedChange(ctx, tx, actor, change, at, revision); err != nil {
 		return 0, err
 	}
+	departmentID := change.DepartmentID
+	if change.Operation == "department.set" {
+		departmentID = change.ID
+	}
+	active := true
+	for _, id := range memberIDs {
+		member := Change{Operation: "department.member.set", DepartmentID: departmentID, UserID: id, Active: &active, Reason: change.Reason}
+		if checkScope {
+			if err := authorizeOrganizationChange(ctx, tx, actor, member, at, systemAdmin); err != nil {
+				return 0, err
+			}
+		}
+		// Adding an existing member must preserve their primary department and appointment.
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM enterprise_department_people WHERE department_id=$1 AND user_id=$2)`, departmentID, id).Scan(&exists); err != nil {
+			return 0, err
+		}
+		if exists {
+			continue
+		}
+		if err := tx.QueryRowContext(ctx, `UPDATE enterprise_profile SET revision = revision + 1 WHERE id = 1 RETURNING revision`).Scan(&revision); err != nil {
+			return 0, err
+		}
+		if err := applyAuditedChange(ctx, tx, actor, member, at, revision); err != nil {
+			return 0, err
+		}
+	}
+	return revision, tx.Commit()
+}
+
+func applyAuditedChange(ctx context.Context, tx *sql.Tx, actor string, change Change, at, revision int64) error {
+	audit, err := newAuditDetails(ctx, tx, actor, change)
+	if err != nil {
+		return err
+	}
 	if err := change.apply(ctx, tx, actor, at); err != nil {
-		return 0, err
+		return err
 	}
 	audit.After, err = captureChangeState(ctx, tx, change)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	details, err := json.Marshal(audit)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO enterprise_access_audit
 	(revision, actor_id, operation, details, occurred_at) VALUES ($1, $2, $3, $4, $5)`,
 		revision, actor, change.Operation, string(details), at)
-	if err != nil {
-		return 0, err
-	}
-	return revision, tx.Commit()
+	return err
 }
 
 func (c Change) apply(ctx context.Context, tx *sql.Tx, actor string, at int64) error {

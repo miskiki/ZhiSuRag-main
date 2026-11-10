@@ -34,7 +34,7 @@
               <t-button v-if="structure && row.can_create_child" size="small" variant="text" @click="createChild(row)"><template #icon><t-icon name="add" /></template>新增下属部门</t-button>
               <t-button v-if="structure" size="small" variant="text" @click="edit(row.kind, row)">调整</t-button>
               <t-button v-if="structure && row.can_deactivate" size="small" theme="danger" variant="text" @click="deactivate(row)">停用</t-button>
-              <t-button v-else size="small" variant="text" @click="editMember(row)">管理成员</t-button>
+              <t-button v-if="!structure || row.kind === 'department' || !row.can_deactivate" size="small" variant="text" @click="editMember(row)">管理成员</t-button>
             </div>
           </div>
           <div v-if="expanded[row.key]" class="organization-roster">
@@ -84,6 +84,12 @@
         <t-alert v-if="operation === 'deactivate'" theme="warning" message="停用后，该部门及其下属部门的任职管理权限将失效，原有变更记录仍保留。此操作不会撤销个人或项目组的独立授权。" />
         <t-form-item v-if="operation === 'structure' && kind === 'department'" label="上级部门">
           <t-select v-model="parent" :clearable="overview.can_manage_structure" :disabled="!!groupId && !selectedGroup?.can_deactivate" placeholder="选择上级部门" :options="parentOptions" />
+        </t-form-item>
+        <t-form-item v-if="operation === 'structure' && kind === 'department'" :label="groupId ? '添加成员' : '初始成员'">
+          <t-select v-model="departmentMemberIds" multiple filterable clearable :max="50"
+            placeholder="选择系统账号（可选）" :options="peopleOptions" />
+          <span class="field-help">可按姓名或邮箱查找。已有成员保留；移除成员或调整负责人请使用「管理成员」。</span>
+          <t-button v-if="next" variant="text" @click="load(next)">加载更多可选成员</t-button>
         </t-form-item>
         <template v-if="operation === 'member' || operation === 'executive'">
           <t-form-item label="成员">
@@ -187,6 +193,7 @@ const name = ref('')
 const parent = ref('')
 const reason = ref('')
 const personId = ref('')
+const departmentMemberIds = ref<string[]>([])
 const memberAction = ref('add')
 const saveError = ref('')
 const dialogTitle = computed(() => {
@@ -212,6 +219,7 @@ function edit(type: Kind, group?: Group) {
   name.value = group?.name ?? ''
   parent.value = group?.parent_id ?? ''
   reason.value = ''
+  departmentMemberIds.value = []
   saveError.value = ''
   editing.value = true
 }
@@ -250,6 +258,9 @@ async function save() {
   saveError.value = ''
   try {
     const group = kind.value === 'department' ? { department_id: groupId.value } : { project_id: groupId.value }
+    const members = kind.value === 'department' && departmentMemberIds.value.length
+      ? { member_ids: departmentMemberIds.value }
+      : {}
     if (operation.value === 'deactivate') {
       await post(base + '/changes', { operation: kind.value + '.set', id: groupId.value, name: name.value,
         department_id: kind.value === 'department' ? parent.value : '', active: false, reason: reason.value })
@@ -262,9 +273,9 @@ async function save() {
       await post(base + '/changes', { ...group, operation: kind.value + (appointment ? '.lead.set' : '.member.set'),
         user_id: personId.value.trim(), active: action === 'add' || action === 'appoint', reason: reason.value })
     } else if (groupId.value && (kind.value === 'project' || !selectedGroup.value?.can_deactivate)) {
-      await post(base + '/changes', { ...group, operation: kind.value + '.rename', name: name.value, reason: reason.value })
+      await post(base + '/changes', { ...group, ...members, operation: kind.value + '.rename', name: name.value, reason: reason.value })
     } else {
-      await post(base + '/changes', { operation: kind.value + '.set', id: groupId.value || crypto.randomUUID(),
+      await post(base + '/changes', { ...members, operation: kind.value + '.set', id: groupId.value || crypto.randomUUID(),
         department_id: kind.value === 'department' ? parent.value || '' : '', name: name.value, active: true, reason: reason.value })
     }
     editing.value = false
