@@ -251,6 +251,18 @@
         title: 'Build dedicated agents',
         desc: 'Combine knowledge bases, prompts and tools into reusable agents that capture your expertise.'
       },
+      agentsUse: {
+        title: 'Use a configured agent',
+        desc: 'Pick an available agent and start a chat. System administrators configure models, prompts and tools.'
+      },
+      enterprise: {
+        title: 'Find your company assignments',
+        desc: 'Open Settings → User profile to see your role, departments and projects. Organization & collaboration shows members and changes within your current scope.'
+      },
+      sharedSpaces: {
+        title: 'Collaborate in shared spaces',
+        desc: 'Share knowledge bases and agents in shared spaces. Join by invitation code or search, depending on the space settings. Your space permissions govern access. Manage departments and project teams under Settings → Organization & collaboration.'
+      },
       settings: {
         title: 'Account & settings',
         desc: 'Open this to manage your account, members and system settings. You can reopen this tour from the help button next to your name at the top of this menu.'

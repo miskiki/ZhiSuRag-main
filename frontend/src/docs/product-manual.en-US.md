@@ -47,7 +47,7 @@ ZhiShu turns scattered documents and web pages into **searchable, conversational
 
 ### 3.3 Agents
 
-- **Agent modeling**: one-stop editor for models, persona, prompt templates, openers, KB selection strategy, tools & approval policy;
+- **Use agents**: select an available agent and start a chat. System administrators configure models, prompts, knowledge bases and tools.
 - **API Keys**: issue keys scoped by capability groups (knowledge / automation / collaboration) with an SSE debug console.
 
 ### 3.4 Collaboration
@@ -64,7 +64,7 @@ The settings center covers language, theme, font size and password change.
 
 ## 4. Roles & Permissions
 
-The system uses a two-layer model: workspace roles plus a platform-wide system administrator.
+This table covers workspace and system permissions. Company appointments are described in the enterprise quick guide when enterprise mode is enabled.
 
 ### 4.1 Roles
 
@@ -85,13 +85,13 @@ The system uses a two-layer model: workspace roles plus a platform-wide system a
 | Members, invitations, sharing | — | — | ✅ | ✅ |
 | API key issuance | — | — | Owner | ✅ |
 | Message management / memory / prompt templates | — | — | Admin+ | ✅ |
-| Model management (add/modify models) | Read-only | Read-only | Read-only | ✅ Write |
-| Vector stores / storage / parser engines / sandbox | Read-only | Read-only | Read-only | ✅ Write |
-| Platform parameters (retrieval config etc.) | Read-only | Read-only | Read-only | ✅ Write |
+| Model management (add/modify models) | — | — | — | ✅ |
+| Vector stores / storage / parser engines / sandbox | — | — | — | ✅ |
+| Platform parameters (retrieval config etc.) | — | — | — | ✅ |
 | KB-level selection (choose model / vector store / skills) | Read-only | — | ✅ (unchanged) | ✅ |
 | Platform ops (queues / platform keys / platform audit) | — | — | — | ✅ |
 
-> **Permission consolidation note**: since v2.9, write access to models, vector stores, storage backends, parser engines, the skill sandbox and retrieval configuration is reserved for system administrators; workspace roles keep read-only access and KB-level selection. If you cannot see the "Add model" button or get a 403 when saving settings, the configuration is managed by your system administrator — please contact them.
+> **Permission consolidation note**: System administrators manage internal settings. Members can select configured resources where their workspace and knowledge base permissions allow. If you cannot see the "Add model" button or get a 403 when saving settings, the configuration is managed by your system administrator — please contact them.
 
 ---
 
@@ -104,7 +104,7 @@ A document KB needs at least one chat model (KnowledgeQA) and one Embedding mode
 Parsing runs asynchronously through the task queue; check the parsing timeline in the KB detail view. If it stalls, ask a system administrator to inspect and retry the task under Platform → Task Queues.
 
 **Q: How do I replay the onboarding tour?**
-Click the **help button** next to your name at the top of the menu.
+Open the account menu in the lower left and select the **Product tour** button next to your name.
 
 **Q: More deployment and developer docs?**
 See the project repository [docs directory](https://github.com/miskiki/ZhiSuRag-main/tree/main/docs).
