@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 
@@ -28,8 +29,31 @@ type FinalizeReportTool struct {
 
 func NewFinalizeReportTool(allowedTemplates map[string]bool) *FinalizeReportTool {
 	return &FinalizeReportTool{BaseTool: NewBaseTool(ToolFinalizeReport,
-		"Complete a formal report requested by the user. Provide the full report Markdown in body_markdown, excluding conversational prefaces/closing offers. This completes the answer immediately; do not generate the report a second time. Use template_id only for a report skill actually loaded this turn.",
-		json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"},"body_markdown":{"type":"string"},"template_id":{"type":"string","enum":["monitoring","employment","bottom_line"]},"intro":{"type":"string"},"outro":{"type":"string"}},"required":["title","body_markdown"]}`)), allowedTemplates: allowedTemplates}
+		"Complete a formal report requested by the user. Provide the full report Markdown in body_markdown, excluding conversational prefaces/closing offers. This completes the answer immediately; do not generate the report a second time. Omit template_id for generic reports and when a template was already selected for the turn.",
+		nil), allowedTemplates: allowedTemplates}
+}
+
+func (t *FinalizeReportTool) Parameters() json.RawMessage {
+	properties := map[string]any{
+		"title": map[string]string{"type": "string"}, "body_markdown": map[string]string{"type": "string"},
+		"intro": map[string]string{"type": "string"}, "outro": map[string]string{"type": "string"},
+	}
+	t.mu.Lock()
+	if t.requiredTemplate == "" {
+		var available []string
+		for id, allowed := range t.allowedTemplates {
+			if allowed {
+				available = append(available, id)
+			}
+		}
+		if len(available) > 0 {
+			slices.Sort(available)
+			properties["template_id"] = map[string]any{"type": "string", "enum": available}
+		}
+	}
+	t.mu.Unlock()
+	schema, _ := json.Marshal(map[string]any{"type": "object", "properties": properties, "required": []string{"title", "body_markdown"}})
+	return schema
 }
 
 func (t *FinalizeReportTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
@@ -54,7 +78,11 @@ func (t *FinalizeReportTool) Execute(ctx context.Context, args json.RawMessage) 
 	allowed := (in.Template == "" || t.allowedTemplates[in.Template]) && (requiredTemplate == "" || in.Template == requiredTemplate)
 	t.mu.Unlock()
 	if !allowed {
-		return &types.ToolResult{Success: false, Error: "report template skill must be loaded and authorized this turn"}, nil
+		message := "本轮未加载该报告模板。通用报告请省略 template_id。需要模板时，请先使用 read_skill 读取本轮有权限使用的报告技能，再提交正文。"
+		if requiredTemplate != "" {
+			message = "本轮已选定报告模板。请省略 template_id，系统会使用已选模板。"
+		}
+		return &types.ToolResult{Success: false, Error: message}, nil
 	}
 	if in.Template != "" && reportbody.ContainsTable(in.Body) {
 		return &types.ToolResult{Success: false, Error: "模板报告采用公文段落。请将表格中的已核验数据改写为正文后重新提交。"}, nil

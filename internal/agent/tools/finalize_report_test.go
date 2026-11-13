@@ -12,11 +12,13 @@ import (
 func TestFinalizeReportRequiresLoadedTemplate(t *testing.T) {
 	tool := NewFinalizeReportTool(nil)
 	args := json.RawMessage(`{"title":"就业分析报告","body_markdown":"# 就业分析报告\n\n正文。","template_id":"employment"}`)
+	require.NotContains(t, string(tool.Parameters()), "template_id")
 	result, err := tool.Execute(context.Background(), args)
 	require.NoError(t, err)
 	require.False(t, result.Success)
 	require.Nil(t, tool.Result())
 	tool.AllowTemplate("employment")
+	require.Contains(t, string(tool.Parameters()), `"enum":["employment"]`)
 	result, err = tool.Execute(context.Background(), args)
 	require.NoError(t, err)
 	require.True(t, result.Success, result.Error)
@@ -70,6 +72,7 @@ func TestFinalizeReportAppliesTableRuleOnlyToTemplateSkills(t *testing.T) {
 func TestFinalizeTemplateReportNumbersItsSnapshot(t *testing.T) {
 	tool := NewFinalizeReportTool(nil)
 	tool.RequireTemplate("employment")
+	require.NotContains(t, string(tool.Parameters()), "template_id")
 	body := "# 就业分析报告\n\n"
 	for _, section := range []string{
 		"脱贫劳动力外出就业情况", "就业形式情况", "公益性岗位情况", "帮扶车间情况",

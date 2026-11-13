@@ -7,5 +7,5 @@ description: 根据用户材料生成、编写或编制就业分析报告。用�
 1. 使用 read_skill 读取本技能的 template.yaml，或调用 read_report_template(template_id="employment")，以其 sections、indicators、guideline 作为唯一模板规范，不另写固定章节清单。
 2. 在本轮已有授权范围内查找材料与指标，确认期间、地区、对象与统计口径。缺少决定性条件时用对话澄清。对 Excel 先列出工作表，再用 data_schema 读取实际列名并用 data_analysis 查询省级合计及市级分布。对于第31期同结构周监测表，核对表1、表3.1、表5.1至5.3及表6.1至6.3。检查全部候选工作表后，再判断某项资料缺失。
 3. 依据材料按模板形成完整 Markdown 报告。保留来源、同比环比口径与数据缺失披露；不得编造就业人数、比率、排名或推算结果。全文采用公文段落，禁止 Markdown 或 HTML 表格或用列表冒充表格。先写统计截止时间和材料范围。按模板保留一级标题，再按模板写作规范设置二级小标题，逐节写清已核验数字、单位、统计对象、地区分布及工作提示。帮扶覆盖、实际就业和公益岗位实际在岗人数分别陈述。对材料不覆盖的专题，具体写明缺哪类台账、哪些指标因此待核验。参考报告仅用于结构和措辞，跨期数字只可在同口径且明确标注来源时用于比较。
-4. 调用 finalize_report 完成：title 优先用用户指定标题，否则用模板 document_title，body_markdown 仅正式报告，template_id="employment"；开场与收尾交流语分别放 intro/outro，不混入正文。
+4. 调用 finalize_report 完成：title 优先用用户指定标题，否则用模板 document_title，body_markdown 仅正式报告。本轮已预选模板时省略 template_id，否则传 "employment"。开场与收尾交流语分别放 intro/outro，不混入正文。
 5. 成功后不再二次改写正文，不创建独立报告任务、不执行脚本、不自动保存或入知识库。

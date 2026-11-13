@@ -131,6 +131,7 @@ func (e *AgentEngine) prepareReport(ctx context.Context, query string) {
 		e.reportPrompt += "\nFor Excel, use the dN handle from the current selected documents. Call data_schema with sheet_name if the worksheet is known. Query one sheet with the same sheet_name and FROM report_sheet. Use the real columns and select only the required rows and metrics. The table already represents one worksheet."
 	}
 	if e.skillsManager == nil || !e.skillsManager.IsEnabled() {
+		e.reportPrompt += "\nThis turn uses the generic report format. Omit template_id when calling finalize_report."
 		return
 	}
 	allowed := map[string]bool{}
@@ -149,11 +150,14 @@ func (e *AgentEngine) prepareReport(ctx context.Context, query string) {
 					return
 				}
 			}
+			e.reportPrompt += "\nNo template was selected for this report. Omit template_id unless an authorized report skill is loaded during this turn."
 			return
 		}
 		e.reportTemplateID = skills.ReportTemplateID(selected)
 		e.reportTool.RequireTemplate(e.reportTemplateID)
-		e.reportPrompt += fmt.Sprintf("\nThe report skill selected for this turn is %s. Follow its instructions:\n%s", skill.Name, skill.Instructions)
+		e.reportPrompt += fmt.Sprintf("\nThe report skill selected for this turn is %s. Follow its instructions:\n%s\nThe server has selected the template for this turn. Omit template_id in finalize_report.", skill.Name, skill.Instructions)
+	} else {
+		e.reportPrompt += "\nOmit template_id for a generic report. To use a template, first load its authorized report skill with read_skill."
 	}
 }
 

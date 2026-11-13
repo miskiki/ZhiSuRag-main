@@ -323,10 +323,10 @@
             <div v-else-if="event.type === 'answer' && (event.done || (event.content && event.content.trim()))"
               class="answer-event">
               <div v-if="event.content && event.content.trim()" class="answer-content markdown-content">
-                <div v-stable-html="renderAnswerContent(event === activeAnswerEventRef ? typedAnswer : event.content)">
+                <div v-stable-html="renderAnswerContent(event === activeAnswerEventRef ? (taskReport ? displayedTaskReport : typedAnswer) : event.content)">
                 </div>
               </div>
-              <ReportTaskCard v-if="!embeddedMode && event === activeAnswerEventRef && reportTaskID(session)" :job-id="reportTaskID(session)" @ready="readyReportTaskId = $event" />
+              <ReportTaskCard v-if="!embeddedMode && event === activeAnswerEventRef && reportTaskID(session)" :job-id="reportTaskID(session)" :message-id="messageIdForArtifacts" @body="taskReport = $event" />
               <div v-if="answerFullyRendered && event.done && event.content && event.content.trim() && !embeddedMode"
                 class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer(event)"
@@ -579,6 +579,7 @@ import {
 } from '@/utils/mermaidShared';
 import { attachMarkdownEnhancementListeners, refreshMarkdownEnhancements } from '@/utils/markdownEnhancements';
 import { useTypewriter } from '@/composables/useTypewriter';
+import { useReportTaskAnswer } from '@/composables/useReportTaskAnswer';
 import { vStableHtml } from '@/directives/stableHtml';
 
 const getToolIconName = getAgentToolIconName;
@@ -1467,6 +1468,7 @@ const { displayed: typedAnswer } = useTypewriter(
   () => activeAnswerMarkdown.value,
   () => isConversationDone.value,
 );
+const { report: taskReport, markdown: taskReportMarkdown, displayed: displayedTaskReport, revealed: taskReportRevealed } = useReportTaskAnswer();
 
 const cacheStreamingMermaidSvg = async () => {
   if (streamingMermaidSvgCache.value) return;
@@ -1511,7 +1513,7 @@ watch(activeAnswerMarkdown, () => {
 // yet. Hydrating too early would find nothing and leave a permanent placeholder
 // (until a manual reload). Waiting for full reveal guarantees the image exists.
 const answerFullyRendered = computed(
-  () => isConversationDone.value && typedAnswer.value.length >= activeAnswerMarkdown.value.length,
+  () => isConversationDone.value && typedAnswer.value.length >= activeAnswerMarkdown.value.length && taskReportRevealed.value,
 );
 watch(answerFullyRendered, (ready) => {
   emit('render-complete-change', ready);
@@ -2802,6 +2804,7 @@ const formatJSON = (obj: any): string => {
 // Strips final-answer wrappers (e.g. <answer>…</answer>, "Final Answer:")
 // so callers like copy and add-to-knowledge get clean text.
 const getActualContent = (answerEvent: any): string => {
+  if (taskReport.value && answerEvent === activeAnswerEventRef.value) return taskReportMarkdown.value;
   // First try to get content from answer event
   const answerContent = (answerEvent?.content || '').trim();
   if (answerContent) {
@@ -2831,9 +2834,7 @@ const handleCopyAnswer = async (answerEvent: any) => {
   await copyWithToast(content, 'agentStream.copy.success', 'agentStream.copy.failed');
 };
 
-const readyReportTaskId = ref('')
-const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot ||
-  (readyReportTaskId.value && readyReportTaskId.value === reportTaskID(props.session))))
+const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot || taskReport.value))
 
 const handleAddToKnowledge = async (answerEvent: any) => {
   if (hasReportDocument.value && answerEvent === activeAnswerEventRef.value) {
