@@ -31,14 +31,15 @@ func (h *Handler) saveImageAttachments(ctx context.Context, images []ImageAttach
 		return fmt.Errorf("too many images, max %d", maxImagesCount)
 	}
 
+	for i, image := range images {
+		if image.Data == "" {
+			return fmt.Errorf("image %d requires uploaded image data", i)
+		}
+	}
 	fileSvc := h.resolveImageFileService(ctx, storageProvider)
 
 	for i := range images {
 		img := &images[i]
-		if img.Data == "" {
-			continue
-		}
-
 		imgBytes, ext, err := decodeDataURI(img.Data)
 		if err != nil {
 			return fmt.Errorf("decode image %d: %w", i, err)

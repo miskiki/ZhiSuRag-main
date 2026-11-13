@@ -1,3 +1,4 @@
+import { accessToken } from '@/utils/sessionCredentials';
 /**
  * 受保护文件（provider:// / resource:// 等）的访问上下文。
  *
@@ -20,14 +21,14 @@ const STORAGE_BACKEND_FILE_SCHEME_RE = new RegExp(
 );
 
 const KB_FILE_PROXY_PATH_RE = /^\/api\/v1\/knowledge-bases\/[^/]+\/files$/;
-const EMBED_FILE_PROXY_PATH_RE = /^\/api\/v1\/embed\/[^/]+\/files$/;
+const EMBED_FILE_PROXY_PATH_RE = /^\/api\/v1\/embed\/[^/]+(?:\/sessions\/[^/]+)?\/files$/;
 const MESSAGE_FILE_PROXY_PATH_RE = /^\/api\/v1\/sessions\/[^/]+\/messages\/[^/]+\/files$/;
 
 export type ProtectedFileAccessContext =
   /** 登录态用户：Bearer + 选中租户。 */
   | { mode: 'tenant' }
   /** 嵌入访客：只持有 Embed token，无 Bearer、无租户上下文。 */
-  | { mode: 'embed'; channelId: string; token: string }
+  | { mode: 'embed'; channelId: string; token: string; sessionId?: string; sessionSig?: string }
   /** 知识库作用域：登录态用户读取共享库中归属其他租户的对象。 */
   | { mode: 'knowledgeBase'; kbId: string }
   /** 消息作用域：登录态用户读取共享智能体回复中的源空间资源。 */
@@ -109,7 +110,7 @@ export function isProtectedFileProxyPath(pathname: string): boolean {
 function tenantRequestHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   try {
-    const token = (localStorage.getItem('zhishu_token') || '').trim();
+    const token = (accessToken.value).trim();
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -148,10 +149,12 @@ export function buildProtectedFileRequest(
     const token = access.token.trim();
     // 嵌入访客只有 Embed token 这一种凭据；缺失时退回 /files 只会得到 401，
     // 不如跳过等待 bootstrap 完成后的下一次水合。
-    if (!channelId || !token) return null;
+    const sessionId = access.sessionId?.trim();
+    const sessionSig = access.sessionSig?.trim();
+    if (!channelId || !token || !sessionId || !sessionSig) return null;
     return {
-      url: `/api/v1/embed/${encodeURIComponent(channelId)}/files?${query}`,
-      headers: { Authorization: `Embed ${token}` },
+      url: `/api/v1/embed/${encodeURIComponent(channelId)}/sessions/${encodeURIComponent(sessionId)}/files?${query}`,
+      headers: { Authorization: `Embed ${token}`, 'X-Embed-Session': sessionSig },
     };
   }
 

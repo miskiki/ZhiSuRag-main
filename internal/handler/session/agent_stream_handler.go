@@ -40,6 +40,7 @@ type AgentStreamHandler struct {
 	// sandbox after the agent completes. Nil when the sandbox backend
 	// doesn't support artifact collection or WeKnora was built without it.
 	artifactCollector *service.ArtifactCollector
+	persistFileScope  func(context.Context, *types.Message) error
 
 	// State tracking
 	knowledgeRefs   []*types.SearchResult
@@ -737,6 +738,16 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 			},
 		}); err != nil {
 			logger.GetLogger(h.ctx).Errorf("Append fallback answer done event failed: %v", err)
+		}
+	}
+
+	// The renderer retries protected images on completion. Save trusted
+	// references before that event so the retry sees the same message.
+	if data.MessageID == h.assistantMessageID && h.persistFileScope != nil &&
+		(len(h.assistantMessage.KnowledgeReferences) > 0 || len(h.assistantMessage.Artifacts) > 0) {
+		updateCtx := context.WithValue(context.WithoutCancel(h.ctx), types.TenantIDContextKey, h.tenantID)
+		if err := h.persistFileScope(updateCtx, h.assistantMessage); err != nil {
+			logger.Warnf(h.ctx, "Failed to persist message file scope before completion: %v", err)
 		}
 	}
 

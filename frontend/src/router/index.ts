@@ -43,7 +43,7 @@ function isSafeLiteRestoreTarget(path: string) {
 function hasPendingOIDCCallback() {
   if (typeof window === 'undefined') return false
   const hash = window.location.hash || ''
-  return hash.includes('oidc_result=') || hash.includes('oidc_error=')
+  return hash.includes('oidc_complete=') || hash.includes('oidc_error=')
 }
 
 const router = createRouter({
@@ -245,9 +245,7 @@ function persistLoginResponse(authStore: ReturnType<typeof useAuthStore>, respon
   if (response.user && response.tenant && response.token) {
     authStore.setUser(userInfoFromApi(response.user, response.tenant.id))
     authStore.setToken(response.token)
-    if (response.refresh_token) {
-      authStore.setRefreshToken(response.refresh_token)
-    }
+    authStore.setRefreshToken(response.refresh_token || '')
     authStore.setTenant({
       id: String(response.tenant.id) || '',
       name: response.tenant.name || '',
@@ -259,17 +257,7 @@ function persistLoginResponse(authStore: ReturnType<typeof useAuthStore>, respon
 }
 
 async function hydrateSessionFromToken(authStore: ReturnType<typeof useAuthStore>) {
-  const token = localStorage.getItem('zhishu_token')
-  if (!token) return false
-
-  if (!authStore.token) {
-    authStore.setToken(token)
-  }
-
-  const storedRefreshToken = localStorage.getItem('zhishu_refresh_token')
-  if (storedRefreshToken && !authStore.refreshToken) {
-    authStore.setRefreshToken(storedRefreshToken)
-  }
+  if (!authStore.token) return false
 
   try {
     const response = await getCurrentUser()

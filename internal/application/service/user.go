@@ -470,6 +470,10 @@ func (s *userService) GetOIDCAuthorizationURL(ctx context.Context, redirectURI s
 	query.Set("redirect_uri", redirectURI)
 	query.Set("scope", strings.Join(cfg.Scopes, " "))
 	query.Set("state", state)
+	query.Set("nonce", nonce)
+	if cfg.RequiredACR != "" {
+		query.Set("acr_values", cfg.RequiredACR)
+	}
 
 	authURL := cfg.AuthorizationEndpoint
 	if strings.Contains(authURL, "?") {
@@ -493,7 +497,7 @@ func (s *userService) GetOIDCAuthorizationURL(ctx context.Context, redirectURI s
 // by the caller from the shared auth.default_tenant_mode policy.
 func (s *userService) LoginWithOIDC(
 	ctx context.Context,
-	code, redirectURI string,
+	code, redirectURI, nonce string,
 	provisioning types.TenantProvisioningMode,
 ) (*types.OIDCCallbackResponse, error) {
 	if strings.TrimSpace(code) == "" {
@@ -513,7 +517,7 @@ func (s *userService) LoginWithOIDC(
 		return nil, err
 	}
 
-	userInfo, err := s.resolveOIDCUserInfo(ctx, cfg, tokenResp)
+	userInfo, err := s.resolveOIDCUserInfo(ctx, cfg, tokenResp, nonce)
 	if err != nil {
 		return nil, err
 	}
@@ -1046,6 +1050,12 @@ func (s *userService) generateTokensForTenant(
 	user *types.User,
 	activeTenantID uint64,
 ) (accessToken, refreshToken string, err error) {
+	return s.issueTokenPair(ctx, user, activeTenantID, "")
+}
+
+func (s *userService) issueTokenPair(
+	ctx context.Context, user *types.User, activeTenantID uint64, previousRefreshID string,
+) (accessToken, refreshToken string, err error) {
 	// v2.15 多端会话管理：会话元数据由 handler 经 context 注入
 	//（DeviceLabel 从 User-Agent 解析、DeviceIP 取 c.ClientIP()）。
 	// SessionID 规则：handler 显式提供（刷新轮换继承原会话）时沿用；
@@ -1065,6 +1075,7 @@ func (s *userService) generateTokensForTenant(
 		"exp":        time.Now().Add(24 * time.Hour).Unix(),
 		"iat":        time.Now().Unix(),
 		"type":       "access",
+		"jti":        uuid.New().String(),
 		"session_id": sessionID,
 	}
 
@@ -1080,6 +1091,7 @@ func (s *userService) generateTokensForTenant(
 		"exp":        time.Now().Add(7 * 24 * time.Hour).Unix(),
 		"iat":        time.Now().Unix(),
 		"type":       "refresh",
+		"jti":        uuid.New().String(),
 		"session_id": sessionID,
 	}
 
@@ -1117,8 +1129,9 @@ func (s *userService) generateTokensForTenant(
 		DeviceIP:    meta.DeviceIP,
 	}
 
-	_ = s.tokenRepo.CreateToken(ctx, accessTokenRecord)
-	_ = s.tokenRepo.CreateToken(ctx, refreshTokenRecord)
+	if err := s.tokenRepo.SaveTokenPair(ctx, accessTokenRecord, refreshTokenRecord, previousRefreshID); err != nil {
+		return "", "", fmt.Errorf("persist auth token pair: %w", err)
+	}
 
 	return accessToken, refreshToken, nil
 }
@@ -1378,10 +1391,6 @@ func (s *userService) RefreshToken(
 		return "", "", err
 	}
 
-	// Revoke old refresh token
-	tokenRecord.IsRevoked = true
-	_ = s.tokenRepo.UpdateToken(ctx, tokenRecord)
-
 	// Generate new tokens.
 	// v2.15 会话继承：新令牌对沿用旧刷新令牌 claim 中的 session_id（同一
 	// 登录会话续期，面板中不产生新行）；设备信息沿用原会话记录。
@@ -1400,7 +1409,7 @@ func (s *userService) RefreshToken(
 			SessionID:   inheritedSessionID,
 		})
 	}
-	return s.generateTokensForTenant(ctx, user, s.resolveLoginTenantID(ctx, user))
+	return s.issueTokenPair(ctx, user, s.resolveLoginTenantID(ctx, user), tokenRecord.ID)
 }
 
 // Logout invalidates every outstanding session for the user identified by
@@ -1550,6 +1559,7 @@ func (s *userService) SearchUsers(ctx context.Context, query string, limit int) 
 }
 
 type oidcDiscoveryDocument struct {
+	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
 	UserInfoEndpoint      string `json:"userinfo_endpoint"`
@@ -1564,7 +1574,9 @@ type oidcTokenResponse struct {
 func newOIDCHTTPClient() *http.Client {
 	cfg := secutils.DefaultSSRFSafeHTTPClientConfig()
 	cfg.Timeout = 30 * time.Second
-	return secutils.NewSSRFSafeHTTPClient(cfg)
+	client := secutils.NewSSRFSafeHTTPClient(cfg)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
 }
 
 func validateOIDCEndpoint(label, endpoint string, required bool) error {
@@ -1575,6 +1587,10 @@ func validateOIDCEndpoint(label, endpoint string, required bool) error {
 		}
 		return nil
 	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+		return fmt.Errorf("OIDC %s endpoint requires HTTPS", label)
+	}
 	if err := secutils.ValidateURLForSSRF(endpoint); err != nil {
 		return fmt.Errorf("OIDC %s endpoint failed SSRF validation: %w", label, err)
 	}
@@ -1582,6 +1598,10 @@ func validateOIDCEndpoint(label, endpoint string, required bool) error {
 }
 
 func validateOIDCEndpoints(cfg *config.OIDCAuthConfig) error {
+	issuer, err := url.Parse(cfg.IssuerURL)
+	if err != nil || issuer.Scheme != "https" || issuer.Host == "" || issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
+		return errors.New("OIDC issuer URL must be configured with HTTPS")
+	}
 	if err := validateOIDCEndpoint("authorization", cfg.AuthorizationEndpoint, true); err != nil {
 		return err
 	}
@@ -1638,6 +1658,9 @@ func (s *userService) populateOIDCEndpoints(ctx context.Context, cfg *config.OID
 	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
 		return fmt.Errorf("failed to decode OIDC discovery document: %w", err)
 	}
+	if doc.Issuer != cfg.IssuerURL {
+		return errors.New("OIDC discovery issuer mismatch")
+	}
 	if cfg.AuthorizationEndpoint == "" {
 		cfg.AuthorizationEndpoint = doc.AuthorizationEndpoint
 	}
@@ -1692,29 +1715,71 @@ func (s *userService) exchangeOIDCCode(ctx context.Context, cfg *config.OIDCAuth
 	return &tokenResp, nil
 }
 
-func (s *userService) resolveOIDCUserInfo(ctx context.Context, cfg *config.OIDCAuthConfig, tokenResp *oidcTokenResponse) (*types.OIDCUserInfo, error) {
-	claims := map[string]interface{}{}
+// The ID token comes directly from the configured HTTPS token endpoint
+// with TLS certificate validation and redirects disabled (OIDC Core 3.1.3.7).
+func validateOIDCBackchannelClaims(cfg *config.OIDCAuthConfig, raw, nonce string) (jwt.MapClaims, error) {
+	claims := jwt.MapClaims{}
+	token, _, err := jwt.NewParser(jwt.WithValidMethods([]string{"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"})).
+		ParseUnverified(raw, claims)
+	if err != nil || token.Method == nil || len(strings.Split(raw, ".")) != 3 || strings.HasSuffix(raw, ".") {
+		return nil, errors.New("OIDC provider did not return a signed ID token")
+	}
+	switch token.Method.(type) {
+	case *jwt.SigningMethodRSA, *jwt.SigningMethodRSAPSS, *jwt.SigningMethodECDSA, *jwt.SigningMethodEd25519:
+	default:
+		return nil, errors.New("OIDC ID token signing algorithm rejected")
+	}
+	validator := jwt.NewValidator(jwt.WithIssuer(cfg.IssuerURL), jwt.WithAudience(cfg.ClientID), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
+	if err := validator.Validate(claims); err != nil {
+		return nil, fmt.Errorf("invalid OIDC ID token claims: %w", err)
+	}
+	audience, _ := claims.GetAudience()
+	if party, exists := claims["azp"]; (exists || len(audience) > 1) && party != cfg.ClientID {
+		return nil, errors.New("OIDC authorized party mismatch")
+	}
+	issued, _ := claims.GetIssuedAt()
+	subject, _ := claims.GetSubject()
+	if nonce == "" || claims["nonce"] != nonce || subject == "" || issued == nil {
+		return nil, errors.New("OIDC ID token nonce, subject or issuance time invalid")
+	}
+	if cfg.RequiredACR != "" && claims["acr"] != cfg.RequiredACR {
+		return nil, errors.New("OIDC authentication assurance level insufficient")
+	}
+	return claims, nil
+}
 
-	if strings.TrimSpace(tokenResp.IDToken) != "" {
-		idTokenClaims, err := decodeJWTClaims(tokenResp.IDToken)
+func (s *userService) resolveOIDCUserInfo(ctx context.Context, cfg *config.OIDCAuthConfig, tokenResp *oidcTokenResponse, nonce string) (*types.OIDCUserInfo, error) {
+	claims, err := validateOIDCBackchannelClaims(cfg, tokenResp.IDToken, nonce)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.UserInfoEndpoint != "" && tokenResp.AccessToken != "" {
+		userInfoClaims, err := s.fetchOIDCUserInfo(ctx, cfg.UserInfoEndpoint, tokenResp.AccessToken)
 		if err != nil {
-			logger.Warnf(ctx, "Failed to decode OIDC id_token claims: %v", err)
+			logger.Warnf(ctx, "OIDC userinfo unavailable: %v", err)
 		} else {
-			for k, v := range idTokenClaims {
-				claims[k] = v
+			if userInfoClaims["sub"] != claims["sub"] {
+				return nil, errors.New("OIDC userinfo subject mismatch")
+			}
+			if email := extractClaimAsString(userInfoClaims, "email"); email != "" {
+				if signedEmail := extractClaimAsString(claims, "email"); signedEmail != "" && !strings.EqualFold(signedEmail, email) {
+					return nil, errors.New("OIDC userinfo email mismatch")
+				}
+			} else {
+				delete(userInfoClaims, "email_verified")
+			}
+			for key, value := range userInfoClaims {
+				if _, exists := claims[key]; !exists {
+					claims[key] = value
+				}
 			}
 		}
 	}
 
-	if strings.TrimSpace(cfg.UserInfoEndpoint) != "" && strings.TrimSpace(tokenResp.AccessToken) != "" {
-		userInfoClaims, err := s.fetchOIDCUserInfo(ctx, cfg.UserInfoEndpoint, tokenResp.AccessToken)
-		if err != nil {
-			logger.Warnf(ctx, "Failed to fetch OIDC userinfo, fallback to id_token claims: %v", err)
-		} else {
-			for k, v := range userInfoClaims {
-				claims[k] = v
-			}
-		}
+	verified, _ := claims["email_verified"].(bool)
+	email := extractClaimAsString(claims, cfg.UserInfoMapping.Email)
+	if !verified || email == "" || !strings.EqualFold(email, extractClaimAsString(claims, "email")) {
+		return nil, errors.New("OIDC provider did not confirm the account email")
 	}
 
 	info := &types.OIDCUserInfo{Claims: claims}
@@ -1845,22 +1910,6 @@ func generatePolicyCompliantPassword() (string, error) {
 			return password, nil
 		}
 	}
-}
-
-func decodeJWTClaims(token string) (map[string]interface{}, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) < 2 {
-		return nil, errors.New("invalid JWT format")
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, err
-	}
-	var claims map[string]interface{}
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return nil, err
-	}
-	return claims, nil
 }
 
 func extractClaimAsString(claims map[string]interface{}, key string) string {

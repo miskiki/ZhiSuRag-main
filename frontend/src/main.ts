@@ -1,3 +1,4 @@
+import { accessClaims, refreshSessionAccess } from "@/utils/request";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
@@ -27,6 +28,15 @@ initTheme();
 initFont();
 
 async function bootstrap() {
+  // Remove credentials saved by older versions, including on authenticated entry.
+  try {
+    localStorage.removeItem("zhishu_remembered_credentials");
+    localStorage.removeItem("zhishu_token");
+    localStorage.removeItem("zhishu_refresh_token");
+  } catch {
+    // Browser storage may be unavailable.
+  }
+
   const app = createApp(App);
 
   // 全局错误处理：捕获未处理的组件错误，防止白屏
@@ -41,11 +51,16 @@ async function bootstrap() {
   // Capabilities (can_create_tenant, auto_accept_invitation) are not cached
   // in localStorage — reconcile once before first paint when a session exists.
   const authStore = useAuthStore();
-  if (localStorage.getItem("zhishu_token")) {
+  if (localStorage.getItem("zhishu_user") &&
+      !window.location.pathname.startsWith("/embed/") &&
+      !window.location.hash.includes("oidc_")) {
     try {
-      await authStore.refreshFromAuthMe();
-    } catch {
-      // best-effort; capabilities stay at defaults until the next refresh
+      // Resolve the server session before using cached identity or permissions.
+      const token = await refreshSessionAccess();
+      if (accessClaims(token)?.user_id !== authStore.user?.id) authStore.setSelectedTenant(null, null);
+      if (!await authStore.refreshFromAuthMe()) authStore.logout();
+    } catch (error) {
+      if ((error as { status?: number }).status === 401) authStore.logout();
     }
   }
 

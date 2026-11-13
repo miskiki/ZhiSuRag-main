@@ -1,3 +1,4 @@
+import { getFreshAccessToken } from '@/utils/request'
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { ref, onUnmounted } from 'vue';
 import { generateRandomString } from '@/utils/index';
@@ -48,7 +49,8 @@ export function useStream() {
     const apiUrl = getApiBaseUrl();
     
     const embedToken = params.embed_token;
-    const token = embedToken || localStorage.getItem('zhishu_token');
+    const token = embedToken || await getFreshAccessToken();
+    if (myGeneration !== streamGeneration) return;
     if (!token) {
       error.value = i18n.global.t('error.tokenNotFound');
       stopStream();

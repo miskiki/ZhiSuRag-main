@@ -49,8 +49,12 @@ func serveFrontendStatic(r *gin.Engine) {
 			c.Abort()
 			return
 		}
-		setFrontendCacheHeaders(c.Writer, "/index.html")
-		c.File(indexPath)
+		entry := "/index.html"
+		if strings.HasPrefix(path, "/embed/") {
+			entry = "/embed.html"
+		}
+		setFrontendCacheHeaders(c.Writer, entry)
+		c.File(filepath.Join(absDir, entry))
 		c.Abort()
 	})
 }

@@ -99,7 +99,8 @@ func IsEmbedSessionToken(token string) bool {
 }
 
 // SignEmbedSessionHandle binds a chat session id to its embed channel with an
-// HMAC keyed by the channel's (server-only) publish token. The handle is handed
+// HMAC keyed by a server secret. The channel token is included as data so
+// rotating it still invalidates old handles. The handle is handed
 // to the widget at session-creation time and must be presented on every history
 // load / chat call. Because the session id travels in the request path (and can
 // land in access logs), this signature — sent in a header, never logged — is the
@@ -109,8 +110,8 @@ func SignEmbedSessionHandle(ch *types.EmbedChannel, sessionID string) string {
 	if ch == nil || strings.TrimSpace(sessionID) == "" {
 		return ""
 	}
-	mac := hmac.New(sha256.New, []byte(ch.PublishToken))
-	mac.Write([]byte(ch.ID + "|" + sessionID))
+	mac := hmac.New(sha256.New, []byte(getJwtSecret()))
+	mac.Write([]byte("zhishu:embed-visitor:v2\x00" + ch.ID + "\x00" + ch.PublishToken + "\x00" + sessionID))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 

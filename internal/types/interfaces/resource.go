@@ -24,6 +24,8 @@ type ResourceRepository interface {
 	GetByTenantLocation(ctx context.Context, tenantID uint64, locationHash string) (*types.StoredResource, error)
 	MarkDeleted(ctx context.Context, id string) error
 	CreateBinding(ctx context.Context, binding *types.ResourceBinding) error
+	HasKnowledgeBaseImage(ctx context.Context, tenantID uint64, knowledgeBaseID, reference string) (bool, error)
+	HasOwnedMessageFile(ctx context.Context, tenantID uint64, ownerID, reference string) (bool, error)
 	CreateGrant(ctx context.Context, grant *types.ResourceAccessGrant) error
 	GetValidGrant(ctx context.Context, tokenHash string, now time.Time) (*types.ResourceAccessGrant, error)
 	DeleteExpiredGrants(ctx context.Context, before time.Time) error

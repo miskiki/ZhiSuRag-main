@@ -24,7 +24,8 @@ type stubFileService struct {
 }
 
 type stubResourceCatalog struct {
-	resource *types.StoredResource
+	denyWorkspaceFile bool
+	resource          *types.StoredResource
 }
 
 type stubMessageFileLookup struct {
@@ -125,6 +126,14 @@ func (s *stubFileService) CopyFile(ctx context.Context, srcPath string, tenantID
 	panic("unexpected call to CopyFile")
 }
 
+func (s *stubResourceCatalog) CanReadWorkspaceFile(context.Context, uint64, string, string) (bool, error) {
+	return !s.denyWorkspaceFile, nil
+}
+
+func serveFiles(r getRouteRegistrar, global interfaces.FileService) {
+	serveFilesWithResources(r, global, nil, &stubResourceCatalog{})
+}
+
 func TestServeFilesFallsBackToGlobalFileService(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("STORAGE_TYPE", "local")
@@ -212,7 +221,7 @@ func TestResourceGrantServesShortPublicURL(t *testing.T) {
 			TenantID:     42,
 			PhysicalPath: physical,
 			OriginalName: "a.png",
-			MimeType:     "image/png",
+			MimeType:     "text/html",
 		}},
 		&stubTenantService{get: func(_ context.Context, id uint64) (*types.Tenant, error) {
 			return &types.Tenant{ID: id}, nil
@@ -231,6 +240,12 @@ func TestResourceGrantServesShortPublicURL(t *testing.T) {
 	engine.ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusOK || recorder.Body.String() != "image" {
 		t.Fatalf("status=%d body=%q", recorder.Code, recorder.Body.String())
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Fatalf("Cache-Control = %q", got)
+	}
+	if got := recorder.Header().Get("Content-Type"); got != "image/png" {
+		t.Fatalf("Content-Type = %q, want filename-derived image/png", got)
 	}
 	if got := recorder.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q", got)
@@ -378,6 +393,12 @@ func TestServeFilesAPIKeyScopeMatrix(t *testing.T) {
 // middleware that injects effectiveTenantID into the request context, mirroring
 // what RequireKBAccess does after resolving an org-shared KB to its source
 // tenant. This lets the handler be exercised without the full RBAC stack.
+type stubKBImageCatalog struct{ stubResourceCatalog }
+
+func (stubKBImageCatalog) HasKnowledgeBaseImage(_ context.Context, _ uint64, kbID, requested, resolved string) (bool, error) {
+	return kbID == "kb-1" && requested == resolved && resolved == "local://10008/exports/img.jpg", nil
+}
+
 func newKBScopedFilesTestEngine(
 	effectiveTenantID uint64,
 	tenantSvc interfaces.TenantService,
@@ -390,7 +411,7 @@ func newKBScopedFilesTestEngine(
 			c.Request = c.Request.WithContext(ctx)
 			c.Next()
 		},
-		newKBScopedFileServeHandler(tenantSvc, global),
+		newKBScopedFileServeHandlerWithResources(tenantSvc, global, nil, &stubKBImageCatalog{}),
 	)
 	return engine
 }
@@ -428,6 +449,20 @@ func TestKBScopedFilesServesOwnerTenantPath(t *testing.T) {
 	}
 	if body := recorder.Body.String(); body != "shared-body" {
 		t.Fatalf("body = %q, want %q", body, "shared-body")
+	}
+}
+
+func TestKBScopedFilesRejectsOtherKnowledgeBaseInSameWorkspace(t *testing.T) {
+	engine := newKBScopedFilesTestEngine(10008, nil, &stubFileService{getFile: func(context.Context, string) (io.ReadCloser, error) {
+		t.Fatal("GetFile should not run for another knowledge base")
+		return nil, nil
+	}})
+	req := httptest.NewRequest(http.MethodGet,
+		"/knowledge-bases/kb-2/files?file_path="+url.QueryEscape("local://10008/exports/img.jpg"), nil)
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
 	}
 }
 
@@ -552,7 +587,7 @@ func TestMessageScopedFilesServesSharedAgentResource(t *testing.T) {
 			if sessionID != "session-1" || messageID != "message-1" {
 				t.Fatalf("unexpected message scope %s/%s", sessionID, messageID)
 			}
-			return &types.Message{AgentID: "agent-1", AgentTenantID: ownerTenantID}, nil
+			return &types.Message{AgentID: "agent-1", AgentTenantID: ownerTenantID, Artifacts: types.MessageArtifacts{{URL: ref}}}, nil
 		}},
 		&stubSharedAgentFileLookup{get: func(
 			_ context.Context,
@@ -609,7 +644,7 @@ func TestMessageScopedFilesServesSameTenantResource(t *testing.T) {
 			if sessionID != "session-1" || messageID != "message-1" {
 				t.Fatalf("unexpected message scope %s/%s", sessionID, messageID)
 			}
-			return &types.Message{AgentTenantID: tenantID}, nil
+			return &types.Message{AgentTenantID: tenantID, Images: types.MessageImages{{URL: physical}}}, nil
 		}},
 		&stubSharedAgentFileLookup{get: func(
 			context.Context, uint64, types.TenantRole, string, ...uint64,
@@ -761,5 +796,77 @@ func TestServeFilesForcesActiveContentDownload(t *testing.T) {
 	}
 	if got := recorder.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+func TestMessageScopedFilesRejectsUnboundStoragePath(t *testing.T) {
+	const ref = "local://42/exports/unrelated.png"
+	engine := newMessageScopedFilesTestEngine(
+		42,
+		&stubMessageFileLookup{get: func(context.Context, string, string) (*types.Message, error) {
+			return &types.Message{Content: "![](" + ref + ")"}, nil
+		}},
+		nil, nil,
+		&stubFileService{getFile: func(context.Context, string) (io.ReadCloser, error) {
+			t.Fatal("message text must not grant file access")
+			return nil, nil
+		}},
+		nil,
+	)
+	req := httptest.NewRequest(http.MethodGet,
+		"/sessions/session-1/messages/message-1/files?file_path="+url.QueryEscape(ref), nil)
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status=%d, want 404", w.Code)
+	}
+}
+
+func TestMessageScopedFilesRechecksReferencedKnowledgeBase(t *testing.T) {
+	const ref = "local://10008/exports/img.jpg"
+	message := &types.Message{KnowledgeReferences: types.References{{
+		KnowledgeBaseID: "kb-1", ImageInfo: `[{"url":"local://10008/exports/img.jpg"}]`,
+	}}}
+	scope := &stubKBImageCatalog{}
+	agent := &types.CustomAgent{}
+	agent.Config.KBSelectionMode = "selected"
+	agent.Config.KnowledgeBases = []string{"kb-1"}
+	got, err := messageReferencesKBImage(context.Background(), scope, message, agent, 10008, ref, ref)
+	if err != nil || !got {
+		t.Fatalf("authorized image = %v, err = %v", got, err)
+	}
+	agent.Config.KnowledgeBases = []string{"kb-2"}
+	got, err = messageReferencesKBImage(context.Background(), scope, message, agent, 10008, ref, ref)
+	if err != nil || got {
+		t.Fatalf("removed KB image = %v, err = %v", got, err)
+	}
+	message.KnowledgeReferences[0].KnowledgeBaseID = "kb-2"
+	got, err = messageReferencesKBImage(context.Background(), scope, message, agent, 10008, ref, ref)
+	if err != nil || got {
+		t.Fatalf("image outside its original KB = %v, err = %v", got, err)
+	}
+}
+
+func TestServeFilesRequiresWorkspaceFileScope(t *testing.T) {
+	engine := gin.New()
+	serveFilesWithResources(engine, &stubFileService{getFile: func(context.Context, string) (io.ReadCloser, error) {
+		t.Fatal("storage must not be opened without scope")
+		return nil, nil
+	}}, nil, &stubResourceCatalog{denyWorkspaceFile: true})
+	for _, tc := range []struct {
+		query  string
+		status int
+	}{
+		{"file_path=local%3A%2F%2F42%2Fexports%2Ffile.png", http.StatusNotFound},
+		{"file_path=one&file_path=two", http.StatusBadRequest},
+		{"file_path=%ZZ", http.StatusBadRequest},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/files?"+tc.query, nil)
+		req = req.WithContext(context.WithValue(req.Context(), types.TenantInfoContextKey, &types.Tenant{ID: 42}))
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, req)
+		if w.Code != tc.status {
+			t.Fatalf("query %q status = %d, want %d", tc.query, w.Code, tc.status)
+		}
 	}
 }

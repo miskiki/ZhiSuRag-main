@@ -349,116 +349,6 @@
   }
 }
 
-// ── 验证码环节：光效面板显示验证码 + 4 格输入 ────────────────────────────
-.scene-challenge { min-width: 0; }
-.code-panel {
-  position: relative;
-  overflow: hidden;
-  margin: 4px 0 14px;
-  padding: 14px 16px 18px;
-  border: 1px solid #d9e9df;
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 20% 0%, rgba(var(--pod-accent-rgb), .1), transparent 60%),
-    linear-gradient(160deg, #f4fbf7, #ecf7f1);
-}
-.code-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.code-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #4f6b5b;
-  &::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--pod-accent);
-    box-shadow: 0 0 0 4px rgba(var(--pod-accent-rgb), .12);
-    animation: podBreathe 2s infinite;
-  }
-}
-.code-refresh {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--pod-accent-strong);
-  font-size: 11px;
-  &:hover { color: var(--pod-accent); }
-}
-.code-chars {
-  position: relative;
-  display: flex;
-  gap: 10px;
-  overflow: hidden;
-  padding: 12px 6px;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #e2efe7;
-}
-.code-char {
-  flex: 1;
-  padding: 10px 0;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #fbfefd, #f1f9f4);
-  box-shadow: inset 0 0 0 1px #dcebe2;
-  color: var(--pod-accent-strong);
-  font: 600 28px/1 'Segoe UI', 'Consolas', monospace;
-  text-align: center;
-  letter-spacing: 1px;
-  text-shadow: 0 0 14px rgba(var(--pod-accent-rgb), .35);
-  user-select: all;
-}
-.code-scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(var(--pod-accent-rgb), .8), transparent);
-  animation: podCodeScan 2.4s ease-in-out infinite;
-}
-.code-inputs {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-
-  input {
-    width: 100%;
-    height: 58px;
-    border: 1px solid #e3e8e5;
-    border-radius: 10px;
-    background: #fff;
-    color: var(--pod-text);
-    font: 600 24px/1 'Segoe UI', 'Consolas', monospace;
-    text-align: center;
-    text-transform: uppercase;
-    caret-color: var(--pod-accent);
-    transition: border-color .2s, box-shadow .2s;
-    &:focus {
-      outline: none;
-      border-color: var(--pod-accent);
-      box-shadow: 0 0 0 3px rgba(var(--pod-accent-rgb), .12);
-    }
-  }
-  &.shake { animation: podShake .45s ease; }
-}
-.challenge-message {
-  min-height: 20px;
-  margin: 0 0 8px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--pod-accent-strong);
-}
-.challenge-actions { display: flex; justify-content: flex-end; }
-
 // ── 按钮 ─────────────────────────────────────────────────────────────────
 .pod-primary {
   position: relative;
@@ -618,13 +508,6 @@
   from { transform: translateX(-110%); }
   to { transform: translateX(360%); }
 }
-@keyframes podCodeScan {
-  0%, 100% { transform: translateY(2px); opacity: .5; }
-  50% { transform: translateY(64px); opacity: 1; }
-}
-@keyframes podBreathe {
-  50% { opacity: .4; box-shadow: 0 0 0 6px rgba(var(--pod-accent-rgb), .06); }
-}
 @keyframes podShake {
   20%, 60% { transform: translateX(-5px); }
   40%, 80% { transform: translateX(5px); }
@@ -657,8 +540,6 @@
   .scene-description { margin-bottom: 16px; min-height: 0; }
   .scene-steps { gap: 12px; margin-bottom: 19px; }
   .scene-step:not(:last-child) .step-dot::after { height: 10px; }
-  .code-char { font-size: 22px; padding: 8px 0; }
-  .code-inputs input { height: 50px; font-size: 20px; }
   .scene-footer { padding: 12px 18px; font-size: 9px; > span:last-child { display: none; } }
 }
 @media (max-height: 730px) and (min-width: 651px) {

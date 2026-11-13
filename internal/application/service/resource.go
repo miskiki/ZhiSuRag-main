@@ -163,6 +163,42 @@ func (s *resourceCatalog) MarkDeleted(ctx context.Context, reference string) err
 	return s.repo.MarkDeleted(ctx, resource.ID)
 }
 
+// HasKnowledgeBaseImage authorizes a registered handle or its historical
+// provider reference using the same knowledge-base scope.
+func (s *resourceCatalog) HasKnowledgeBaseImage(ctx context.Context, tenantID uint64, kbID, requested, resolved string) (bool, error) {
+	ok, err := s.repo.HasKnowledgeBaseImage(ctx, tenantID, kbID, requested)
+	if ok || err != nil || requested == resolved {
+		return ok, err
+	}
+	return s.repo.HasKnowledgeBaseImage(ctx, tenantID, kbID, resolved)
+}
+
+// CanReadWorkspaceFile preserves the legacy browser proxy for live KB
+// images and files recorded on the caller's own messages.
+func (s *resourceCatalog) CanReadWorkspaceFile(ctx context.Context, tenantID uint64, requested, resolved string) (bool, error) {
+	ownerID := types.SessionOwnerIDFromContext(ctx)
+	principal, _ := types.PrincipalFromContext(ctx)
+	isEmbed := principal.Type == types.PrincipalEmbedSession
+	references := []string{requested}
+	if requested != resolved {
+		references = append(references, resolved)
+	}
+	for _, reference := range references {
+		ok, err := s.repo.HasOwnedMessageFile(ctx, tenantID, ownerID, reference)
+		if ok || err != nil {
+			return ok, err
+		}
+		if isEmbed {
+			continue
+		}
+		ok, err = s.repo.HasKnowledgeBaseImage(ctx, tenantID, "", reference)
+		if ok || err != nil {
+			return ok, err
+		}
+	}
+	return false, nil
+}
+
 func (s *resourceCatalog) CreateAccessGrant(ctx context.Context, reference string, ttl time.Duration) (string, error) {
 	resource, err := s.Resolve(ctx, reference)
 	if err != nil {

@@ -1597,7 +1597,7 @@ func (h *KnowledgeHandler) DownloadKnowledgeFile(c *gin.Context) {
 	c.Header("Content-Disposition", cd)
 	c.Header("Content-Type", "application/octet-stream")
 	c.Header("Expires", "0")
-	c.Header("Cache-Control", "must-revalidate")
+	c.Header("Cache-Control", "private, no-store")
 	c.Header("Pragma", "public")
 
 	// Stream file content to response
@@ -1672,7 +1672,7 @@ func (h *KnowledgeHandler) PreviewKnowledgeFile(c *gin.Context) {
 		disposition = "attachment"
 	}
 	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": filename}))
-	c.Header("Cache-Control", "private, max-age=3600")
+	c.Header("Cache-Control", "private, no-store")
 
 	c.Stream(func(w io.Writer) bool {
 		if _, err := io.Copy(w, file); err != nil {
@@ -2238,8 +2238,12 @@ func (h *KnowledgeHandler) UpdateImageInfo(c *gin.Context) {
 	logger.Infof(ctx, "Updating knowledge chunk, knowledge ID: %s, chunk ID: %s", id, chunkID)
 	err = h.kgService.UpdateImageInfo(effCtx, id, chunkID, secutils.SanitizeForLog(request.ImageInfo))
 	if err != nil {
+		if appErr, ok := errors.IsAppError(err); ok {
+			c.Error(appErr)
+			return
+		}
 		logger.ErrorWithFields(ctx, err, nil)
-		c.Error(errors.NewInternalServerError(err.Error()))
+		c.Error(errors.NewInternalServerError("Failed to update image information"))
 		return
 	}
 

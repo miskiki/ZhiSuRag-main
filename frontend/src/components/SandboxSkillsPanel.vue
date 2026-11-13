@@ -297,6 +297,7 @@
 </template>
 
 <script setup lang="ts">
+import { getFreshAccessToken } from '@/utils/request'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -564,13 +565,14 @@ function followBusySkills() {
   }
 }
 
-function followProgress(skillId: string) {
+async function followProgress(skillId: string) {
   if (!props.record || abortBySkill.has(skillId)) return
   const configId = props.record.id
   const controller = new AbortController()
   abortBySkill.set(skillId, controller)
 
-  const token = localStorage.getItem('zhishu_token')
+  const token = await getFreshAccessToken()
+  if (controller.signal.aborted) return
   const tenantId = localStorage.getItem('zhishu_selected_tenant_id')
   const url = `${getApiBaseUrl()}${configSkillInstallEventsUrl(configId, skillId)}`
 

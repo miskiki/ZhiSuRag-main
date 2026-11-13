@@ -314,6 +314,8 @@ func (h *ReportHandler) Download(c *gin.Context) {
 		})
 	}
 
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Type", contentType(format))
 	c.Header("Content-Disposition", contentDisposition(art.Name))
 	c.Header("Content-Length", strconv.FormatInt(art.Size, 10))

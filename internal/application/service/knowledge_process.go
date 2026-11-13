@@ -2912,9 +2912,8 @@ func (s *knowledgeService) UpdateImageInfo(
 		logger.Errorf(ctx, "Failed to unmarshal image info: %v", err)
 		return err
 	}
-	if len(images) != 1 {
-		logger.Warnf(ctx, "Expected exactly one image info, got %d", len(images))
-		return nil
+	if len(images) != 1 || images[0] == nil || images[0].URL == "" {
+		return werrors.NewBadRequestError("Exactly one existing image is required")
 	}
 	image := images[0]
 
@@ -2924,8 +2923,10 @@ func (s *knowledgeService) UpdateImageInfo(
 		logger.Errorf(ctx, "Failed to get chunk: %v", err)
 		return err
 	}
-	chunk.ImageInfo = imageInfo
 	tenantID := ctx.Value(types.TenantIDContextKey).(uint64)
+	if chunk == nil || chunk.TenantID != tenantID || chunk.KnowledgeID != knowledgeID {
+		return werrors.NewNotFoundError("Chunk not found in this document")
+	}
 	chunkChildren, err := s.chunkService.ListChunkByParentID(ctx, tenantID, chunkID)
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{
@@ -2935,6 +2936,32 @@ func (s *knowledgeService) UpdateImageInfo(
 		return err
 	}
 	logger.Infof(ctx, "Found %d chunks with parent chunk ID: %s", len(chunkChildren), chunkID)
+
+	// This endpoint edits OCR/caption data for an existing image. It must
+	// not be able to attach an arbitrary storage path to an authorized KB.
+	hasImage := func(candidate *types.Chunk) bool {
+		var stored []types.ImageInfo
+		if json.Unmarshal([]byte(candidate.ImageInfo), &stored) != nil {
+			return false
+		}
+		for _, item := range stored {
+			if item.URL == image.URL {
+				return true
+			}
+		}
+		return false
+	}
+	found := hasImage(chunk)
+	for _, child := range chunkChildren {
+		if child == nil || child.TenantID != tenantID || child.KnowledgeID != knowledgeID {
+			return werrors.NewNotFoundError("Child chunk not found in this document")
+		}
+		found = found || hasImage(child)
+	}
+	if !found {
+		return werrors.NewBadRequestError("Image is not associated with this chunk")
+	}
+	chunk.ImageInfo = imageInfo
 
 	// Iterate through each chunk and update its content based on the image information
 	updateChunk := []*types.Chunk{chunk}

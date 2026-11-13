@@ -161,7 +161,7 @@ func (h *Handler) PreviewTemporaryDocument(c *gin.Context) {
 		disposition = "attachment"
 	}
 	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": filename}))
-	c.Header("Cache-Control", "private, max-age=3600")
+	c.Header("Cache-Control", "private, no-store")
 
 	c.Stream(func(w io.Writer) bool {
 		if _, err := io.Copy(w, file); err != nil {

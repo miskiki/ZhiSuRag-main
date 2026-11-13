@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -334,9 +335,21 @@ func NewAuthTokenRepository(db *gorm.DB) interfaces.AuthTokenRepository {
 	return &authTokenRepository{db: db}
 }
 
-// CreateToken creates an auth token
-func (r *authTokenRepository) CreateToken(ctx context.Context, token *types.AuthToken) error {
-	return r.db.WithContext(ctx).Create(token).Error
+func (r *authTokenRepository) SaveTokenPair(ctx context.Context, access, refresh *types.AuthToken, previousRefreshID string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if previousRefreshID != "" {
+			result := tx.Model(&types.AuthToken{}).
+				Where("id = ? AND user_id = ? AND token_type = ? AND is_revoked = ? AND expires_at > ?", previousRefreshID, refresh.UserID, "refresh_token", false, time.Now()).
+				Update("is_revoked", true)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return ErrTokenNotFound
+			}
+		}
+		return tx.Create([]*types.AuthToken{access, refresh}).Error
+	})
 }
 
 // GetTokenByValue gets a token by its value

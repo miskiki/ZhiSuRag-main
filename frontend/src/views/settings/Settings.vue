@@ -85,7 +85,8 @@
                 <!-- 角色不允许访问当前 section（deep-link 进来 / 跨空间切换后角色降级）—— 优先于具体 section 渲染。
                      正常导航走 navItems filter 不会到这里，但 watch(navItems) 的 fallback 会在角色降级
                      的瞬间触发；这一段做兜底兼容旧 URL。 -->
-                <div v-if="!canSeeSection(currentSection)" class="section role-denied">
+                <t-loading v-if="currentSection === 'organization-structure' && organizationAccessPending" />
+                <div v-else-if="!canSeeSection(currentSection)" class="section role-denied">
                   <div class="role-denied-icon">
                     <t-icon name="lock-on" size="48px" />
                   </div>
@@ -230,7 +231,7 @@
 </template>
 
 <script setup lang="ts">
-import { enterpriseEnabled } from '@/config/enterprise'
+import { enterpriseAccessLab, enterpriseEnabled } from '@/config/enterprise'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQueryRaw } from 'vue-router'
@@ -239,6 +240,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'
+import { get } from '@/utils/request'
 import TenantInfo from './TenantInfo.vue'
 import UserProfile from './UserProfile.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -296,6 +298,11 @@ const { t } = useI18n()
 const currentSection = ref<string>('general')
 const currentSubSection = ref<string>('')
 const expandedMenus = ref<string[]>([])
+const canManageOrganization = ref<boolean | null>(null)
+const checkOrganizationAccess = enterpriseEnabled && !enterpriseAccessLab
+const organizationAccessPending = computed(() =>
+  checkOrganizationAccess && !!authStore.user?.id && canManageOrganization.value === null,
+)
 
 // 模型管理是平台级配置。普通用户被告知“联系本空间管理员”仍会被再次拒绝
 // （空间管理员也没有模型管理权限），所以这里直接指向系统管理员。
@@ -382,7 +389,8 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 ])
 
 const canSeeSection = (key: string): boolean => {
-  if (key === 'organization-people' || key === 'organization-structure' || key === 'organization-audit') return enterpriseEnabled
+  if (key === 'organization-structure') return enterpriseEnabled && (enterpriseAccessLab || canManageOrganization.value === true)
+  if (key === 'organization-people' || key === 'organization-audit') return enterpriseEnabled
   if (key === 'workspace-access-preview') return enterpriseEnabled && authStore.isSystemAdmin && !!authStore.currentTenantId
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
   if (key === 'memory') return authStore.isSystemAdmin
@@ -457,7 +465,7 @@ const navItems = computed(() => {
   // 此时只保留账户级入口；空间信息、成员、配置类、版本信息一律不渲染。
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
     return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) ||
-      (['organization-people', 'organization-structure', 'organization-audit'].includes(it.key) && enterpriseEnabled)) && isSectionSupported(it.key))
+      (['organization-people', 'organization-structure', 'organization-audit'].includes(it.key) && canSeeSection(it.key))) && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))
 })
@@ -561,6 +569,27 @@ const visible = computed(() => {
   return route.path === '/platform/settings' || uiStore.showSettingsModal
 })
 
+watch(
+  () => [visible.value, authStore.user?.id] as const,
+  async ([isVisible, userId], _, onCleanup) => {
+    canManageOrganization.value = null
+    if (!checkOrganizationAccess || !isVisible || !userId) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const overview = await get<{ can_manage_structure: boolean; groups: { id: string }[] }>(
+        '/api/v1/enterprise/organization/overview', { signal: controller.signal },
+      )
+      if (!controller.signal.aborted) {
+        canManageOrganization.value = overview.can_manage_structure || overview.groups.length > 0
+      }
+    } catch {
+      if (!controller.signal.aborted) canManageOrganization.value = false
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
+
 // 设置面板是 fixed 全屏层。若路由已经离开设置页（浏览器前进/后退、
 // 编程式跳转、左侧菜单），必须同步收起 store 里的开关；否则遮罩会
 // 留在新页面上挡住点击，用户只能刷新恢复。
@@ -653,6 +682,7 @@ watch(
 // 切换空间后角色可能变化，原本可见的 admin-only 面板可能消失。
 // 如果 currentSection 落到了不再显示的 key 上，就回退到第一个可见项。
 watch(navItems, (items) => {
+  if (currentSection.value === 'organization-structure' && organizationAccessPending.value) return
   if (!items.some((item) => item.key === currentSection.value)) {
     const fallback = items[0]?.key || 'general'
     currentSection.value = fallback

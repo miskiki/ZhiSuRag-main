@@ -74,30 +74,6 @@
                 <div class="scene-progress" aria-hidden="true"><i :style="{ width: percent + '%' }"></i></div>
               </div>
 
-              <!-- 验证码环节 -->
-              <div v-show="sceneState === 'challenge'" class="scene-challenge">
-                <div class="code-panel">
-                  <div class="code-panel-head">
-                    <span class="code-label">{{ t('identityPod.codeLabel') }}</span>
-                    <button type="button" class="code-refresh" @click="regenerateCode">↻ {{ t('identityPod.refreshLabel') }}</button>
-                  </div>
-                  <div class="code-chars" aria-hidden="true">
-                    <span v-for="(char, i) in codeDigits" :key="i" class="code-char">{{ char }}</span>
-                    <span class="code-scan"></span>
-                  </div>
-                </div>
-                <div class="code-inputs" :class="{ shake: codeShake }">
-                  <input v-for="i in 4" :key="i" :ref="el => setCodeInput(el, i - 1)" :value="codeInputValues[i - 1]"
-                    type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
-                    :aria-label="t('identityPod.codeInputAria', { n: i })" :disabled="codeBusy"
-                    @input="onCodeInput(i - 1, $event)" @focus="onCodeFocus" @keydown="onCodeKeyDown(i - 1, $event)" />
-                </div>
-                <p class="challenge-message" role="status" aria-live="polite">{{ challengeMessage }}</p>
-                <div class="challenge-actions">
-                  <button type="button" class="pod-inline" :disabled="codeBusy" @click="cancelChallenge">{{ t('identityPod.challengeCancel') }}</button>
-                </div>
-              </div>
-
               <!-- 终态操作 -->
               <div v-show="sceneState === 'success' || sceneState === 'error'" class="scene-actions">
                 <button type="button" class="pod-primary" @click="primaryAction?.()">{{ primaryLabel }}</button>
@@ -238,9 +214,7 @@
 import { ref, reactive, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-// 身份连接舱：把「登录」和「创建账号」包装成两阶段交互。
-// 凭证校验仍由外部调用方执行（run 回调调真实接口），本组件只负责编排展示：
-// 账号密码正确 → 验证码二次确认 → 进度 100% 后才允许进入工作台。
+// 身份连接舱负责登录与注册的界面编排，凭证由服务端校验。
 export interface PodRunResult { ok: boolean; message?: string }
 export type LoginPodOutcome = { status: 'entered' | 'retry' | 'register' | 'closed' }
 export type RegisterPodOutcome = { status: 'entered' | 'login' | 'closed'; email?: string }
@@ -260,7 +234,7 @@ const emit = defineEmits<{ 'login-failed': [] }>()
 const sceneOpen = ref(false)
 const registerOpen = ref(false)
 const mode = ref<'login' | 'register'>('login')
-const sceneState = ref<'checking' | 'challenge' | 'success' | 'error'>('checking')
+const sceneState = ref<'checking' | 'success' | 'error'>('checking')
 const stepIndex = ref(0)
 const percent = ref(0)
 const failedStep = ref(-1)
@@ -408,13 +382,13 @@ async function runLogin(options: {
   setStatus(t('identityPod.loginDescVerify'))
   const result = await runPromise
   await wait(600)
-  if (stale()) return promise
+  if (stale() || activeToken !== token) return promise
 
   if (!result.ok) {
     showLoginFailure(result.message)
     return promise
   }
-  openChallenge()
+  await completeConnection()
   return promise
 }
 
@@ -432,148 +406,6 @@ function showLoginFailure(message?: string) {
   secondaryLabel.value = t('identityPod.failRegister')
   secondaryAction.value = () => finishFlow({ status: 'register' })
   emit('login-failed')
-}
-
-// ── 验证码环节：面板显示验证码，用户输入 4 位后自动校验 ───────────────────
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-const codeDigits = ref<string[]>([])
-const codeInputValues = ref<string[]>(['', '', '', ''])
-const codeInputs = ref<(HTMLInputElement | null)[]>([])
-const codeShake = ref(false)
-const codeBusy = ref(false)
-const challengeMessage = ref('')
-
-function setCodeInput(el: unknown, index: number) {
-  codeInputs.value[index] = (el as HTMLInputElement) || null
-}
-
-function focusCodeInput(index: number) {
-  nextTick(() => codeInputs.value[index]?.focus())
-}
-
-function regenerateCode() {
-  const bytes = new Uint8Array(4)
-  crypto.getRandomValues(bytes)
-  codeDigits.value = Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length])
-  codeInputValues.value = ['', '', '', '']
-  codeInputs.value.forEach(el => { if (el) el.value = '' })
-  codeShake.value = false
-  challengeMessage.value = t('identityPod.challengeWaiting')
-  focusCodeInput(0)
-}
-
-function openChallenge() {
-  sceneState.value = 'challenge'
-  eyebrow.value = t('identityPod.challengeEyebrow')
-  sceneTitle.value = t('identityPod.challengeTitle')
-  visualLabel.value = t('identityPod.visualLabelKey')
-  setStatus(t('identityPod.challengeDesc'))
-  regenerateCode()
-}
-
-function filledCount(): number {
-  return codeInputValues.value.filter(Boolean).length
-}
-
-function syncChallengeProgress() {
-  if (challengeVerifiedPending.value) return
-  challengeMessage.value = t('identityPod.challengeProgress', { n: filledCount() })
-}
-
-// 聚焦即全选已有字符：继续输入直接覆盖，杜绝 maxlength 式的静默吞字。
-function onCodeFocus(event: Event) {
-  ;(event.target as HTMLInputElement).select()
-}
-
-function onCodeInput(index: number, event: Event) {
-  const el = event.target as HTMLInputElement
-  const evt = event as InputEvent
-  const inputType = evt.inputType || ''
-
-  // 退格/删除：原生编辑已把当前格清空，这里只同步状态并刷新计数
-  if (inputType.startsWith('delete')) {
-    codeInputValues.value[index] = ''
-    el.value = ''
-    syncChallengeProgress()
-    return
-  }
-
-  // 判定本次插入的字符：单字符输入用 evt.data（即使框里已有字符，
-  // data 仍是新敲的那个键 → 覆盖语义）；粘贴/自动填充等多字符走整框分发。
-  let raw: string
-  if (evt.data && evt.data.length === 1) raw = evt.data
-  else raw = el.value || ''
-  const chars = raw.replace(/[^0-9a-zA-Z]/g, '').toUpperCase()
-
-  if (!chars) {
-    codeInputValues.value[index] = ''
-    el.value = ''
-    syncChallengeProgress()
-    return
-  }
-
-  if (chars.length === 1) {
-    codeInputValues.value[index] = chars
-    el.value = chars
-    if (index < 3) codeInputs.value[index + 1]?.focus()
-  } else {
-    // 多字符（粘贴/自动填充）：从当前格起依次填充后续格
-    let k = index
-    for (const ch of chars) {
-      if (k > 3) break
-      codeInputValues.value[k] = ch
-      const box = codeInputs.value[k]
-      if (box) box.value = ch
-      k++
-    }
-    codeInputs.value[Math.min(k, 3)]?.focus()
-  }
-
-  syncChallengeProgress()
-  if (filledCount() === 4) submitCode()
-}
-
-function onCodeKeyDown(index: number, event: KeyboardEvent) {
-  if (event.key === 'Backspace' && !codeInputValues.value[index] && index > 0) {
-    // 当前格已空：退到上一格，其内容会被全选，可直接覆盖或再退格删除
-    codeInputs.value[index - 1]?.focus()
-  } else if (event.key === 'ArrowLeft' && index > 0) {
-    codeInputs.value[index - 1]?.focus()
-  } else if (event.key === 'ArrowRight' && index < 3) {
-    codeInputs.value[index + 1]?.focus()
-  } else if (event.key === 'Enter') {
-    submitCode()
-  }
-}
-
-const challengeVerifiedPending = ref(false)
-
-async function submitCode() {
-  if (codeBusy.value) return
-  const entered = codeInputValues.value.join('')
-  if (entered.length < 4) return
-  codeBusy.value = true
-  if (entered === codeDigits.value.join('')) {
-    challengeVerifiedPending.value = true
-    challengeMessage.value = t('identityPod.challengeVerified')
-    if (await wait(750)) completeConnection()
-    codeBusy.value = false
-    return
-  }
-  codeShake.value = true
-  challengeMessage.value = t('identityPod.challengeWrong')
-  setTimeout(() => { codeShake.value = false }, 500)
-  for (let i = 0; i < 4; i++) {
-    codeInputValues.value[i] = ''
-    const el = codeInputs.value[i]
-    if (el) el.value = ''
-  }
-  focusCodeInput(0)
-  codeBusy.value = false
-}
-
-function cancelChallenge() {
-  finishFlow({ status: 'retry' })
 }
 
 async function completeConnection() {
@@ -597,7 +429,6 @@ async function completeConnection() {
 }
 
 function onSceneEsc() {
-  if (codeBusy.value) return
   if (mode.value === 'register') { finishFlow({ status: 'closed' }); return }
   // 核验中直接关闭视为放弃；其余状态返回登录表单。
   finishFlow({ status: sceneState.value === 'checking' ? 'closed' : 'retry' })

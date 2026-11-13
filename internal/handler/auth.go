@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	stderrors "errors"
 	"fmt"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/handler/dto"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/middleware"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	secutils "github.com/Tencent/WeKnora/internal/utils"
@@ -264,7 +264,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	response, err := h.userService.Login(ctx, &req)
 	if err != nil {
 		logger.Errorf(ctx, "Failed to login user: %v", err)
-		appErr := errors.NewUnauthorizedError("Login failed").WithDetails(err.Error())
+		appErr := errors.NewUnauthorizedError("Login failed")
 		c.Error(appErr)
 		return
 	}
@@ -279,7 +279,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	// User is already in the correct format from service
 
 	logger.Infof(ctx, "User logged in successfully, email: %s", email)
-	c.JSON(http.StatusOK, dto.NewAuthLoginResponse(response))
+	writeLoginResponse(c, http.StatusOK, response)
 }
 
 // GetOIDCAuthorizationURL godoc
@@ -416,8 +416,13 @@ func (h *AuthHandler) OIDCRedirectCallback(c *gin.Context) {
 		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("invalid_state"))
 		return
 	}
+	if !middleware.BrowserSessionOIDCCallback(c, decodedState.RedirectURI) {
+		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error=invalid_redirect")
+		return
+	}
 	// One-time use: clear the binding cookie as soon as it is checked.
-	c.SetCookie(oidcNonceCookieName, "", -1, "/", "", false, true)
+	_, secure := middleware.BrowserSession(c)
+	c.SetCookie(oidcNonceCookieName, "", -1, "/", "", secure, true)
 
 	code := strings.TrimSpace(c.Query("code"))
 	if code == "" {
@@ -427,33 +432,22 @@ func (h *AuthHandler) OIDCRedirectCallback(c *gin.Context) {
 
 	// v2.15 会话元数据注入（OIDC 登录同样纳管多端会话面板）
 	ctx = types.WithLoginSessionMeta(ctx, loginSessionMetaFromRequest(c))
-	resp, err := h.userService.LoginWithOIDC(ctx, code, strings.TrimSpace(decodedState.RedirectURI), h.resolveDefaultTenantMode(ctx))
+	resp, err := h.userService.LoginWithOIDC(ctx, code, decodedState.RedirectURI, decodedState.Nonce, h.resolveDefaultTenantMode(ctx))
 	if err != nil {
 		logger.Errorf(ctx, "Failed to complete OIDC login via redirect callback: %v", err)
-		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("login_failed")+"&oidc_error_description="+urlQueryEscape(err.Error()))
+		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("login_failed"))
 		return
 	}
 	if !resp.Success {
-		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("login_failed")+"&oidc_error_description="+urlQueryEscape(resp.Message))
+		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("login_failed"))
 		return
 	}
 
-	payload, err := encodeOIDCCallbackPayload(resp)
-	if err != nil {
-		logger.Errorf(ctx, "Failed to encode OIDC callback payload: %v", err)
-		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error="+urlQueryEscape("payload_encode_failed"))
+	if resp.RefreshToken == "" || !persistBrowserRefresh(c, resp.RefreshToken) {
+		c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_error=login_failed")
 		return
 	}
-
-	c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_result="+urlQueryEscape(payload))
-}
-
-func encodeOIDCCallbackPayload(resp *types.OIDCCallbackResponse) (string, error) {
-	payload, err := json.Marshal(dto.NewAuthOIDCCallbackResponse(resp))
-	if err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(payload), nil
+	c.Redirect(http.StatusFound, frontendRedirectURI+"#oidc_complete=1")
 }
 
 type oidcStatePayload struct {
@@ -506,6 +500,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	logger.Info(ctx, "Start user logout")
+	setBrowserRefreshCookie(c, "", -1)
 
 	// Extract token from Authorization header
 	authHeader := c.GetHeader("Authorization")
@@ -697,7 +692,7 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	logger.Info(ctx, "Start token refresh")
 
 	var req struct {
-		RefreshToken string `json:"refreshToken" binding:"required"`
+		RefreshToken string `json:"refreshToken"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -707,24 +702,41 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		return
 	}
 
+	if req.RefreshToken == "" {
+		req.RefreshToken = browserRefreshToken(c)
+		authorization := c.GetHeader("Authorization")
+		if req.RefreshToken != "" && authorization != "" {
+			access, _ := strings.CutPrefix(authorization, "Bearer ")
+			accessSession, accessErr := h.userService.ParseSessionIDFromToken(access)
+			refreshSession, refreshErr := h.userService.ParseSessionIDFromToken(req.RefreshToken)
+			if accessErr != nil || refreshErr != nil || accessSession == "" || accessSession != refreshSession {
+				c.Error(errors.NewUnauthorizedError("Browser session mismatch"))
+				return
+			}
+		}
+	}
+	if req.RefreshToken == "" {
+		c.Error(errors.NewUnauthorizedError("Refresh token missing"))
+		return
+	}
+
 	// Call service to refresh token
 	// v2.15 会话继承：刷新轮换沿用原会话（session_id 由 RefreshToken 服务
 	// 从旧刷新令牌的 claim 中继承，设备信息沿用原会话记录）。
 	accessToken, newRefreshToken, err := h.userService.RefreshToken(ctx, req.RefreshToken)
 	if err != nil {
 		logger.Errorf(ctx, "Failed to refresh token: %v", err)
-		appErr := errors.NewUnauthorizedError("Token refresh failed").WithDetails(err.Error())
+		appErr := errors.NewUnauthorizedError("Token refresh failed")
 		c.Error(appErr)
 		return
 	}
 
 	logger.Info(ctx, "Token refreshed successfully")
-	c.JSON(http.StatusOK, gin.H{
-		"success":       true,
-		"message":       "Token refreshed successfully",
-		"access_token":  accessToken,
-		"refresh_token": newRefreshToken,
-	})
+	response := gin.H{"success": true, "message": "Token refreshed successfully", "access_token": accessToken}
+	if !persistBrowserRefresh(c, newRefreshToken) {
+		response["refresh_token"] = newRefreshToken
+	}
+	c.JSON(http.StatusOK, response)
 }
 
 // GetCurrentUser godoc
@@ -992,7 +1004,7 @@ func (h *AuthHandler) SwitchTenant(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, dto.NewAuthLoginResponse(resp))
+	writeLoginResponse(c, http.StatusOK, resp)
 }
 
 // @Summary      自动初始化（Lite 桌面版）
@@ -1059,7 +1071,7 @@ func (h *AuthHandler) AutoSetup(c *gin.Context) {
 	tenant, _ := h.tenantService.GetTenantByID(ctx, user.TenantID)
 
 	logger.Info(ctx, "Auto-setup: completed successfully")
-	c.JSON(http.StatusOK, dto.NewAuthLoginResponse(&types.LoginResponse{
+	writeLoginResponse(c, http.StatusOK, &types.LoginResponse{
 		Success:      true,
 		Message:      "Auto-setup successful",
 		User:         user,
@@ -1071,7 +1083,7 @@ func (h *AuthHandler) AutoSetup(c *gin.Context) {
 		}},
 		Token:        accessToken,
 		RefreshToken: refreshToken,
-	}))
+	})
 }
 
 // tenantNameOrEmpty returns t.Name when t is non-nil, "" otherwise.

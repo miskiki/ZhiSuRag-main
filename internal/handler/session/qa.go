@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -28,6 +29,9 @@ import (
 const (
 	maxAttachmentUploadsPerRequest = 5
 	maxAttachmentUploadTotalBytes  = int64(100 * 1024 * 1024)
+	// Preserve the legacy inline attachment budget after base64 expansion,
+	// with room for JSON framing and the rest of the request.
+	MaxQARequestBytes = (maxAttachmentUploadTotalBytes+2)/3*4 + 8*1024*1024
 )
 
 // qaRequestContext holds all the common data needed for QA requests
@@ -110,9 +114,21 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 		return nil, nil, errors.NewBadRequestError(errors.ErrInvalidSessionID.Error())
 	}
 
-	// Parse request body
+	// Enforce the same hard envelope for known-length and streamed bodies.
+	tooLarge := &errors.AppError{
+		Code: errors.ErrBadRequest, HTTPCode: http.StatusRequestEntityTooLarge,
+		Message: "Chat request exceeds the maximum size",
+	}
+	if c.Request.ContentLength > MaxQARequestBytes {
+		return nil, nil, tooLarge
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxQARequestBytes)
 	var request CreateKnowledgeQARequest
 	if err := c.ShouldBindJSON(&request); err != nil {
+		var maxErr *http.MaxBytesError
+		if stderrors.As(err, &maxErr) {
+			return nil, nil, tooLarge
+		}
 		logger.Error(ctx, "Failed to parse request data", err)
 		return nil, nil, errors.NewBadRequestError(err.Error())
 	}

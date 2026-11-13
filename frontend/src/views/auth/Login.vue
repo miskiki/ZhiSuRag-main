@@ -81,12 +81,6 @@
                 </t-input>
               </t-form-item>
 
-              <div class="remember-row">
-                <t-checkbox v-model="rememberPassword" :disabled="loading">
-                  {{ $t('auth.rememberPassword') }}
-                </t-checkbox>
-              </div>
-
               <t-button type="submit" theme="primary" size="large" block :loading="loading" class="submit-button">
                 {{ loading ? $t('auth.loggingIn') : $t('auth.login') }}
                 <t-icon name="arrow-right" class="submit-arrow" />
@@ -203,53 +197,6 @@ const formData = reactive<{ [key: string]: any }>({
   password: '',
 })
 
-// ── 记住密码（remember password）──────────────────────────────────────────
-// 勾选后登录成功，把邮箱/密码存入 localStorage（base64 轻度混淆，非加密），
-// 下次打开登录页自动回填，用户直接点「登录」即可。取消勾选并登录成功即清除。
-const REMEMBERED_CREDENTIALS_KEY = 'zhishu_remembered_credentials'
-const rememberPassword = ref(false)
-
-function encodeRemembered(value: string): string {
-  // btoa 仅接受 Latin1，包一层 encodeURIComponent 以兼容任意字符
-  return btoa(encodeURIComponent(value))
-}
-
-function decodeRemembered(value: string): string {
-  return decodeURIComponent(atob(value))
-}
-
-function loadRememberedCredentials() {
-  try {
-    const raw = localStorage.getItem(REMEMBERED_CREDENTIALS_KEY)
-    if (!raw) return
-    const saved = JSON.parse(raw)
-    if (saved && saved.email && saved.password) {
-      formData.email = decodeRemembered(saved.email)
-      formData.password = decodeRemembered(saved.password)
-      rememberPassword.value = true
-    }
-  } catch {
-    // 存储损坏时静默忽略，按未记住处理
-    localStorage.removeItem(REMEMBERED_CREDENTIALS_KEY)
-  }
-}
-
-function persistRememberedCredentials() {
-  try {
-    if (rememberPassword.value && formData.email && formData.password) {
-      localStorage.setItem(REMEMBERED_CREDENTIALS_KEY, JSON.stringify({
-        email: encodeRemembered(formData.email),
-        password: encodeRemembered(formData.password),
-        saved_at: Date.now(),
-      }))
-    } else {
-      localStorage.removeItem(REMEMBERED_CREDENTIALS_KEY)
-    }
-  } catch {
-    // 隐私模式下 localStorage 可能不可用，忽略
-  }
-}
-
 // Register form data
 // 注册改为「CREATE / 创建知识身份」两步弹窗（IdentityPod），页内不再维护注册表单数据。
 
@@ -292,7 +239,6 @@ const handleClickOutside = (event: MouseEvent) => {
 // Add click outside listener
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
-  loadRememberedCredentials()
 })
 
 onBeforeUnmount(() => {
@@ -314,9 +260,7 @@ const persistLoginResponse = async (response: any, skipRedirect = false) => {
     const homeTenantIdRaw = response.user.tenant_id ?? activeTenant?.id ?? ''
     authStore.setUser(userInfoFromApi(response.user, homeTenantIdRaw))
     authStore.setToken(response.token)
-    if (response.refresh_token) {
-      authStore.setRefreshToken(response.refresh_token)
-    }
+    authStore.setRefreshToken(response.refresh_token || '')
     if (activeTenant) {
       authStore.setTenant({
         id: String(activeTenant.id) || '',
@@ -422,10 +366,6 @@ const acceptAndEnter = async (token: string) => {
   }
 }
 
-// 两阶段登录：真实凭证先由后端校验，通过后弹窗内完成验证码二次确认，
-// 验证码通过且进度到 100% 后才持久化会话并进入工作台。
-let heldLoginResponse: any = null
-
 // 身份连接舱失败态是否提供「创建知识身份」入口
 const podCanRegister = computed(() => registrationEnabled.value || !!inviteLookup.value)
 
@@ -438,6 +378,7 @@ const onPodLoginFailed = () => {
 const handleLogin = async () => {
   if (loading.value || oidcLoading.value) return
   let outcome: Awaited<ReturnType<NonNullable<typeof podRef.value>['runLogin']>> | undefined
+  let heldLoginResponse: Awaited<ReturnType<typeof login>> | undefined
   try {
     const valid = await formRef.value?.validate()
     if (valid !== true) return
@@ -462,7 +403,6 @@ const handleLogin = async () => {
 
     if (outcome?.status === 'entered' && heldLoginResponse) {
       const response = heldLoginResponse
-      heldLoginResponse = null
       if (inviteToken.value) {
         // 从邀请链接登录：持久化会话后兑换 token 并进入对应空间。
         await persistLoginResponse(response, true)
@@ -470,7 +410,6 @@ const handleLogin = async () => {
         return
       }
       await persistLoginResponse(response)
-      persistRememberedCredentials()
       notifyLoginSuccess(response, t, tm, formatRole, roleIcon)
     }
   } catch (error: any) {
@@ -487,6 +426,7 @@ const handleLogin = async () => {
 // 邀请链接（?token=）注册成功后自动登录，普通注册成功后回到登录页并填入邮箱。
 const openRegisterPod = async () => {
   if (loading.value || oidcLoading.value) return
+  let heldLoginResponse: Awaited<ReturnType<typeof registerByInvite>> | undefined
   loading.value = true
   try {
     const outcome = await podRef.value?.openRegister({
@@ -515,7 +455,6 @@ const openRegisterPod = async () => {
       formData.password = ''
     } else if (outcome.status === 'entered' && heldLoginResponse) {
       const response = heldLoginResponse
-      heldLoginResponse = null
       await persistLoginResponse(response)
     }
   } catch (error: any) {

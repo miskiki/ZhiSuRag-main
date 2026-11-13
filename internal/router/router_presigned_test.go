@@ -143,6 +143,9 @@ func TestPresignedFile_HEAD_Returns200WithoutBody(t *testing.T) {
 	if got := w.Header().Get("Content-Type"); got != "image/png" {
 		t.Fatalf("Content-Type = %q, want image/png", got)
 	}
+	if got := w.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Fatalf("Cache-Control = %q", got)
+	}
 	// HEAD must not stream the body — protects backing storage from a
 	// full read on every IM preview probe.
 	if w.Body.Len() != 0 {
