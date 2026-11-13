@@ -101,8 +101,10 @@ func TestReportDocumentHTTPRoundTripAndPermissions(t *testing.T) {
 	v1 := read(call("GET", "/by-message/m", "", nil))
 	require.False(t, v1.Saved)
 	require.Equal(t, 1, v1.Revision)
+	require.Contains(t, v1.BodyMarkdown, "## 一、总体情况")
 	const wordExport = "/by-message/m/export?format=docx"
 	require.Contains(t, readWord(wordExport, "1"), "初始正文")
+	require.Contains(t, readWord(wordExport, "1"), "一、总体情况")
 	list := call("GET", "", "", nil)
 	require.Equal(t, 200, list.Code)
 	require.Contains(t, list.Body.String(), `"total":0`)
@@ -117,6 +119,7 @@ func TestReportDocumentHTTPRoundTripAndPermissions(t *testing.T) {
 	require.Contains(t, document, `w:footerReference`)
 	require.Contains(t, document, `firstLineChars="200"`, "paragraph formatting must come from the Word master")
 	require.Contains(t, document, "已保存的第二版")
+	require.Contains(t, document, "一、总体情况")
 	require.NotContains(t, document, "初始正文")
 	require.Contains(t, readWord(wordExport+"&revision=1", "1"), "初始正文")
 	require.Equal(t, 404, call("GET", "/by-message/m", "", map[string]string{"X-Test-User": "other"}).Code)

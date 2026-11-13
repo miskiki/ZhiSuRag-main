@@ -1024,6 +1024,10 @@ export function useChatStreamHandler(options: UseChatStreamHandlerOptions) {
       if (item.request_id === data.id) return true
       return item.id === data.id
     })
+    if (data.response_type === 'complete') {
+      const snapshot = (data.data as ChatMessage | undefined)?.report_snapshot
+      if (existingMessage && snapshot) existingMessage.report_snapshot = snapshot
+    }
     if (existingMessage?.is_completed && data.done && !data.content) {
       log('[Non-Agent] Ignoring duplicate completion event for completed message')
       return

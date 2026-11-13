@@ -56,17 +56,22 @@ func (t *FinalizeReportTool) Execute(ctx context.Context, args json.RawMessage) 
 	if !allowed {
 		return &types.ToolResult{Success: false, Error: "report template skill must be loaded and authorized this turn"}, nil
 	}
-	snapshot, err := types.NewReportSnapshot(in.Title, in.Body, in.Template)
-	if err != nil {
-		return &types.ToolResult{Success: false, Error: err.Error()}, nil
-	}
-	if snapshot.TemplateID != "" && reportbody.ContainsTable(snapshot.BodyMarkdown) {
+	if in.Template != "" && reportbody.ContainsTable(in.Body) {
 		return &types.ToolResult{Success: false, Error: "模板报告采用公文段落。请将表格中的已核验数据改写为正文后重新提交。"}, nil
 	}
 	if requiredTemplate != "" {
-		if missing := reportbody.FirstMissingTemplateSection(requiredTemplate, snapshot.BodyMarkdown); missing != "" {
+		normalized, missing := reportbody.NormalizeTemplateOutline(requiredTemplate, in.Body)
+		if missing != "" {
 			return &types.ToolResult{Success: false, Error: "模板报告缺少按序排列的章节或该节正文：" + missing + "。请保留完整章节，资料不足的章节应说明具体缺项。"}, nil
 		}
+		in.Body = normalized
+	}
+	if in.Template != "" {
+		in.Body = reportbody.NumberTemplateHeadings(strings.TrimSpace(in.Title), in.Body)
+	}
+	snapshot, err := types.NewReportSnapshot(in.Title, in.Body, in.Template)
+	if err != nil {
+		return &types.ToolResult{Success: false, Error: err.Error()}, nil
 	}
 	if len([]rune(in.Intro))+len([]rune(in.Outro)) > 4000 {
 		return &types.ToolResult{Success: false, Error: "report introduction and closing text exceed limit"}, nil

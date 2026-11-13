@@ -143,7 +143,12 @@ func (e *AgentEngine) prepareReport(ctx context.Context, query string) {
 	if selected != "" {
 		skill, err := e.skillsManager.LoadSkill(ctx, selected)
 		if err != nil {
-			e.reportPrompt += "\nThe requested template skill is unavailable under current permissions. Explain this and ask whether to continue with a generic report; do not pretend to have used the template."
+			for _, name := range pinned {
+				if name == selected {
+					e.reportPrompt += "\nThe requested template skill is unavailable under current permissions. Explain this and ask whether to continue with a generic report; do not pretend to have used the template."
+					return
+				}
+			}
 			return
 		}
 		e.reportTemplateID = skills.ReportTemplateID(selected)

@@ -78,7 +78,8 @@ func (r *ReportRepository) message(ctx context.Context, id string) (*types.Messa
 }
 
 func hydrateReportSnapshot(ctx context.Context, db *gorm.DB, m *types.Message) {
-	if m.ReportSnapshot != nil || m.ReportChecked || m.Role != "assistant" || !m.IsCompleted || !strings.Contains(m.Content, "#") {
+	if m.ReportSnapshot != nil || m.ReportChecked || m.Role != "assistant" || !m.IsCompleted ||
+		!strings.ContainsAny(m.Content, "#*_=") {
 		return
 	}
 	if !strings.Contains(m.Content, "报告") && !strings.Contains(strings.ToLower(m.Content), "report") {
@@ -116,6 +117,13 @@ func contentOf(m *types.Message, rep *types.Report, v *types.ReportVersion) type
 		out.BodyHash = v.BodyHash
 		out.TemplateID = v.TemplateID
 		out.UpdatedAt = v.CreatedAt
+	}
+	if out.TemplateID != "" {
+		if markdown := reportbody.NumberTemplateHeadings(out.Title, out.BodyMarkdown); markdown != out.BodyMarkdown {
+			if snapshot, err := types.NewReportSnapshot(out.Title, markdown, out.TemplateID); err == nil {
+				out.BodyMarkdown, out.BodyHash = snapshot.BodyMarkdown, snapshot.BodyHash
+			}
+		}
 	}
 	return out
 }
@@ -212,6 +220,9 @@ func (r *ReportRepository) SaveVersion(ctx context.Context, messageID string, ba
 		if err != nil {
 			return err
 		}
+		if m.ReportSnapshot.TemplateID != "" {
+			markdown = reportbody.NumberTemplateHeadings(strings.TrimSpace(title), markdown)
+		}
 		snapshot, err := types.NewReportSnapshot(title, markdown, m.ReportSnapshot.TemplateID)
 		if err != nil {
 			return err
@@ -239,8 +250,9 @@ func (r *ReportRepository) SaveVersion(ctx context.Context, messageID string, ba
 		if err = tx.Where("report_id = ? AND revision = ?", rep.ID, rep.LatestRevision).First(&latest).Error; err != nil {
 			return err
 		}
-		if snapshot.BodyHash == latest.BodyHash {
-			out = contentOf(m, &rep, &latest)
+		latestContent := contentOf(m, &rep, &latest)
+		if snapshot.BodyHash == latestContent.BodyHash {
+			out = latestContent
 			return nil
 		}
 		if baseRevision != rep.LatestRevision {

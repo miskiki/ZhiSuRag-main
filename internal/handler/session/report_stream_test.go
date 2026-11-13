@@ -53,3 +53,30 @@ func TestCanceledReportStreamDoesNotAttachSnapshot(t *testing.T) {
 	require.Nil(t, h.assistantMessage.ReportSnapshot)
 	require.True(t, h.assistantMessage.ReportChecked)
 }
+
+func TestQuickAnswerCompletionPublishesReportSnapshot(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		query string
+		want  bool
+	}{
+		{"根据选中的知识库文件做一份成效报告", true},
+		{"成效报告是什么？", false},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			collector := &reportStreamCollector{}
+			msg := &types.Message{ID: "m", IsCompleted: true, Content: "**项目成效报告**\n\n## 总体成效\n\n覆盖三个项目。"}
+			h := NewAgentStreamHandler(ctx, "s", "m", "r", 7, msg.CreatedAt, msg, collector, nil, nil)
+			attachReportSnapshot(ctx, msg, tc.query, msg.Content, nil)
+			require.NoError(t, h.handleComplete(ctx, event.Event{Data: event.AgentCompleteData{FinalAnswer: msg.Content}}))
+			complete := collector.events[len(collector.events)-1]
+			require.Equal(t, types.ResponseTypeComplete, complete.Type)
+			require.Equal(t, tc.want, msg.ReportSnapshot != nil)
+			if tc.want {
+				require.Equal(t, msg.ReportSnapshot, complete.Data["report_snapshot"])
+			} else {
+				require.NotContains(t, complete.Data, "report_snapshot")
+			}
+		})
+	}
+}

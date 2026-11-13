@@ -66,3 +66,24 @@ func TestFinalizeReportAppliesTableRuleOnlyToTemplateSkills(t *testing.T) {
 		}
 	}
 }
+
+func TestFinalizeTemplateReportNumbersItsSnapshot(t *testing.T) {
+	tool := NewFinalizeReportTool(nil)
+	tool.RequireTemplate("employment")
+	body := "# 就业分析报告\n\n"
+	for _, section := range []string{
+		"脱贫劳动力外出就业情况", "就业形式情况", "公益性岗位情况", "帮扶车间情况",
+		"雨露计划+实施情况", "系统数据质量情况", "工作要求与对策建议",
+	} {
+		body += "## " + section + "\n\n### 资料情况\n\n本期以已核验材料为准。\n\n"
+	}
+	args, err := json.Marshal(map[string]string{"title": "就业分析报告", "body_markdown": body})
+	require.NoError(t, err)
+	result, err := tool.Execute(context.Background(), args)
+	require.NoError(t, err)
+	require.True(t, result.Success, result.Error)
+	snapshot := tool.Result().Snapshot
+	require.Contains(t, snapshot.BodyMarkdown, "## 一、脱贫劳动力外出就业情况\n\n### （一）资料情况")
+	require.Contains(t, snapshot.BodyMarkdown, "## 七、工作要求与对策建议")
+	require.Equal(t, snapshot.BodyMarkdown, tool.Result().Answer())
+}

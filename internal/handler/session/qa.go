@@ -1006,6 +1006,7 @@ func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle
 				}
 				completionHandled = true
 
+				attachReportSnapshot(streamCtx.asyncCtx, streamCtx.assistantMessage, reqCtx.query, streamCtx.assistantMessage.Content, data.ReportSnapshot)
 				logger.Infof(streamCtx.asyncCtx, "Knowledge QA service completed for session: %s", sessionID)
 				updateCtx := context.WithValue(streamCtx.asyncCtx, types.TenantIDContextKey, reqCtx.session.TenantID)
 				h.completeAssistantMessage(updateCtx, streamCtx.assistantMessage, reqCtx.query, reqCtx.userMessageID)

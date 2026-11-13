@@ -10,7 +10,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var sectionPrefix = regexp.MustCompile(`^[一二三四五六七八九十]+、\s*`)
 var sectionYear = regexp.MustCompile(`^[0-9]{4}\s*`)
 
 // ExtractCompletedTemplate recovers a full report returned as an ordinary
@@ -44,25 +43,30 @@ func ExtractCompletedTemplate(id, answer string) *types.ReportSnapshot {
 		}
 		lines = lines[:len(lines)-1]
 	}
-	snapshot, err := types.NewReportSnapshot(title, strings.Join(lines, "\n"), id)
+	markdown := NumberTemplateHeadings(title, strings.Join(lines, "\n"))
+	snapshot, err := types.NewReportSnapshot(title, markdown, id)
 	if err != nil {
 		return nil
 	}
 	return snapshot
 }
 
-// FirstMissingTemplateSection reports where the ordered formal outline stops.
-func FirstMissingTemplateSection(id, markdown string) string {
+// NormalizeTemplateOutline recognizes the required sections and returns Markdown
+// headings for the model's plain-text numbered sections as well.
+func NormalizeTemplateOutline(id, markdown string) (normalized, missing string) {
 	raw, err := reporttemplates.Read(id)
 	if err != nil {
-		return ""
+		return markdown, ""
 	}
 	var spec template.Template
 	if yaml.Unmarshal([]byte(raw), &spec) != nil {
-		return ""
+		return markdown, ""
 	}
 	lines := strings.Split("\n"+strings.ReplaceAll(markdown, "\r\n", "\n"), "\n")
-	return normalizeTemplateOutline(lines, spec, true)
+	if missing := normalizeTemplateOutline(lines, spec, true); missing != "" {
+		return markdown, missing
+	}
+	return strings.Join(lines[1:], "\n"), ""
 }
 
 func normalizeTemplateOutline(lines []string, spec template.Template, requireBody bool) string {
@@ -80,14 +84,16 @@ func normalizeTemplateOutline(lines []string, spec template.Template, requireBod
 			break
 		}
 		heading := strings.TrimSpace(strings.TrimLeft(line, "#"))
-		if line == heading && !sectionPrefix.MatchString(heading) {
+		name := strings.TrimSpace(headingOrdinal.ReplaceAllString(heading, "$1"))
+		isMarkdownHeading := line != heading
+		if section == len(spec.Sections) {
+			hasBody = hasBody || !isMarkdownHeading
+			continue
+		}
+		if !isMarkdownHeading && name == heading {
 			hasBody = true
 			continue
 		}
-		if section == len(spec.Sections) {
-			continue
-		}
-		name := sectionPrefix.ReplaceAllString(heading, "")
 		expected := spec.Sections[section].Title
 		if strings.HasPrefix(expected, "{{year}}") {
 			expected = strings.TrimSpace(strings.TrimPrefix(expected, "{{year}}"))
@@ -98,14 +104,19 @@ func normalizeTemplateOutline(lines []string, spec template.Template, requireBod
 		if name != expected && strings.ReplaceAll(name, "致贫致贫", "致贫") == expected {
 			heading = strings.ReplaceAll(heading, "致贫致贫", "致贫")
 			name = expected
+			lines[i+1] = strings.ReplaceAll(lines[i+1], "致贫致贫", "致贫")
 		}
 		if name == expected {
 			if requireBody && section > 0 && !hasBody {
 				return spec.Sections[section-1].Title
 			}
 			hasBody = false
-			lines[i+1] = "## " + heading
+			if !isMarkdownHeading {
+				lines[i+1] = "## " + heading
+			}
 			section++
+		} else if !isMarkdownHeading {
+			hasBody = true
 		}
 	}
 	if section != len(spec.Sections) {
