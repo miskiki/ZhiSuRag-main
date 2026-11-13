@@ -142,7 +142,7 @@ function editSection(start: number, direction: -1 | 1) { draft.markdown = moveRe
       </div>
     </template>
   </SettingDrawer>
-  <t-dialog :visible="confirmDiscard" :header="t('reportDocument.unsaved')" :body="t('reportDocument.discardHint')"
+  <t-dialog attach="body" :visible="confirmDiscard" :header="t('reportDocument.unsaved')" :body="t('reportDocument.discardHint')"
     :confirm-btn="t('reportDocument.discard')" :cancel-btn="t('reportDocument.continueEditing')" :z-index="2600"
     @confirm="discard" @cancel="continueEditing" @close="continueEditing" />
 </template>
