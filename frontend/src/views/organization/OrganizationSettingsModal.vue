@@ -336,7 +336,9 @@
                         </t-popup>
                       </div>
                     </div>
-                    <p class="section-description">{{ $t('organization.settings.membersDesc') }}</p>
+                    <p class="section-description">{{ enterpriseEnabled
+                      ? '查看已有空间级成员，或点击「邀请员工」按个人账号添加和管理成员。'
+                      : $t('organization.settings.membersDesc') }}</p>
                   </div>
 
                   <div class="members-list-wrap">
@@ -405,7 +407,11 @@
                             </div>
                           </template>
                         </t-popup>
-                        <t-popup v-if="isAdmin" v-model="addMemberPopupVisible" trigger="click" placement="bottom-end"
+                        <t-button v-if="isAdmin && enterpriseEnabled" theme="primary" variant="outline" shape="square" size="small"
+                          class="members-list-add-btn" title="邀请员工" aria-label="邀请员工" @click="employeeInviteOpen = true">
+                          <template #icon><t-icon name="user-add" /></template>
+                        </t-button>
+                        <t-popup v-if="isAdmin && !enterpriseEnabled" v-model="addMemberPopupVisible" trigger="click" placement="bottom-end"
                           destroy-on-close overlay-class-name="org-add-member-popup-overlay">
                           <t-button theme="primary" variant="outline" shape="square" size="small"
                             class="members-list-add-btn" :title="$t('organization.addMember.button')"
@@ -815,6 +821,9 @@
       </div>
     </Transition>
   </Teleport>
+  <AccountSpaceDialog v-if="visible && employeeInviteOpen && orgId && orgInfo"
+    :open="true" :space-id="orgId" :legacy-space-name="orgInfo.name"
+    @close="employeeInviteOpen = false" @changed="orgStore.fetchOrganizations({ force: true })" />
 </template>
 
 <script setup lang="ts">
@@ -837,6 +846,8 @@ import {
 } from '@/api/organization'
 import { useOrganizationStore } from '@/stores/organization'
 import { useAuthStore } from '@/stores/auth'
+import { enterpriseEnabled } from '@/config/enterprise'
+import AccountSpaceDialog from './components/AccountSpaceDialog.vue'
 import SpaceAvatar from '@/components/SpaceAvatar.vue'
 import agentIconSrc from '@/assets/img/agent.svg'
 import agentIconActiveSrc from '@/assets/img/agent-green.svg'
@@ -894,6 +905,8 @@ const upgradeForm = ref({
 // 一整个空间拉进空间；这里的「搜索结果」是空间候选列表，每条带一个
 // 代表用户用于展示。`selectedTenantId` 是真正提交给后端的 tenant_id。
 const addMemberPopupVisible = ref(false)
+const employeeInviteOpen = ref(false)
+watch(() => props.visible, visible => { if (!visible) employeeInviteOpen.value = false })
 const addMemberSubmitting = ref(false)
 const tenantSearchLoading = ref(false)
 const tenantSearchResults = ref<TenantInviteCandidate[]>([])

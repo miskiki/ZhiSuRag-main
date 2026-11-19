@@ -14,6 +14,7 @@
                         route.name === 'settings' ? $t('menu.settings') :
                         route.name === 'chat' ? $t('menu.myChats') : $t('menu.newChat')
                     }}</span>
+                    <div v-show="route.name === 'chat'" id="chat-session-breadcrumb" class="wenyuan-breadcrumb-session"></div>
                 </div>
             </header>
             <RouterView />
@@ -264,6 +265,14 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+}
+
+.wenyuan-breadcrumb-session {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    --wails-draggable: no-drag;
 }
 
 .upload-mask {

@@ -361,6 +361,12 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
 		return
 	}
+	if types.TenantRoleFromContext(ctx) == types.TenantRoleContributor {
+		if err := h.service.ApplyManagedCreationDefaults(ctx, &req); err != nil {
+			c.Error(err)
+			return
+		}
+	}
 	if err := validateExtractConfig(req.ExtractConfig); err != nil {
 		logger.Error(ctx, "Invalid extract configuration", err)
 		c.Error(err)
@@ -833,6 +839,7 @@ type UpdateKnowledgeBaseRequest struct {
 	Name        string                     `json:"name"        binding:"required"`
 	Description string                     `json:"description"`
 	Config      *types.KnowledgeBaseConfig `json:"config"`
+	GraphConfig *types.ExtractConfig       `json:"graph_config"`
 }
 
 // UpdateKnowledgeBase godoc
@@ -853,7 +860,7 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 	logger.Info(ctx, "Start updating knowledge base")
 
 	// Validate and get the knowledge base
-	_, id, _, permission, err := h.validateAndGetKnowledgeBase(c)
+	existing, id, _, permission, err := h.validateAndGetKnowledgeBase(c)
 	if err != nil {
 		c.Error(err)
 		return
@@ -872,7 +879,26 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
 		return
 	}
-	if req.Config != nil {
+	if types.TenantRoleFromContext(ctx) == types.TenantRoleContributor {
+		req.Config = nil
+	}
+	if req.GraphConfig != nil {
+		if req.Config != nil || existing.Type != types.KnowledgeBaseTypeDocument {
+			c.Error(apperrors.NewBadRequestError("知识图谱配置仅支持单独保存到文档知识库"))
+			return
+		}
+		if err := validateExtractConfig(req.GraphConfig); err != nil {
+			c.Error(err)
+			return
+		}
+		probe := &types.KnowledgeBase{ExtractConfig: req.GraphConfig}
+		types.NormalizeKnowledgeBasePromptInstructions(probe)
+		if err := validateKnowledgeBasePromptInstructions(probe); err != nil {
+			c.Error(err)
+			return
+		}
+		req.Config = &types.KnowledgeBaseConfig{GraphOnly: req.GraphConfig}
+	} else if req.Config != nil {
 		probe := &types.KnowledgeBase{
 			ChunkingConfig:        req.Config.ChunkingConfig,
 			ImageProcessingConfig: req.Config.ImageProcessingConfig,
@@ -890,6 +916,10 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 	// Update the knowledge base
 	kb, err := h.service.UpdateKnowledgeBase(ctx, id, req.Name, req.Description, req.Config)
 	if err != nil {
+		if appErr, ok := apperrors.IsAppError(err); ok {
+			c.Error(appErr)
+			return
+		}
 		logger.ErrorWithFields(ctx, err, nil)
 		c.Error(apperrors.NewInternalServerError(err.Error()))
 		return

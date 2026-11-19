@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/report/app"
@@ -145,10 +146,16 @@ func (h *ReportHandler) Get(c *gin.Context) {
 }
 
 func (h *ReportHandler) authorizeReportSources(ctx context.Context, tenantID uint64, id string) error {
+	observe := enterpriseaccess.ResourceObserverFromContext(ctx)
+	observation := enterpriseaccess.ResourceObservation{Stage: "report_linked_sources", Action: enterpriseaccess.ReadKnowledge}
 	scoped, ok := h.svc.(interface {
 		SourceIDs(context.Context, uint64, string) ([]string, error)
 	})
 	if !ok {
+		if observe != nil {
+			observation.Unknown = 1
+			observe(ctx, observation)
+		}
 		return nil
 	}
 	ids, err := scoped.SourceIDs(ctx, tenantID, id)
@@ -163,6 +170,17 @@ func (h *ReportHandler) authorizeReportSources(ctx context.Context, tenantID uin
 		if err != nil || k == nil || k.TenantID != tenantID {
 			return app.ErrNotFound
 		}
+		if observe != nil {
+			observation.KnowledgeBases = append(observation.KnowledgeBases, enterpriseaccess.KnowledgeSource{
+				WorkspaceID: k.TenantID, KnowledgeBaseID: k.KnowledgeBaseID,
+			})
+		}
+	}
+	if observe != nil {
+		if len(ids) == 0 {
+			observation.Unknown = 1
+		}
+		observe(ctx, observation)
 	}
 	return nil
 }
@@ -289,6 +307,15 @@ func (h *ReportHandler) Download(c *gin.Context) {
 	}
 	defer func() { _ = rc.Close() }()
 
+	if observe := enterpriseaccess.ResourceObserverFromContext(ctx); observe != nil {
+		observe(ctx, enterpriseaccess.ResourceObservation{
+			Stage: "report_artifact_delivery", Action: enterpriseaccess.ExportReport,
+			SourceWorkspaces: []uint64{tenantID},
+		})
+	}
+
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Type", contentType(format))
 	c.Header("Content-Disposition", contentDisposition(art.Name))
 	c.Header("Content-Length", strconv.FormatInt(art.Size, 10))

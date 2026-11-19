@@ -166,8 +166,10 @@ type LoginSession struct {
 
 // LoginRequest represents a login request
 type LoginRequest struct {
-	Email    string `json:"email"    binding:"required,email"`
-	Password string `json:"password" binding:"required,min=6"`
+	ChallengeID     string `json:"challenge_id"`
+	ChallengeAnswer string `json:"challenge_answer"`
+	Email           string `json:"email"    binding:"required,email"`
+	Password        string `json:"password" binding:"required,min=6"`
 }
 
 type OIDCAuthURLResponse struct {

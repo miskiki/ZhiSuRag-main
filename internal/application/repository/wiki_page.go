@@ -34,7 +34,7 @@ func (r *wikiPageRepository) wikiCategoryRankOrder() string {
 	if r.db != nil && r.db.Dialector != nil && r.db.Dialector.Name() == "sqlite" {
 		return "CASE WHEN COALESCE(json_array_length(category_path), 0) > 0 THEN 0 ELSE 1 END ASC"
 	}
-	return "CASE WHEN COALESCE(jsonb_array_length(category_path), 0) > 0 THEN 0 ELSE 1 END ASC"
+	return "CASE WHEN jsonb_typeof(category_path) = 'array' THEN CASE WHEN jsonb_array_length(category_path) > 0 THEN 0 ELSE 1 END ELSE 1 END ASC"
 }
 
 func (r *wikiPageRepository) wikiEmptyInLinksPredicate() string {
@@ -361,17 +361,15 @@ func (r *wikiPageRepository) List(ctx context.Context, req *types.WikiPageListRe
 			sortBy = req.SortBy
 		}
 	}
-	sortOrder := "DESC"
-	if req.SortOrder == "asc" {
-		sortOrder = "ASC"
-	}
+	descending := req.SortOrder != "asc"
+	order := clause.OrderByColumn{Column: clause.Column{Name: sortBy}, Desc: descending}
 	if sortBy == "wiki_path" {
 		query = query.Order(r.wikiCategoryRankOrder()).
-			Order(fmt.Sprintf("wiki_path %s", sortOrder)).
+			Order(order).
 			Order("sort_order ASC").
 			Order("title ASC")
 	} else {
-		query = query.Order(fmt.Sprintf("%s %s", sortBy, sortOrder))
+		query = query.Order(order)
 	}
 
 	page := req.Page

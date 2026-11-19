@@ -73,7 +73,7 @@
                       </div>
 
                       <!-- 索引策略 (紧跟类型选择) -->
-                      <div v-if="!isFAQ" class="form-item">
+                      <div v-if="canManageTechnicalSettings && !isFAQ" class="form-item">
                         <label class="form-label required">{{ $t('knowledgeEditor.indexing.title') }}</label>
                         <p class="form-tip">{{ $t('knowledgeEditor.indexing.description') }}</p>
                         <div class="indexing-checks" :class="{ 'is-locked': isIndexingLocked }"
@@ -114,7 +114,7 @@
                       </div>
 
                       <!-- Wiki 提取粒度 (仅当 Wiki 启用时显示) -->
-                      <div v-if="!isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
+                      <div v-if="canManageTechnicalSettings && !isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
                         <label class="form-label">{{ $t('knowledgeEditor.wiki.extractionGranularityLabel') }}</label>
                         <p class="form-tip">{{ $t('knowledgeEditor.wiki.extractionGranularityTip') }}</p>
                         <t-radio-group
@@ -135,7 +135,7 @@
                         <p class="form-tip granularity-hint">{{ granularityHint }}</p>
                       </div>
 
-                      <div v-if="!isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
+                      <div v-if="canManageTechnicalSettings && !isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
                         <label class="form-label">{{ $t('knowledgeEditor.wiki.contentInstructionsLabel') }}</label>
                         <p class="form-tip">{{ $t('knowledgeEditor.wiki.contentInstructionsTip') }}</p>
                         <t-textarea
@@ -146,7 +146,7 @@
                         />
                       </div>
 
-                      <div v-if="!isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
+                      <div v-if="canManageTechnicalSettings && !isFAQ && formData.indexingStrategy.wikiEnabled" class="form-item">
                         <label class="form-label">{{ $t('knowledgeEditor.wiki.extractionInstructionsLabel') }}</label>
                         <p class="form-tip">{{ $t('knowledgeEditor.wiki.extractionInstructionsTip') }}</p>
                         <t-textarea
@@ -181,7 +181,7 @@
                 </div>
 
                 <!-- 模型配置 -->
-                <div v-show="currentSection === 'models'" class="section">
+                <div v-if="canManageTechnicalSettings" v-show="currentSection === 'models'" class="section">
                   <KBModelConfig
                     ref="modelConfigRef"
                     v-if="formData"
@@ -195,7 +195,7 @@
                 </div>
 
                 <!-- VectorStore 绑定 -->
-                <div v-show="currentSection === 'vectorStore'" class="section">
+                <div v-if="canManageTechnicalSettings" v-show="currentSection === 'vectorStore'" class="section">
                   <KBVectorStoreSettings
                     v-if="formData"
                     :mode="editorMode"
@@ -209,7 +209,7 @@
                 </div>
 
                 <!-- FAQ 配置 -->
-                <div v-if="isFAQ && formData" v-show="currentSection === 'faq'" class="section">
+                <div v-if="canManageTechnicalSettings && isFAQ && formData" v-show="currentSection === 'faq'" class="section">
                   <div class="section-content">
                     <div class="section-header">
                       <h3 class="section-title">{{ $t('knowledgeEditor.faq.title') }}</h3>
@@ -244,7 +244,7 @@
                 </div>
 
                 <!-- 解析引擎 -->
-                <div v-if="!isFAQ && formData && currentSection === 'parser'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ && formData && currentSection === 'parser'" class="section">
                   <KBParserSettings
                     :parser-engine-rules="formData.chunkingConfig.parserEngineRules"
                     @update:parser-engine-rules="handleParserEngineRulesUpdate"
@@ -252,7 +252,7 @@
                 </div>
 
                 <!-- 存储引擎 -->
-                <div v-if="!isFAQ && formData && currentSection === 'storage'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ && formData && currentSection === 'storage'" class="section">
                   <KBStorageSettings
                     :storage-backend-id="formData.storageBackendId"
                     :storage-provider="formData.storageProvider"
@@ -263,7 +263,7 @@
                 </div>
 
                 <!-- 分块设置 -->
-                <div v-if="!isFAQ" v-show="currentSection === 'chunking'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ" v-show="currentSection === 'chunking'" class="section">
                   <KBChunkingSettings
                     v-if="formData"
                     :config="formData.chunkingConfig"
@@ -272,7 +272,7 @@
                 </div>
 
                 <!-- 多模态配置 -->
-                <div v-if="!isFAQ" v-show="currentSection === 'multimodal'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ" v-show="currentSection === 'multimodal'" class="section">
                   <div v-if="formData" class="kb-multimodal-settings">
                     <div class="section-header">
                       <h2>{{ $t('knowledgeEditor.multimodal.title') }}</h2>
@@ -346,7 +346,7 @@
                 </div>
 
                 <!-- 音频处理（ASR）设置 -->
-                <div v-if="!isFAQ" v-show="currentSection === 'asr'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ" v-show="currentSection === 'asr'" class="section">
                   <div v-if="formData" class="kb-multimodal-settings">
                     <div class="section-header">
                       <h2>{{ $t('knowledgeEditor.asr.title') }}</h2>
@@ -401,7 +401,7 @@
                 </div>
 
                 <!-- 高级设置 -->
-                <div v-if="!isFAQ" v-show="currentSection === 'advanced'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ" v-show="currentSection === 'advanced'" class="section">
                   <KBAdvancedSettings
                     ref="advancedSettingsRef"
                     v-if="formData"
@@ -417,7 +417,7 @@
                 </div>
 
                 <!-- 数据源管理（仅编辑模式） -->
-                <div v-if="editorMode === 'edit' && activeKbId && currentSection === 'datasource'" class="section">
+                <div v-if="canManageTechnicalSettings && editorMode === 'edit' && activeKbId && currentSection === 'datasource'" class="section">
                   <DataSourceSettings :kb-id="activeKbId" @count="dsCount = $event" />
                 </div>
 
@@ -523,10 +523,12 @@ const copyKbId = async () => {
 }
 
 const currentSection = ref<string>('basic')
+const canManageTechnicalSettings = computed(() => authStore.hasRole('admin'))
+const graphDirty = ref(false)
 
 const onKbEditorFocusSection = (event: Event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section
-  if (section) {
+  if (section && navItems.value.some(item => item.key === section)) {
     currentSection.value = section
   }
 }
@@ -627,7 +629,9 @@ const navItems = computed(() => {
   if (canViewActivity.value) {
     items.push({ key: 'activity', icon: 'history', label: t('knowledgeEditor.sidebar.activity') })
   }
-  return items
+  return canManageTechnicalSettings.value
+    ? items
+    : items.filter(item => ['basic', 'graph', 'share', 'activity'].includes(item.key))
 })
 
 // 左侧导航分组（与 AgentEditorModal 对齐）
@@ -1115,6 +1119,7 @@ const handleQuestionGenerationUpdate = (config: any) => {
 
 const handleNodeExtractUpdate = (config: any) => {
   if (formData.value) {
+    graphDirty.value = true
     formData.value.nodeExtractConfig = { ...config }
   }
 }
@@ -1129,6 +1134,7 @@ const validateForm = (): boolean => {
     currentSection.value = 'basic'
     return false
   }
+  if (!canManageTechnicalSettings.value) return true
 
   // 验证索引策略 — 文档类型至少需要开启一种
   if (formData.value.type !== 'faq') {
@@ -1351,10 +1357,14 @@ const doSubmit = async () => {
     if (!data) {
       throw new Error(t('knowledgeEditor.messages.buildDataFailed'))
     }
+    const basic = { name: data.name, description: data.description }
+    const graph = !isFAQ.value && graphDirty.value ? data.extract_config : undefined
 
     if (editorMode.value === 'create') {
       // 创建模式：一次性创建知识库及所有配置
-      const result: any = await createKnowledgeBase(data)
+      const result: any = await createKnowledgeBase(canManageTechnicalSettings.value
+        ? data
+        : { ...basic, type: data.type, extract_config: graph })
       if (!result.success || !result.data?.id) {
         throw new Error(result.message || t('knowledgeEditor.messages.createFailed'))
       }
@@ -1370,6 +1380,13 @@ const doSubmit = async () => {
       const kbId = activeKbId.value
       if (!kbId) {
         throw new Error(t('knowledgeEditor.messages.missingId'))
+      }
+      if (!canManageTechnicalSettings.value) {
+        await updateKnowledgeBase(kbId, { ...basic, graph_config: graph })
+        MessagePlugin.success(t('knowledgeEditor.messages.updateSuccess'))
+        emit('success', kbId)
+        handleClose()
+        return
       }
 
       // 1. 更新基本信息（名称、描述）和 FAQ/Wiki 配置
@@ -1512,6 +1529,7 @@ const doSubmit = async () => {
 
 // 重置所有状态
 const resetState = () => {
+  graphDirty.value = false
   savedKbId.value = null
   currentSection.value = 'basic'
   formData.value = null
@@ -1534,6 +1552,10 @@ const handleClose = () => {
   }, 300)
 }
 
+watch(navItems, (items) => {
+  if (!items.some(item => item.key === currentSection.value)) currentSection.value = 'basic'
+})
+
 // 监听弹窗打开/关闭
 watch(() => props.visible, async (newVal) => {
   if (newVal) {
@@ -1541,12 +1563,12 @@ watch(() => props.visible, async (newVal) => {
     resetState()
     
     // 检查是否有初始 section，如果有则跳转
-    if (uiStore.kbEditorInitialSection) {
-      currentSection.value = uiStore.kbEditorInitialSection
-    }
+    const initialSection = uiStore.kbEditorInitialSection
     
     // 加载模型列表与空间默认存储引擎（创建 KB 时即使用，不依赖是否打开「存储引擎」Tab）
-    await Promise.all([loadAllModels(), loadTenantDefaultStorageProvider()])
+    if (canManageTechnicalSettings.value) {
+      await Promise.all([loadAllModels(), loadTenantDefaultStorageProvider()])
+    }
     
     // 根据模式加载数据
     if (props.mode === 'edit' && props.kbId) {
@@ -1556,13 +1578,15 @@ watch(() => props.visible, async (newVal) => {
       formData.value = initFormData(props.initialType || 'document')
       formData.value.storageProvider = tenantDefaultStorageProvider.value
       hasFiles.value = false
-      applyDefaultModelsIfEmpty()
+      if (canManageTechnicalSettings.value) applyDefaultModelsIfEmpty()
+    }
+    if (initialSection && navItems.value.some(item => item.key === initialSection)) {
+      currentSection.value = initialSection
     }
   } else {
     // 关闭弹窗时，延迟重置状态（等待动画结束）
     setTimeout(() => {
-      resetState()
-      currentSection.value = 'basic' // 重置为默认 section
+      if (!props.visible) resetState()
     }, 300)
   }
 })
@@ -1571,7 +1595,7 @@ watch(() => props.visible, async (newVal) => {
 watch(
   () => uiStore.showSettingsModal,
   async (visible, previous) => {
-    if (!visible && previous && props.visible) {
+    if (!visible && previous && props.visible && canManageTechnicalSettings.value) {
       await loadAllModels(true)
     }
   }

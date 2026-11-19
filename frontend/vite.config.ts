@@ -134,7 +134,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: DEV_PROXY_TARGET,
-        changeOrigin: true,
+        changeOrigin: false,
         secure: false,
       },
       '/files': {
@@ -153,7 +153,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: DEV_PROXY_TARGET,
-        changeOrigin: true,
+        changeOrigin: false,
         secure: false,
       },
       '/files': {

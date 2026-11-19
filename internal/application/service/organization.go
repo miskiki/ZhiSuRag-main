@@ -298,7 +298,7 @@ func (s *organizationService) JoinByOrganizationID(ctx context.Context, orgID st
 		}
 		return nil, err
 	}
-	if !org.Searchable {
+	if org.AccountScoped || !org.Searchable {
 		return nil, ErrOrgPermissionDenied
 	}
 	_, err = s.orgRepo.GetTenantMember(ctx, orgID, tenantID)

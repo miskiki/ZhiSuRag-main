@@ -9,10 +9,13 @@ import SpotlightGuide from '@/components/SpotlightGuide.vue'
 import { GLOBAL_USER_GUIDE_KEY, OPEN_NEW_USER_GUIDE_EVENT } from '@/config/contextualGuides'
 import { useAuthStore } from '@/stores/auth'
 import { useUIStore } from '@/stores/ui'
+import { enterpriseEnabled } from '@/config/enterprise'
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
 const uiStore = useUIStore()
 const authStore = useAuthStore()
+const capabilities = useDeploymentCapabilitiesStore()
 let settingsOpenedByGuide = false
 
 // 权限收口（v2.9）后模型写配置仅系统管理员可见，其余角色模型页为只读，
@@ -28,7 +31,7 @@ const steps = computed<SpotlightGuideStep[]>(() => [
     before: () => uiStore.expandSidebar(),
   },
   {
-    key: 'agents',
+    key: authStore.isSystemAdmin ? 'agents' : 'agentsUse',
     target: '[data-guide="nav-agents"]',
     placement: 'right',
     optional: true,
@@ -46,6 +49,14 @@ const steps = computed<SpotlightGuideStep[]>(() => [
     placement: 'right',
     before: () => uiStore.expandSidebar(),
   },
+  ...(enterpriseEnabled ? [{ key: 'enterprise' }] : []),
+  ...(enterpriseEnabled && capabilities.isSupported('organizations') ? [{
+    key: 'sharedSpaces',
+    target: '[data-guide="nav-organizations"]',
+    placement: 'right' as const,
+    optional: true,
+    before: () => uiStore.expandSidebar(),
+  }] : []),
   {
     key: canManageModels.value ? 'models' : 'modelsReadOnly',
     // 非系统管理员不打开模型设置页（那一页对他整体隐藏），改为居中说明。

@@ -1,3 +1,4 @@
+import { accessToken, fallbackRefreshToken } from '@/utils/sessionCredentials'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { UserInfo, TenantInfo, KnowledgeBaseInfo } from '@/api/auth'
@@ -32,8 +33,8 @@ export const useAuthStore = defineStore('auth', () => {
   // 状态
   const user = ref<UserInfo | null>(null)
   const tenant = ref<TenantInfo | null>(null)
-  const token = ref<string>('')
-  const refreshToken = ref<string>('')
+  const token = accessToken
+  const refreshToken = fallbackRefreshToken
   const knowledgeBases = ref<KnowledgeBaseInfo[]>([])
   const currentKnowledgeBase = ref<KnowledgeBaseInfo | null>(null)
   const selectedTenantId = ref<number | null>(null)
@@ -208,12 +209,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   const setToken = (tokenValue: string) => {
     token.value = tokenValue
-    localStorage.setItem('zhishu_token', tokenValue)
   }
 
   const setRefreshToken = (refreshTokenValue: string) => {
     refreshToken.value = refreshTokenValue
-    localStorage.setItem('zhishu_refresh_token', refreshTokenValue)
   }
 
   const setKnowledgeBases = (kbList: KnowledgeBaseInfo[]) => {
@@ -437,8 +436,6 @@ export const useAuthStore = defineStore('auth', () => {
     // 清空localStorage
     localStorage.removeItem('zhishu_user')
     localStorage.removeItem('zhishu_tenant')
-    localStorage.removeItem('zhishu_token')
-    localStorage.removeItem('zhishu_refresh_token')
     localStorage.removeItem('zhishu_knowledge_bases')
     localStorage.removeItem('zhishu_current_kb')
     localStorage.removeItem('zhishu_selected_tenant_id')
@@ -458,8 +455,6 @@ export const useAuthStore = defineStore('auth', () => {
     // 从localStorage恢复状态
     const storedUser = localStorage.getItem('zhishu_user')
     const storedTenant = localStorage.getItem('zhishu_tenant')
-    const storedToken = localStorage.getItem('zhishu_token')
-    const storedRefreshToken = localStorage.getItem('zhishu_refresh_token')
     const storedKnowledgeBases = localStorage.getItem('zhishu_knowledge_bases')
     const storedCurrentKb = localStorage.getItem('zhishu_current_kb')
     const storedSelectedTenantId = localStorage.getItem('zhishu_selected_tenant_id')
@@ -483,14 +478,6 @@ export const useAuthStore = defineStore('auth', () => {
       } catch (e) {
         console.error(i18n.global.t('authStore.errors.parseTenantFailed'), e)
       }
-    }
-
-    if (storedToken) {
-      token.value = storedToken
-    }
-
-    if (storedRefreshToken) {
-      refreshToken.value = storedRefreshToken
     }
 
     if (storedKnowledgeBases) {

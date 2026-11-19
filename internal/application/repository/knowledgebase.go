@@ -168,8 +168,12 @@ func (r *knowledgeBaseRepository) ListUserKBPinIDs(
 }
 
 // UpdateKnowledgeBase updates a knowledge base
-func (r *knowledgeBaseRepository) UpdateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase) error {
-	return r.db.WithContext(ctx).Save(kb).Error
+func (r *knowledgeBaseRepository) UpdateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase, columns ...string) error {
+	db := r.db.WithContext(ctx)
+	if len(columns) > 0 {
+		return db.Model(kb).Select(columns).Updates(kb).Error
+	}
+	return db.Save(kb).Error
 }
 
 // DeleteKnowledgeBase deletes a knowledge base

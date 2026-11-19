@@ -9,6 +9,9 @@
           <div class="title-row" style="--wails-draggable: drag">
             <h2 style="--wails-draggable: drag">{{ $t('organization.title') }}</h2>
             <div class="header-actions" style="--wails-draggable: no-drag">
+              <t-button v-if="enterpriseEnabled" variant="outline" size="small" @click="openAccountSpaces()">
+                按账号协作
+              </t-button>
               <t-tooltip :content="canManageOrg ? $t('organization.joinOrg') : noPermissionTip" placement="bottom">
                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
                   style="--wails-draggable: no-drag" :disabled="!canManageOrg" @click="handleJoinOrganization">
@@ -58,6 +61,7 @@
             </div>
             <div class="org-card personal-workspace-card" role="link" tabindex="0"
               @click="openPersonalWorkspace" @keydown.enter.prevent="openPersonalWorkspace">
+              <SpaceCardDecoration class="card-decoration" />
               <div class="card-header">
                 <div class="card-header-left">
                   <div class="org-avatar">
@@ -65,7 +69,7 @@
                   </div>
                   <div class="card-title-block">
                     <span class="card-title" :title="personalWorkspaceName">{{ personalWorkspaceName }}</span>
-                    <span class="personal-workspace-tag">{{ $t('organization.personalWorkspace.tag') }}</span>
+                    <span class="personal-workspace-label">{{ $t('organization.personalWorkspace.tag') }}</span>
                   </div>
                 </div>
               </div>
@@ -140,20 +144,7 @@
             <div v-show="!isOrgRowHidden(org)" class="org-card"
             :class="{ 'joined-org': !org.is_owner }" role="link" tabindex="0"
             @click="handleCardClick(org)" @keydown.enter.prevent="handleCardClick(org)">
-            <!-- 装饰：协作网络感图形 -->
-            <div class="card-decoration">
-              <svg class="card-deco-svg" width="56" height="40" viewBox="0 0 56 40" fill="none"
-                xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <circle cx="10" cy="12" r="4" stroke="currentColor" stroke-width="1.5" fill="none" opacity="0.5" />
-                <circle cx="28" cy="8" r="5" stroke="currentColor" stroke-width="1.8" fill="none" opacity="0.7" />
-                <circle cx="46" cy="14" r="4" stroke="currentColor" stroke-width="1.5" fill="none" opacity="0.5" />
-                <path d="M14 13 L24 10 M32 10 L42 13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"
-                  opacity="0.4" />
-                <circle cx="28" cy="28" r="6" stroke="currentColor" stroke-width="1.2" fill="none" opacity="0.35" />
-                <path d="M28 14 L28 22 M20 18 L26 24 M36 18 L30 24" stroke="currentColor" stroke-width="1"
-                  stroke-linecap="round" opacity="0.3" />
-              </svg>
-            </div>
+            <SpaceCardDecoration class="card-decoration" />
 
             <!-- 卡片头部 -->
             <div class="card-header">
@@ -177,11 +168,11 @@
                       <t-icon class="menu-icon" name="setting" />
                       <span>{{ $t('organization.settings.editTitle') }}</span>
                     </div>
-                    <div v-if="!org.is_owner" class="popup-menu-item delete" @click.stop="handleLeave(org)">
+                    <div v-if="!org.account_scoped && !org.is_owner" class="popup-menu-item delete" @click.stop="handleLeave(org)">
                       <t-icon class="menu-icon" name="logout" />
                       <span>{{ $t('organization.leave') }}</span>
                     </div>
-                    <div v-if="org.is_owner && canManageOrg" class="popup-menu-item delete"
+                    <div v-if="!org.account_scoped && org.is_owner && canManageOrg" class="popup-menu-item delete"
                       @click.stop="handleDelete(org)">
                       <t-icon class="menu-icon" name="delete" />
                       <span>{{ $t('common.delete') }}</span>
@@ -206,7 +197,7 @@
                 <span class="org-invite-chip" :class="inviteStatus(org)">
                   {{ $t(`organization.card.inviteStatus.${inviteStatus(org)}`) }}
                 </span>
-                <button v-if="canAdminOrg(org)" type="button" class="org-manage-btn"
+                <button v-if="org.account_scoped ? org.my_role === 'admin' : canAdminOrg(org)" type="button" class="org-manage-btn"
                   @click.stop="openMembers(org)">
                   <t-icon name="usergroup" size="13px" />
                   {{ $t('organization.card.manage') }}
@@ -281,6 +272,8 @@
     </div>
 
     <!-- Organization Settings Modal (用于创建和编辑组织) -->
+    <AccountSpaceDialog v-if="enterpriseEnabled && accountSpacesOpen" :open="accountSpacesOpen" :space-id="accountSpaceId"
+      @close="accountSpacesOpen = false" @changed="orgStore.fetchOrganizations({ force: true })" />
     <OrganizationSettingsModal :visible="showSettingsModal" :org-id="settingsOrgId" :mode="settingsMode"
       :initial-section="settingsInitialSection" @update:visible="showSettingsModal = $event" />
 
@@ -573,8 +566,11 @@ import OrganizationSettingsModal from './OrganizationSettingsModal.vue'
 import SpaceAvatar from '@/components/SpaceAvatar.vue'
 import ListSpaceSidebar from '@/components/ListSpaceSidebar.vue'
 import OrgMemberStack from './components/OrgMemberStack.vue'
+import SpaceCardDecoration from './components/SpaceCardDecoration.vue'
 import OrgCollaborationGuide from './components/OrgCollaborationGuide.vue'
 import PersonalWorkspaceDialog from './components/PersonalWorkspaceDialog.vue'
+import AccountSpaceDialog from './components/AccountSpaceDialog.vue'
+import { enterpriseEnabled } from '@/config/enterprise'
 import { shouldShowOrgRelationTag } from '@/utils/card-list-badge'
 import { useRoleLabel } from '@/composables/useRoleLabel'
 import { listMembers as listTenantMembers } from '@/api/tenant/members'
@@ -610,6 +606,13 @@ const inviteRequestMessage = ref('')
 
 // State
 const showSettingsModal = ref(false)
+const accountSpacesOpen = ref(false)
+const accountSpaceId = ref('')
+function openAccountSpaces(id = '') {
+  accountSpaceId.value = id
+  accountSpacesOpen.value = true
+  void orgStore.fetchOrganizations({ force: true })
+}
 const settingsOrgId = ref('')
 const settingsMode = ref<'create' | 'edit'>('edit')
 const settingsInitialSection = ref('basic')
@@ -991,6 +994,10 @@ function handleCardClick(org: OrgWithUI) {
 
 function handleSettings(org: OrgWithUI) {
   organizationMenuVisibility[org.id] = false
+  if (org.account_scoped) {
+    openAccountSpaces(org.id)
+    return
+  }
   settingsOrgId.value = org.id
   settingsMode.value = 'edit'
   settingsInitialSection.value = 'basic'
@@ -1008,6 +1015,10 @@ function inviteStatus(org: OrgWithUI): 'approval' | 'search' | 'invite' {
 }
 
 function openMembers(org: OrgWithUI) {
+  if (org.account_scoped) {
+    openAccountSpaces(org.id)
+    return
+  }
   organizationMenuVisibility[org.id] = false
   settingsOrgId.value = org.id
   settingsMode.value = 'edit'
@@ -1692,18 +1703,9 @@ onUnmounted(() => {
   position: absolute;
   top: 8px;
   right: 14px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
   pointer-events: none;
   z-index: 0;
   transition: color 0.3s ease;
-
-  .card-deco-svg {
-    display: block;
-    width: 56px;
-    height: 40px;
-  }
 }
 
 .card-header {
@@ -1813,17 +1815,10 @@ onUnmounted(() => {
   box-shadow: inset 3px 0 0 var(--wy-accent, var(--td-brand-color));
 }
 
-.personal-workspace-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  margin-top: 3px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--wy-soft, var(--td-brand-color-light));
-  color: var(--wy-accent, var(--td-brand-color));
-  font-size: 9px;
-  font-weight: 500;
+.personal-workspace-label {
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .personal-section-header {

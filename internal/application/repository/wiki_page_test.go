@@ -149,6 +149,11 @@ func makeCategorizedWikiPage(kbID, slug, pageType, status string, categoryPath .
 // frontend cannot know about directories hiding on later pages.
 func TestList_WikiPathSortReturnsCategorizedPagesFirst(t *testing.T) {
 	db := setupWikiPagesTestDB(t)
+	checkWikiPathSort(t, db)
+}
+
+func checkWikiPathSort(t *testing.T, db *gorm.DB) {
+	t.Helper()
 	repo := NewWikiPageRepository(db)
 	ctx := context.Background()
 

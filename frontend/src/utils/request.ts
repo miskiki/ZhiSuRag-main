@@ -1,3 +1,4 @@
+import { accessToken, fallbackRefreshToken } from './sessionCredentials';
 // src/utils/request.js
 import axios from "axios";
 import { generateRandomString, MAX_FILE_SIZE_MB } from "./index";
@@ -8,6 +9,18 @@ const t = (key: string) => i18n.global.t(key)
 
 // API基础URL
 const BASE_URL = getApiBaseUrl();
+
+const browserSessionPaths = new Set([
+  '/api/v1/auth/login', '/api/v1/auth/register-by-invite', '/api/v1/auth/auto-setup',
+  '/api/v1/auth/refresh', '/api/v1/auth/logout',
+]);
+
+function usesBrowserRefreshCookie(): boolean {
+  if (typeof window === 'undefined') return false;
+  const { protocol, hostname } = window.location;
+  return protocol === 'https:' || (protocol === 'http:' &&
+    (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'));
+}
 
 
 // 创建Axios实例
@@ -28,13 +41,16 @@ function getCurrentLanguage(): string {
 
 instance.interceptors.request.use(
   (config) => {
+    if (usesBrowserRefreshCookie() && config.method === 'post' && browserSessionPaths.has(config.url || '')) {
+      config.headers['X-Zhishu-Browser-Session'] = '1';
+    }
     const existingAuth = config.headers?.Authorization ?? config.headers?.authorization;
     const isEmbedAuth = typeof existingAuth === 'string' && existingAuth.startsWith('Embed ');
     const isEmbedPath = typeof config.url === 'string' && config.url.includes('/api/v1/embed/');
 
     // 嵌入渠道使用 Embed token；勿用本地 JWT 覆盖（否则调试页会 401）
     if (!isEmbedAuth) {
-      const token = localStorage.getItem('zhishu_token');
+      const token = accessToken.value;
       if (token) {
         config.headers["Authorization"] = `Bearer ${token}`;
       }
@@ -67,9 +83,52 @@ instance.interceptors.request.use(
   }
 );
 
-// Token刷新标志，防止多个请求同时刷新token
-let isRefreshing = false;
-let failedQueue: Array<{ resolve: Function; reject: Function }> = [];
+let rotation: Promise<string> | undefined;
+
+export function refreshSessionAccess(): Promise<string> {
+  if (rotation) return rotation;
+  const initialAccess = accessToken.value;
+  const initialRefresh = fallbackRefreshToken.value;
+  const rotate = async () => {
+    if (!usesBrowserRefreshCookie() && !initialRefresh) {
+      throw new Error(t('error.pleaseRelogin'));
+    }
+    const { refreshToken } = await import('../api/auth/index');
+    const response = await refreshToken(initialRefresh || undefined);
+    if (accessToken.value !== initialAccess || fallbackRefreshToken.value !== initialRefresh) {
+      throw new Error(t('error.pleaseRelogin'));
+    }
+    if (!response.success || !response.data?.token) {
+      throw Object.assign(new Error(response.message || t('error.tokenRefreshFailed')), { status: response.status });
+    }
+    accessToken.value = response.data.token;
+    fallbackRefreshToken.value = response.data.refreshToken || '';
+    return accessToken.value;
+  };
+  rotation = (usesBrowserRefreshCookie() && navigator.locks
+    ? navigator.locks.request('zhishu-auth-refresh', rotate)
+    : rotate()).finally(() => { rotation = undefined; });
+  return rotation;
+}
+
+// These claims are only used to coordinate client state. The server
+// authenticates and authorizes every request independently.
+export function accessClaims(token: string) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)) as { exp: number; user_id: string; session_id: string; tenant_id: number };
+  } catch {
+    return undefined;
+  }
+}
+
+// Native fetch and streaming clients do not use Axios's 401 retry.
+export async function getFreshAccessToken(): Promise<string> {
+  if (!accessToken.value) return '';
+  const claims = accessClaims(accessToken.value);
+  if (claims && claims.exp * 1000 > Date.now() + 30_000) return accessToken.value;
+  return refreshSessionAccess().catch(() => '');
+}
 
 // Share-link endpoints (/auth/invitations/lookup, /auth/register-by-invite)
 // are reachable by anonymous users opening an invite link. A 401 from these
@@ -82,19 +141,6 @@ function isPublicAuthRequest(url?: string): boolean {
   if (!url) return false;
   return PUBLIC_AUTH_PATHS.some(p => url.includes(p));
 }
-
-// 处理队列中的请求
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (error) {
-      reject(error);
-    } else {
-      resolve(token);
-    }
-  });
-  
-  failedQueue = [];
-};
 
 function isEmbedPage(): boolean {
   if (typeof window === 'undefined') return false;
@@ -144,75 +190,34 @@ instance.interceptors.response.use(
       return Promise.reject({ status, message: msg || t('error.invalidCredentials') });
     }
 
-    // 如果是401错误且不是刷新token的请求，尝试刷新token
-    if (error.response.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/refresh')) {
-      if (isRefreshing) {
-        // 如果正在刷新token，将请求加入队列
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then(token => {
-          originalRequest.headers['Authorization'] = 'Bearer ' + token;
-          return instance(originalRequest);
-        }).catch(err => {
-          return Promise.reject(err);
-        });
-      }
-      
-      originalRequest._retry = true;
-      isRefreshing = true;
-      
-      const refreshToken = localStorage.getItem('zhishu_refresh_token');
-      
-      if (refreshToken) {
+    if (error.response.status === 401 && !originalRequest._retry &&
+        !originalRequest.url?.includes('/auth/refresh')) {
+      const previous = originalRequest.headers['Authorization'];
+      const current = accessToken.value;
+      const oldClaims = typeof previous === 'string' && previous.startsWith('Bearer ')
+        ? accessClaims(previous.slice(7))
+        : undefined;
+      const currentClaims = accessClaims(current);
+      if (currentClaims && oldClaims?.session_id && oldClaims.session_id === currentClaims.session_id &&
+          oldClaims.user_id === currentClaims.user_id && oldClaims.tenant_id === currentClaims.tenant_id) {
+        originalRequest._retry = true;
+        if (previous !== 'Bearer ' + current) return instance(originalRequest);
+
         try {
-          // 动态导入refresh token API
-          const { refreshToken: refreshTokenAPI } = await import('../api/auth/index');
-          const response = await refreshTokenAPI(refreshToken);
-          
-          if (response.success && response.data) {
-            const { token, refreshToken: newRefreshToken } = response.data;
-            
-            // 更新localStorage中的token
-            localStorage.setItem('zhishu_token', token);
-            localStorage.setItem('zhishu_refresh_token', newRefreshToken);
-            
-            // 更新请求头
-            originalRequest.headers['Authorization'] = 'Bearer ' + token;
-            
-            // 处理队列中的请求
-            processQueue(null, token);
-            
-            return instance(originalRequest);
-          } else {
-            throw new Error(response.message || t('error.tokenRefreshFailed'));
+          await refreshSessionAccess();
+          originalRequest._retry = true;
+          return instance(originalRequest);
+        } catch (refreshError: any) {
+          if (refreshError.status === 401 && accessToken.value === current) {
+            accessToken.value = '';
+            fallbackRefreshToken.value = '';
+            redirectToLogin();
           }
-        } catch (refreshError) {
-          // 刷新失败，清除所有token并跳转到登录页
-          localStorage.removeItem('zhishu_token');
-          localStorage.removeItem('zhishu_refresh_token');
-          localStorage.removeItem('zhishu_user');
-          localStorage.removeItem('zhishu_tenant');
-          
-          processQueue(refreshError, null);
-          
-          redirectToLogin();
-          
           return Promise.reject(refreshError);
-        } finally {
-          isRefreshing = false;
         }
-      } else {
-        // 没有refresh token，直接跳转到登录页
-        localStorage.removeItem('zhishu_token');
-        localStorage.removeItem('zhishu_user');
-        localStorage.removeItem('zhishu_tenant');
-        
-        redirectToLogin();
-        
-        return Promise.reject({ message: t('error.pleaseRelogin') });
       }
     }
-    
+
     // 处理 Nginx 413 Request Entity Too Large
     if (error.response.status === 413) {
       return Promise.reject({ 

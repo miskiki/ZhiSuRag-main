@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import { getFreshAccessToken } from '@/utils/request'
 import { onUnmounted, reactive, ref, watch } from 'vue'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { useChatStreamHandler } from '@/composables/useChatStreamHandler'
@@ -105,7 +106,7 @@ function stop() {
 // expired and the durable history is the only remaining source.
 async function follow(run: number): Promise<boolean> {
   const url = `${getApiBaseUrl()}${configSkillTranscriptUrl(props.configId, props.skillId)}`
-  const token = localStorage.getItem('zhishu_token')
+  const token = await getFreshAccessToken()
   const tenantId = localStorage.getItem('zhishu_selected_tenant_id')
   const ac = new AbortController()
   controller = ac

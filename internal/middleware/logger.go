@@ -23,21 +23,41 @@ const (
 // loggerResponseBodyWriter 自定义ResponseWriter用于捕获响应内容（用于logger中间件）
 type loggerResponseBodyWriter struct {
 	gin.ResponseWriter
-	body *bytes.Buffer
+	body *bodySample
 }
 
 // Write 重写Write方法，同时写入buffer和原始writer
 // 限制buffer大小，避免SSE等流式响应导致内存无限增长
 func (r loggerResponseBodyWriter) Write(b []byte) (int, error) {
-	if r.body.Len() < maxBodySize {
-		remaining := maxBodySize - r.body.Len()
-		if len(b) <= remaining {
-			r.body.Write(b)
-		} else {
-			r.body.Write(b[:remaining])
-		}
-	}
+	_, _ = r.body.Write(b)
 	return r.ResponseWriter.Write(b)
+}
+
+type bodySample struct {
+	bytes.Buffer
+	truncated bool
+}
+
+func (s *bodySample) Write(p []byte) (int, error) {
+	size := len(p)
+	if available := maxBodySize - s.Len(); size > available {
+		p = p[:available]
+		s.truncated = true
+	}
+	_, _ = s.Buffer.Write(p)
+	return size, nil
+}
+
+func (s *bodySample) safeText() string {
+	if s.truncated {
+		return "[body too large to log]"
+	}
+	return sanitizeBody(s.String())
+}
+
+type sampledRequestBody struct {
+	io.Reader
+	io.Closer
 }
 
 // sensitiveFieldRegex 匹配 JSON 中的敏感字段（不区分大小写，兼容 snake_case / camelCase / PascalCase）。
@@ -46,7 +66,7 @@ var sensitiveFieldRegex = regexp.MustCompile(
 	`(?i)("(?:new[_-]?password|old[_-]?password|password|passwd|token|access[_-]?token|` +
 		`refresh[_-]?token|id[_-]?token|authorization|auth[_-]?token|api[_-]?key|` +
 		`api[_-]?secret|secret[_-]?key|client[_-]?secret|private[_-]?key|secret|` +
-		`authorization[_-]?url|authorization[_-]?attempt)")\s*:\s*"[^"]*"`,
+		`authorization[_-]?url|authorization[_-]?attempt)")\s*:\s*"(?:[^"\\]|\\.)*"`,
 )
 
 // sanitizeBody 清理敏感信息
@@ -58,8 +78,10 @@ var sensitiveQueryFields = map[string]struct{}{
 	"access_token":          {},
 	"authorization_attempt": {},
 	"code":                  {},
+	"file_path":             {},
 	"id_token":              {},
 	"refresh_token":         {},
+	"sig":                   {},
 	"state":                 {},
 	"token":                 {},
 }
@@ -80,43 +102,24 @@ func sanitizeQuery(raw string) string {
 	return values.Encode()
 }
 
-// readRequestBody 读取请求体（限制大小用于日志，但完整读取用于重置）
-func readRequestBody(c *gin.Context) string {
-	if c.Request.Body == nil {
-		return ""
+func watchRequestBody(c *gin.Context, sample *bodySample) {
+	if c.Request.Body == nil || !strings.Contains(c.GetHeader("Content-Type"), "application/json") {
+		return
 	}
+	// Observe only the bytes consumed by the handler. This preserves the
+	// original Close and never reads ahead of auth or body-size enforcement.
+	body := c.Request.Body
+	c.Request.Body = sampledRequestBody{Reader: io.TeeReader(body, sample), Closer: body}
+}
 
-	// 检查Content-Type，只记录JSON类型
-	contentType := c.GetHeader("Content-Type")
-	if !strings.Contains(contentType, "application/json") &&
-		!strings.Contains(contentType, "application/x-www-form-urlencoded") &&
-		!strings.Contains(contentType, "text/") {
-		return "[非文本类型，已跳过]"
+func requestLogPath(path, raw string) string {
+	if strings.HasPrefix(path, "/r/") {
+		return "/r/:token"
 	}
-
-	// 完整读取body内容（不限制大小），因为需要完整重置给后续handler使用
-	bodyBytes, err := io.ReadAll(c.Request.Body)
-	if err != nil {
-		return "[读取请求体失败]"
+	if raw != "" {
+		return path + "?" + sanitizeQuery(raw)
 	}
-
-	// 重置request body，使用完整内容，确保后续handler能读取到完整数据
-	c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-
-	// 用于日志的body（限制大小）
-	var logBodyBytes []byte
-	if len(bodyBytes) > maxBodySize {
-		logBodyBytes = bodyBytes[:maxBodySize]
-	} else {
-		logBodyBytes = bodyBytes
-	}
-
-	bodyStr := string(logBodyBytes)
-	if len(bodyBytes) > maxBodySize {
-		bodyStr += "... [内容过长，已截断]"
-	}
-
-	return sanitizeBody(bodyStr)
+	return path
 }
 
 // RequestID middleware adds a unique request ID to the context
@@ -164,15 +167,20 @@ func Logger() gin.HandlerFunc {
 			return
 		}
 
-		// Report bodies contain source names and private narrative. Let their
-		// handlers enforce body limits without pre-reading the request here.
-		reportRoute := path == "/api/v1/reports" || strings.HasPrefix(path, "/api/v1/reports/") ||
-			path == "/api/v1/report-documents" || strings.HasPrefix(path, "/api/v1/report-documents/")
-		var requestBody string
-		responseBody := &bytes.Buffer{}
-		if !reportRoute {
+		// Keep credentials, prompts, file contents and report data out of
+		// access logs. These routes still log status, request ID and latency.
+		privateRoute := path == "/api/v1/reports" || strings.HasPrefix(path, "/api/v1/reports/") ||
+			path == "/api/v1/report-documents" || strings.HasPrefix(path, "/api/v1/report-documents/") ||
+			strings.HasPrefix(path, "/api/v1/auth/") ||
+			strings.HasPrefix(path, "/api/v1/knowledge-chat/") ||
+			strings.HasPrefix(path, "/api/v1/agent-chat/") ||
+			strings.HasPrefix(path, "/r/") || path == "/files" ||
+			strings.Contains(path, "/files") || strings.Contains(path, "/attachments") ||
+			strings.Contains(path, "/artifacts")
+		requestBody, responseBody := &bodySample{}, &bodySample{}
+		if !privateRoute {
 			if c.Request.Method == "POST" || c.Request.Method == "PUT" || c.Request.Method == "PATCH" {
-				requestBody = readRequestBody(c)
+				watchRequestBody(c, requestBody)
 			}
 			c.Writer = &loggerResponseBodyWriter{ResponseWriter: c.Writer, body: responseBody}
 		}
@@ -198,11 +206,8 @@ func Logger() gin.HandlerFunc {
 		statusCode := c.Writer.Status()
 		method := c.Request.Method
 
-		if raw != "" {
-			path = path + "?" + sanitizeQuery(raw)
-		}
+		path = requestLogPath(path, raw)
 
-		// 读取响应体
 		responseBodyStr := ""
 		if responseBody.Len() > 0 {
 			contentType := c.Writer.Header().Get("Content-Type")
@@ -210,13 +215,7 @@ func Logger() gin.HandlerFunc {
 				responseBodyStr = "[SSE流式响应，已跳过]"
 			} else if strings.Contains(contentType, "application/json") ||
 				strings.Contains(contentType, "text/") {
-				bodyBytes := responseBody.Bytes()
-				if len(bodyBytes) >= maxBodySize {
-					responseBodyStr = string(bodyBytes[:maxBodySize]) + "... [内容过长，已截断]"
-				} else {
-					responseBodyStr = string(bodyBytes)
-				}
-				responseBodyStr = sanitizeBody(responseBodyStr)
+				responseBodyStr = responseBody.safeText()
 			} else {
 				responseBodyStr = "[非文本类型，已跳过]"
 			}
@@ -235,15 +234,15 @@ func Logger() gin.HandlerFunc {
 		})
 
 		// 添加请求体（如果有）
-		if requestBody != "" {
-			logMsg = logMsg.WithField("request_body", secutils.SanitizeForLog(requestBody))
+		if requestBody.Len() > 0 {
+			logMsg = logMsg.WithField("request_body", secutils.SanitizeForLog(requestBody.safeText()))
 		}
 
 		// 添加响应体（如果有）
 		if responseBodyStr != "" {
 			logMsg = logMsg.WithField("response_body", secutils.SanitizeForLog(responseBodyStr))
 		}
-		if last := c.Errors.Last(); !reportRoute && last != nil && last.Err != nil {
+		if last := c.Errors.Last(); !privateRoute && last != nil && last.Err != nil {
 			logMsg = logMsg.WithField("error", secutils.SanitizeForLog(last.Err.Error()))
 		}
 		switch {

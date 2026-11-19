@@ -25,6 +25,9 @@ type KnowledgeBaseService interface {
 	//   - Possible errors such as insufficient permissions, duplicate names, etc.
 	CreateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase) (*types.KnowledgeBase, error)
 
+	// ApplyManagedCreationDefaults resolves workspace defaults for a basic creation request.
+	ApplyManagedCreationDefaults(ctx context.Context, kb *types.KnowledgeBase) error
+
 	// GetKnowledgeBaseByID retrieves knowledge base information by ID
 	// Parameters:
 	//   - ctx: Context information
@@ -202,7 +205,7 @@ type KnowledgeBaseRepository interface {
 	//   - kb: Knowledge base object containing update information
 	// Returns:
 	//   - Possible errors such as record not existing, database errors, etc.
-	UpdateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase) error
+	UpdateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase, columns ...string) error
 
 	// DeleteKnowledgeBase deletes a knowledge base record
 	// Parameters:

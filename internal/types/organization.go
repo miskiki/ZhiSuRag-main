@@ -76,6 +76,7 @@ type Organization struct {
 	// the org can never be orphaned even if the owner user later
 	// switches tenants or is soft-deleted. See migration 000046.
 	OwnerTenantID uint64 `json:"owner_tenant_id" gorm:"not null;index"`
+	AccountScoped bool   `json:"account_scoped"`
 	// Unique invitation code for joining the organization
 	InviteCode string `json:"invite_code" gorm:"type:varchar(32);uniqueIndex"`
 	// When the current invite code expires; nil means no expiry
@@ -421,23 +422,24 @@ type OrganizationResponse struct {
 	// "owner row" in the workspace-keyed members list — comparing
 	// member.tenant_id against owner_tenant_id is the post-Plan-3
 	// equivalent of the old member.user_id == owner_id check.
-	OwnerTenantID           uint64     `json:"owner_tenant_id"`
-	InviteCode              string     `json:"invite_code,omitempty"`
-	InviteCodeExpiresAt     *time.Time `json:"invite_code_expires_at,omitempty"`
-	InviteCodeValidityDays  int        `json:"invite_code_validity_days"`
-	RequireApproval         bool       `json:"require_approval"`
-	Searchable              bool       `json:"searchable"`
-	MemberLimit             int        `json:"member_limit"` // 0 = unlimited
-	MemberCount             int        `json:"member_count"`
+	OwnerTenantID           uint64                      `json:"owner_tenant_id"`
+	AccountScoped           bool                        `json:"account_scoped"`
+	InviteCode              string                      `json:"invite_code,omitempty"`
+	InviteCodeExpiresAt     *time.Time                  `json:"invite_code_expires_at,omitempty"`
+	InviteCodeValidityDays  int                         `json:"invite_code_validity_days"`
+	RequireApproval         bool                        `json:"require_approval"`
+	Searchable              bool                        `json:"searchable"`
+	MemberLimit             int                         `json:"member_limit"` // 0 = unlimited
+	MemberCount             int                         `json:"member_count"`
 	MemberPreviews          []OrganizationMemberPreview `json:"member_previews"`
-	ShareCount              int        `json:"share_count"`                // 共享到该组织的知识库数量
-	AgentShareCount         int        `json:"agent_share_count"`          // 共享到该组织的智能体数量
-	PendingJoinRequestCount int        `json:"pending_join_request_count"` // 待审批加入申请数（仅管理员可见）
-	IsOwner                 bool       `json:"is_owner"`
-	MyRole                  string     `json:"my_role,omitempty"`
-	HasPendingUpgrade       bool       `json:"has_pending_upgrade"` // 当前用户是否有待处理的权限升级申请
-	CreatedAt               time.Time  `json:"created_at"`
-	UpdatedAt               time.Time  `json:"updated_at"`
+	ShareCount              int                         `json:"share_count"`                // 共享到该组织的知识库数量
+	AgentShareCount         int                         `json:"agent_share_count"`          // 共享到该组织的智能体数量
+	PendingJoinRequestCount int                         `json:"pending_join_request_count"` // 待审批加入申请数（仅管理员可见）
+	IsOwner                 bool                        `json:"is_owner"`
+	MyRole                  string                      `json:"my_role,omitempty"`
+	HasPendingUpgrade       bool                        `json:"has_pending_upgrade"` // 当前用户是否有待处理的权限升级申请
+	CreatedAt               time.Time                   `json:"created_at"`
+	UpdatedAt               time.Time                   `json:"updated_at"`
 }
 
 // OrganizationMemberResponse represents a member in API responses.

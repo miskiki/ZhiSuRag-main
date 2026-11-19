@@ -5,7 +5,7 @@
 ## 从发布标签构建
 
 1. 检出发布标签，将 `.env.example` 复制为 `.env`，配置数据库和文件存储。将 `ZHISHU_VERSION` 设为发布标签，并将 `ZHISHU_COMMIT_ID` 设为 `git rev-parse HEAD` 的结果。
-2. 在仓库根目录执行 `bash scripts/build_frontend_dist.sh`，构建前端静态文件。
+2. 在仓库根目录执行 `bash scripts/build_frontend_dist.sh`。企业环境在 `.env` 中设置 `ZHISHU_ENTERPRISE_ENABLED=true`，并用 `VITE_ENTERPRISE_ENABLED=true bash scripts/build_frontend_dist.sh` 构建前端。
 3. 执行 `docker compose -p zhishu build app frontend`，再执行 `docker compose -p zhishu up -d --wait postgres redis docreader app frontend`。
 4. 使用本机覆盖配置的 Windows 部署，可用 `start_zhishu.bat` 和 `stop_zhishu.bat` 管理这五个服务。脚本读取本机的 `docker-compose.override.yml`；如无额外覆盖，可创建内容为 `services: {}` 的文件。两条脚本均支持 `--check` 预演。
 

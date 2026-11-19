@@ -2,7 +2,9 @@ package router
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,8 +14,10 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"go.uber.org/dig"
+	"gorm.io/gorm"
 
 	"github.com/Tencent/WeKnora/internal/config"
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/handler"
 	"github.com/Tencent/WeKnora/internal/handler/session"
 	"github.com/Tencent/WeKnora/internal/logger"
@@ -29,6 +33,7 @@ type RouterParams struct {
 	dig.In
 
 	Config                       *config.Config
+	Database                     *gorm.DB `optional:"true"`
 	FileService                  interfaces.FileService
 	UserService                  interfaces.UserService
 	KBService                    interfaces.KnowledgeBaseService
@@ -93,7 +98,16 @@ type RouterParams struct {
 }
 
 // NewRouter 创建新的路由
-func NewRouter(params RouterParams) *gin.Engine {
+func NewRouter(params RouterParams) (*gin.Engine, error) {
+	shadowEnabled := os.Getenv("WEKNORA_ENTERPRISE_ACCESS_SHADOW_LAB") == "true"
+	var trialWorkspace uint64
+	if raw := os.Getenv("WEKNORA_ENTERPRISE_FILE_TRIAL_WORKSPACE_ID"); raw != "" {
+		var err error
+		trialWorkspace, err = strconv.ParseUint(raw, 10, 63)
+		if err != nil || trialWorkspace == 0 || !shadowEnabled || params.Database == nil || params.KBShareService == nil {
+			return nil, fmt.Errorf("enterprise file trial requires a positive workspace ID, enabled shadow mode, database, and knowledge sharing service")
+		}
+	}
 	r := gin.New()
 	r.ContextWithFallback = true
 
@@ -230,6 +244,15 @@ func NewRouter(params RouterParams) *gin.Engine {
 		// so that sub-groups inherit it.
 		v1.Use(rbacGuards.apiKeyAuthorizer.Middleware())
 
+		if shadowEnabled && params.Database != nil {
+			if db, err := params.Database.DB(); err == nil {
+				v1.Use(enterpriseAccessShadow(enterpriseaccess.LookupWorkspaceGrants, db, logEnterpriseShadow,
+					enterpriseShadowOptions{shares: params.KBShareService, fileTrialWorkspace: trialWorkspace}))
+			} else if trialWorkspace != 0 {
+				return nil, fmt.Errorf("enterprise file trial database unavailable: %w", err)
+			}
+		}
+
 		RegisterAuthRoutes(v1, params.AuthHandler, rbacGuards)
 		RegisterTenantRoutes(v1, params.TenantHandler, params.TenantMemberHandler, params.TenantInvitationHandler, params.AuditLogHandler, rbacGuards)
 		RegisterMyInvitationRoutes(v1, params.TenantInvitationHandler)
@@ -277,6 +300,20 @@ func NewRouter(params RouterParams) *gin.Engine {
 		params.SystemHandler.BindDeploymentCapabilities(deploymentCapabilitiesFromRouter(params))
 		RegisterSystemRoutes(v1, params.SystemHandler, rbacGuards)
 		RegisterSystemAdminRoutes(v1, params.SystemHandler, params.AuditLogHandler, rbacGuards)
+		if enterpriseaccess.Enabled() {
+			if params.Database == nil {
+				return nil, fmt.Errorf("enterprise directory database unavailable")
+			}
+			db, err := params.Database.DB()
+			if err != nil {
+				return nil, fmt.Errorf("enterprise directory database: %w", err)
+			}
+			if err := enterpriseaccess.InitializeDirectory(context.Background(), db); err != nil {
+				return nil, fmt.Errorf("initialize enterprise directory: %w", err)
+			}
+			registerEnterpriseAccessRoutes(v1, db, rbacGuards)
+			registerAccountSpaceRoutes(v1, db, rbacGuards)
+		}
 		RegisterMCPServiceRoutes(v1, params.MCPServiceHandler, params.MCPCredentialsHandler, params.MCPOAuthHandler, rbacGuards)
 		RegisterWebSearchRoutes(v1, params.WebSearchHandler, rbacGuards)
 		RegisterWebSearchProviderRoutes(v1, params.WebSearchProviderHandler, params.WebSearchCredentialsHandler, rbacGuards)
@@ -301,7 +338,7 @@ func NewRouter(params RouterParams) *gin.Engine {
 		rbacGuards.assertAPIKeyPoliciesMatchRoutes(r)
 	}
 
-	return r
+	return r, nil
 }
 
 // trustedProxies returns the proxy CIDRs/IPs whose X-Forwarded-For headers

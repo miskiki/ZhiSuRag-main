@@ -96,50 +96,50 @@ func RegisterOrganizationRoutes(r *gin.RouterGroup, orgHandler *handler.Organiza
 		// Service still gates on "caller's tenant is the org owner";
 		// the route guard adds a defence-in-depth layer that stops a
 		// tenant Viewer/Contributor from ever reaching the service.
-		orgs.PUT("/:id", g.Admin(), orgHandler.UpdateOrganization)
+		orgs.PUT("/:id", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.UpdateOrganization)
 		// Delete organization — Admin+ in caller's tenant. Same
 		// rationale as PUT above; deletion is irreversible so the
 		// route-layer floor is at least as strict.
-		orgs.DELETE("/:id", g.Admin(), orgHandler.DeleteOrganization)
+		orgs.DELETE("/:id", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.DeleteOrganization)
 		// Leave organization (Admin+ in caller's tenant only)
-		orgs.POST("/:id/leave", g.Admin(), orgHandler.LeaveOrganization)
+		orgs.POST("/:id/leave", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.LeaveOrganization)
 		// Request role upgrade (Admin+ in caller's tenant only).
 		// An upgrade approval changes the whole tenant's org role, so it
 		// must not be initiated by a tenant Viewer/Contributor.
-		orgs.POST("/:id/request-upgrade", g.Admin(), orgHandler.RequestRoleUpgrade)
+		orgs.POST("/:id/request-upgrade", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.RequestRoleUpgrade)
 		// Generate invite code — Admin+ in caller's tenant. Issuing an
 		// invite code is an admin action; the service layer additionally
 		// requires the caller's tenant to be admin in the org.
-		orgs.POST("/:id/invite-code", g.Admin(), orgHandler.GenerateInviteCode)
+		orgs.POST("/:id/invite-code", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.GenerateInviteCode)
 		// Search tenants for invite (admin only). Plan 3 changed the
 		// unit of membership to "tenant"; this endpoint returns
 		// candidate tenants (with one representative user attached)
 		// instead of one row per user.
-		orgs.GET("/:id/search-tenants", g.Admin(), orgHandler.SearchTenantsForInvite)
+		orgs.GET("/:id/search-tenants", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.SearchTenantsForInvite)
 		// Deprecated alias for /:id/search-tenants. Old frontends that
 		// still hit search-users will receive the tenant-grouped shape;
 		// the deprecation is documented in the handler.
-		orgs.GET("/:id/search-users", g.Admin(), orgHandler.SearchUsersForInvite)
+		orgs.GET("/:id/search-users", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.SearchUsersForInvite)
 		// Invite member directly (admin only)
-		orgs.POST("/:id/invite", g.Admin(), orgHandler.InviteMember)
+		orgs.POST("/:id/invite", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.InviteMember)
 		// List members — Viewer+
 		orgs.GET("/:id/members", g.Viewer(), orgHandler.ListMembers)
 		// Update member role (path parameter is the member tenant_id) —
 		// Admin+ in caller's tenant. Changing another tenant's org role
 		// is the symmetric counterpart of removing them; both must be
 		// gated the same way.
-		orgs.PUT("/:id/members/:tenant_id", g.Admin(), orgHandler.UpdateMemberRole)
+		orgs.PUT("/:id/members/:tenant_id", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.UpdateMemberRole)
 		// Remove member (path parameter is the member tenant_id).
 		// Both self-removal (caller's own tenant) and admin-removal-of-other
 		// take a whole tenant out of the org, so the route must be Admin+
 		// in the caller's tenant — symmetric with POST /:id/leave above.
-		orgs.DELETE("/:id/members/:tenant_id", g.Admin(), orgHandler.RemoveMember)
+		orgs.DELETE("/:id/members/:tenant_id", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.RemoveMember)
 		// List join requests (admin only) — caller's tenant must be at
 		// least Admin to even see the queue (a tenant Viewer has no
 		// authority to act on it).
-		orgs.GET("/:id/join-requests", g.Admin(), orgHandler.ListJoinRequests)
+		orgs.GET("/:id/join-requests", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.ListJoinRequests)
 		// Review join request (admin only)
-		orgs.PUT("/:id/join-requests/:request_id/review", g.Admin(), orgHandler.ReviewJoinRequest)
+		orgs.PUT("/:id/join-requests/:request_id/review", g.Admin(), orgHandler.LegacyOrganizationOnly, orgHandler.ReviewJoinRequest)
 		// List knowledge bases shared to this organization — Viewer+
 		orgs.GET("/:id/shares", g.Viewer(), orgHandler.ListOrgShares)
 		// List agents shared to this organization — Viewer+
@@ -220,10 +220,8 @@ func RegisterEmbedPublicRoutes(
 		embed.POST("/sessions/:session_id/mcp-services/:id/oauth/authorize-url", embedHandler.EmbedMCPOAuthAuthorizeURL)
 		embed.GET("/sessions/:session_id/mcp-services/:id/oauth/status", embedHandler.EmbedMCPOAuthStatus)
 		embed.POST("/sessions/:session_id/tool-approvals/:pending_id", embedHandler.EmbedResolveToolApproval)
-		// Serve images embedded in bot replies (e.g. chart exports). EmbedAuth
-		// injects the channel's tenant, and the handler enforces that the
-		// requested path belongs to that tenant.
-		embed.GET("/files", newFileServeHandler(fileService, storageResolver, resourceCatalogs...))
+		embed.GET("/sessions/:session_id/files", embedHandler.RequireEmbedFileSession,
+			newFileServeHandler(fileService, storageResolver, firstResourceCatalog(resourceCatalogs)))
 	}
 }
 

@@ -122,3 +122,46 @@ func TestBearerToken(t *testing.T) {
 		}
 	}
 }
+
+func TestOrganizationRoutesUseCompanyIdentityWithoutWorkspace(t *testing.T) {
+	router := gin.New()
+	actor := &types.User{ID: "employee"}
+	register := func(method, path string) {
+		router.Handle(method, path, func(c *gin.Context) {
+			if !authenticateJWTUser(c, nil, nil, nil, actor, 0) {
+				return
+			}
+			ctx := c.Request.Context()
+			if id, ok := types.UserIDFromContext(ctx); !ok || id != actor.ID {
+				t.Errorf("missing company identity for %s", path)
+			}
+			if _, ok := types.TenantIDFromContext(ctx); ok || types.IsSystemAdminFromContext(ctx) {
+				t.Errorf("unexpected workspace or admin permission for %s", path)
+			}
+			c.Status(http.StatusNoContent)
+		})
+	}
+	endpoints := []struct{ method, route, path string }{
+		{http.MethodGet, "/me", "/me"},
+		{http.MethodGet, "/overview", "/overview"},
+		{http.MethodGet, "/people", "/people"},
+		{http.MethodGet, "/audit", "/audit"},
+		{http.MethodGet, "/groups/:kind/:id/members", "/groups/department/sales/members"},
+		{http.MethodPost, "/changes", "/changes"},
+	}
+	const base = "/api/v1/enterprise/organization"
+	for _, endpoint := range endpoints {
+		register(endpoint.method, base+endpoint.route)
+		request := httptest.NewRequest(endpoint.method, base+endpoint.path, nil)
+		request.Header.Set("X-Tenant-ID", "unavailable-workspace")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusNoContent {
+			t.Errorf("%s %s: got %d", endpoint.method, endpoint.path, response.Code)
+		}
+	}
+	if isOrganizationIdentityRoute("/api/v1/enterprise/access/changes", http.MethodPost) ||
+		isOrganizationIdentityRoute(base+"/changes", http.MethodGet) {
+		t.Fatal("non-organization route or method escaped workspace authentication")
+	}
+}

@@ -520,7 +520,14 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	// Update the knowledge base properties
 	kb.Name = name
 	kb.Description = description
-	if config != nil {
+	if config != nil && config.GraphOnly != nil {
+		kb.EnsureDefaults()
+		kb.IndexingStrategy.GraphEnabled = config.GraphOnly.Enabled
+		if !kb.IndexingStrategy.HasAnyIndexing() {
+			return nil, apperrors.NewBadRequestError("至少保留一种知识库索引方式")
+		}
+		kb.ExtractConfig = config.GraphOnly
+	} else if config != nil {
 		kb.ChunkingConfig = config.ChunkingConfig
 		kb.ImageProcessingConfig = config.ImageProcessingConfig
 		if config.FAQConfig != nil {
@@ -555,8 +562,15 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	kb.UpdatedAt = time.Now()
 	kb.EnsureDefaults()
 
+	var columns []string
+	if config == nil || config.GraphOnly != nil {
+		columns = []string{"name", "description", "updated_at"}
+		if config != nil {
+			columns = append(columns, "extract_config", "indexing_strategy")
+		}
+	}
 	logger.Info(ctx, "Saving knowledge base update")
-	if err := s.repo.UpdateKnowledgeBase(ctx, kb); err != nil {
+	if err := s.repo.UpdateKnowledgeBase(ctx, kb, columns...); err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{
 			"knowledge_base_id": id,
 		})

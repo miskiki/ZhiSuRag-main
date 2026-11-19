@@ -56,6 +56,10 @@ curl -X POST $BASE/api/v1/auth/register-by-invite -H 'Content-Type: application/
 curl -X POST $BASE/api/v1/auth/invitations/lookup -H 'Content-Type: application/json' -d '{"token":"<invite_token>"}'
 ```
 
+### GET /api/v1/auth/login/challenge
+
+获取图形验证码。免认证，无需传入账号或密码。响应 200 包含 `id` 和 PNG data URL `image`。验证码在 3 分钟后过期，每组只能提交一次。
+
 ### POST /api/v1/auth/login
 
 用途：邮箱密码登录。免认证。Handler: `internal/handler/auth.go`
@@ -63,12 +67,16 @@ curl -X POST $BASE/api/v1/auth/invitations/lookup -H 'Content-Type: application/
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `email` | string | 是（`binding:"required"`） | 邮箱 |
-| `password` | string | 是（`binding:"required"`） | 密码 |
+| `password` | string | 是 | 密码 |
+| `challenge_id` | string | 是 | 验证码接口返回的 ID |
+| `challenge_answer` | string | 是 | 图片中的四位字母和数字，不区分大小写 |
+
+验证码或凭证错误时统一返回 401。
 
 响应：200 `{"success":true,"user":{...},"active_tenant":{...},"memberships":[...],"token":"...","refresh_token":"..."}`
 
 ```bash
-curl -X POST $BASE/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"a@ex.com","password":"secret123"}'
+curl -X POST $BASE/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"a@ex.com","password":"secret123","challenge_id":"<id>","challenge_answer":"<四位字母和数字>"}'
 ```
 
 ### POST /api/v1/auth/auto-setup

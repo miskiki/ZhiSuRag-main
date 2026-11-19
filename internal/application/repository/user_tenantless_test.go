@@ -57,3 +57,26 @@ func assertNullTenantID(t *testing.T, db *gorm.DB, userID string) {
 		t.Fatalf("tenant_id for user %s is not NULL", userID)
 	}
 }
+
+func TestEnterpriseCreateUserEnrollsOrdinaryEmployee(t *testing.T) {
+	t.Setenv("ZHISHU_ENTERPRISE_ENABLED", "true")
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&types.User{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("CREATE TABLE enterprise_people (user_id TEXT PRIMARY KEY, active BOOLEAN, guest BOOLEAN)").Error; err != nil {
+		t.Fatal(err)
+	}
+	user := &types.User{ID: "new-employee", Username: "employee", Email: "employee@example.test", IsActive: true}
+	if err := NewUserRepository(db).CreateUser(context.Background(), user); err != nil {
+		t.Fatal(err)
+	}
+	assertNullTenantID(t, db, user.ID)
+	var count int64
+	if err := db.Table("enterprise_people").Where("user_id = ? AND active AND NOT guest", user.ID).Count(&count).Error; err != nil || count != 1 {
+		t.Fatalf("expected one ordinary employee row, got %d: %v", count, err)
+	}
+}

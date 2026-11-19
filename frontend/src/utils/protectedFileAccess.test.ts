@@ -27,10 +27,13 @@ test('embed access routes through the channel-scoped proxy with the Embed header
     mode: 'embed',
     channelId: 'ch-1',
     token: 'tok-1',
+    sessionId: 'session-1',
+    sessionSig: 'signed-session',
   })
 
-  assert.equal(request?.url, `/api/v1/embed/ch-1/files?file_path=${encodeURIComponent(RESOURCE)}`)
+  assert.equal(request?.url, `/api/v1/embed/ch-1/sessions/session-1/files?file_path=${encodeURIComponent(RESOURCE)}`)
   assert.equal(request?.headers.Authorization, 'Embed tok-1')
+  assert.equal(request?.headers['X-Embed-Session'], 'signed-session')
 })
 
 test('knowledge-base access routes through the KB-scoped proxy', () => {

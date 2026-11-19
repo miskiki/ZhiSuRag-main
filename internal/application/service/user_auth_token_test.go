@@ -22,7 +22,9 @@ type stubAuthTokenRepo struct {
 	revokedUserIDs []string
 }
 
-func (s *stubAuthTokenRepo) CreateToken(context.Context, *types.AuthToken) error { return nil }
+func (s *stubAuthTokenRepo) SaveTokenPair(context.Context, *types.AuthToken, *types.AuthToken, string) error {
+	return nil
+}
 func (s *stubAuthTokenRepo) GetTokenByValue(_ context.Context, tokenValue string) (*types.AuthToken, error) {
 	token, ok := s.tokens[tokenValue]
 	if !ok {

@@ -206,6 +206,7 @@ func (h *Handler) DownloadMessageArtifact(c *gin.Context) {
 
 	// Force download semantics — artifacts are never rendered inline, matching
 	// the /files endpoint's active-content protection.
+	c.Header("Cache-Control", "private, no-store")
 	c.Header("Content-Type", mimeTypeFor(artifact.FileName))
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Disposition", buildAttachmentHeader(artifact.FileName))

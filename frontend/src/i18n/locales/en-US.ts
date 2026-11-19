@@ -17,10 +17,6 @@
     registerSceneTag: 'Create identity',
     loginEyebrow: 'ESTABLISHING CONNECTION',
     loginTitle: 'Verifying your identity',
-    loginDescStart: 'Recognising your account and waking up your personal knowledge entrance.',
-    loginDescVerify: 'Verifying your credentials — the light stream is completing the connection.',
-    loginDescConnect: 'Credentials confirmed. Opening your knowledge workspace.',
-    connectTitle: 'Identity confirmed — connecting',
     progressCaption: 'Connection progress',
     stepAccount: 'Confirm account',
     stepCredential: 'Verify credentials',
@@ -30,20 +26,17 @@
     stepConnectCap: 'CONNECT',
     failEyebrow: 'IDENTITY NEEDS A SECOND LOOK',
     failTitle: 'Sign-in failed',
-    failDesc: 'The account or password is incorrect. Please check and try again — your knowledge space is right here waiting.',
+    failDesc: 'Unable to sign in. Check your account, password, and verification code, then try again.',
     failRetry: 'Back and re-enter',
     failRegister: 'No account yet? Create one',
-    challengeEyebrow: 'VERIFY / SECURITY CHECK',
     challengeTitle: 'Enter verification code',
-    challengeDesc: 'Credentials confirmed. Type the 4-character code shown in the panel below to finish the second check and enter the system.',
+    challengeRejected: 'Verification failed',
+    challengeDesc: 'Enter the four letters and numbers shown in the image. Case does not matter.',
     codeLabel: 'Verification code',
     codeInputAria: 'Verification code character {n}',
-    challengeWaiting: 'Waiting for input · 0 / 4',
     challengeProgress: 'Entered · {n} / 4',
-    challengeWrong: 'Incorrect code. Please try again.',
-    challengeVerified: 'Verified. Connecting to your knowledge space…',
-    refreshLabel: 'New code',
     challengeCancel: 'Back to sign-in',
+    refreshLabel: 'New code',
     successEyebrow: 'CONNECTION ESTABLISHED',
     successTitle: 'Welcome back to your knowledge space',
     successDesc: 'Identity confirmed. Let new questions meet better answers here.',
@@ -250,6 +243,18 @@
       agents: {
         title: 'Build dedicated agents',
         desc: 'Combine knowledge bases, prompts and tools into reusable agents that capture your expertise.'
+      },
+      agentsUse: {
+        title: 'Use a configured agent',
+        desc: 'Pick an available agent and start a chat. System administrators configure models, prompts and tools.'
+      },
+      enterprise: {
+        title: 'Find your company assignments',
+        desc: 'Open Settings → User profile to see your role, departments and projects. Organization & collaboration shows members and changes within your current scope.'
+      },
+      sharedSpaces: {
+        title: 'Collaborate in shared spaces',
+        desc: 'Share knowledge bases and agents in shared spaces. Join by invitation code or search, depending on the space settings. Your space permissions govern access. Manage departments and project teams under Settings → Organization & collaboration.'
       },
       settings: {
         title: 'Account & settings',

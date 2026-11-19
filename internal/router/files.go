@@ -2,10 +2,13 @@ package router
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -92,12 +95,18 @@ func parseStorageTarget(filePath string) (backendID, provider string) {
 // requireFilePathQuery validates the file_path query parameter every proxy
 // route accepts. On failure the 400 response has been written and ok=false.
 func requireFilePathQuery(c *gin.Context) (string, bool) {
-	filePath := strings.TrimSpace(c.Query("file_path"))
+	query, err := url.ParseQuery(c.Request.URL.RawQuery)
+	paths := query["file_path"]
+	if err != nil || len(paths) > 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid file path query"})
+		return "", false
+	}
+	filePath := strings.TrimSpace(query.Get("file_path"))
 	if filePath == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "missing required parameter: file_path"})
 		return "", false
 	}
-	if strings.Contains(filePath, "..") {
+	if len(filePath) > 8192 || strings.Contains(filePath, "..") || strings.ContainsAny(filePath, "\x00\r\n") {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid file path"})
 		return "", false
 	}
@@ -191,15 +200,15 @@ func resolveTenantFileServiceWithFallback(
 
 // streamStoredFile writes the shared success response of every file proxy:
 // safe content type, nosniff, disposition for non-inline types, the route's
-// cache policy, then the body (skipped for HEAD). Closes reader.
-func streamStoredFile(c *gin.Context, reader io.ReadCloser, contentType string, inline bool, cacheControl, logTag string) {
+// no-store policy, then the body (skipped for HEAD). Closes reader.
+func streamStoredFile(c *gin.Context, reader io.ReadCloser, contentType string, inline bool, logTag string) {
 	defer reader.Close()
 	c.Header("Content-Type", contentType)
 	c.Header("X-Content-Type-Options", "nosniff")
 	if !inline {
 		c.Header("Content-Disposition", "attachment")
 	}
-	c.Header("Cache-Control", cacheControl)
+	c.Header("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	if c.Request.Method == http.MethodHead {
 		return
@@ -207,6 +216,10 @@ func streamStoredFile(c *gin.Context, reader io.ReadCloser, contentType string, 
 	if _, err := io.Copy(c.Writer, reader); err != nil {
 		logger.Warnf(c.Request.Context(), "[Router] %s write response failed: %v", logTag, err)
 	}
+}
+
+type workspaceFileScope interface {
+	CanReadWorkspaceFile(ctx context.Context, tenantID uint64, requested, resolved string) (bool, error)
 }
 
 // newFileServeHandler builds the file-proxy handler. It reads the tenant from
@@ -217,9 +230,9 @@ func streamStoredFile(c *gin.Context, reader io.ReadCloser, contentType string, 
 func newFileServeHandler(
 	globalFileService interfaces.FileService,
 	storageResolver interfaces.StorageBackendResolver,
-	resourceCatalogs ...interfaces.ResourceCatalog,
+	resourceCatalog interfaces.ResourceCatalog,
 ) gin.HandlerFunc {
-	resourceCatalog := firstResourceCatalog(resourceCatalogs)
+	scope, _ := resourceCatalog.(workspaceFileScope)
 	absDir := localStorageAbsDir()
 	if info, err := os.Stat(absDir); err != nil || !info.IsDir() {
 		if err := os.MkdirAll(absDir, 0o755); err != nil {
@@ -238,6 +251,7 @@ func newFileServeHandler(
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized: workspace context missing"})
 			return
 		}
+		requested := filePath
 		filePath, resourceResolved, ok := resolveCatalogResource(c, resourceCatalog, filePath, tenant.ID)
 		if !ok {
 			return
@@ -254,6 +268,19 @@ func newFileServeHandler(
 				c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: file path not accessible"})
 				return
 			}
+		}
+
+		if scope == nil {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		allowed, err := scope.CanReadWorkspaceFile(c.Request.Context(), tenant.ID, requested, filePath)
+		if err != nil {
+			logger.Warnf(c.Request.Context(), "[Router] workspace file scope lookup failed: %v", err)
+		}
+		if err != nil || !allowed {
+			c.Status(http.StatusNotFound)
+			return
 		}
 
 		backendID, provider := parseStorageTarget(filePath)
@@ -273,16 +300,8 @@ func newFileServeHandler(
 		}
 
 		contentType, inline := secutils.SafeContentTypeByFilename(filePath)
-		streamStoredFile(c, reader, contentType, inline, "public, max-age=86400", "/files")
+		streamStoredFile(c, reader, contentType, inline, "/files")
 	}
-}
-
-func serveFiles(r getRouteRegistrar, globalFileService interfaces.FileService, resolvers ...interfaces.StorageBackendResolver) {
-	var storageResolver interfaces.StorageBackendResolver
-	if len(resolvers) > 0 {
-		storageResolver = resolvers[0]
-	}
-	serveFilesWithResources(r, globalFileService, storageResolver, nil)
 }
 
 // serveFilesWithResources registers the tenant-scoped storage proxy.
@@ -362,10 +381,7 @@ func serveResourceGrants(
 			fileName = resource.PhysicalPath
 		}
 		contentType, inline := secutils.SafeContentTypeByFilename(fileName)
-		if resource.MimeType != "" && inline {
-			contentType = resource.MimeType
-		}
-		streamStoredFile(c, reader, contentType, inline, "private, max-age=300",
+		streamStoredFile(c, reader, contentType, inline,
 			"resource grant (resource_id="+resource.ID+")")
 	}
 	r.GET("/r/:token", handler)
@@ -415,22 +431,10 @@ func serveKBScopedFiles(
 	)
 }
 
-// newKBScopedFileServeHandler builds the handler backing serveKBScopedFiles.
-// The effective (owner) tenant is taken from the request context, which
-// RequireKBAccess has already rewritten to the KB's source tenant. The owner
-// tenant's storage config is loaded via TenantService so the file is fetched
-// from the backend that actually holds it — the caller's own storage config is
-// irrelevant here.
-func newKBScopedFileServeHandler(
-	tenantService interfaces.TenantService,
-	globalFileService interfaces.FileService,
-	resolvers ...interfaces.StorageBackendResolver,
-) gin.HandlerFunc {
-	var storageResolver interfaces.StorageBackendResolver
-	if len(resolvers) > 0 {
-		storageResolver = resolvers[0]
-	}
-	return newKBScopedFileServeHandlerWithResources(tenantService, globalFileService, storageResolver, nil)
+// knowledgeBaseImageScope is required for the KB proxy. Tenant membership
+// alone cannot authorize an object exported by a different knowledge base.
+type knowledgeBaseImageScope interface {
+	HasKnowledgeBaseImage(ctx context.Context, tenantID uint64, kbID, requested, resolved string) (bool, error)
 }
 
 func firstResourceCatalog(catalogs []interfaces.ResourceCatalog) interfaces.ResourceCatalog {
@@ -447,6 +451,7 @@ func newKBScopedFileServeHandlerWithResources(
 	resourceCatalog interfaces.ResourceCatalog,
 ) gin.HandlerFunc {
 	absDir := localStorageAbsDir()
+	scope, _ := resourceCatalog.(knowledgeBaseImageScope)
 
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
@@ -465,6 +470,7 @@ func newKBScopedFileServeHandlerWithResources(
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized: workspace context missing"})
 			return
 		}
+		requested := filePath
 		filePath, _, ok = resolveCatalogResource(c, resourceCatalog, filePath, ownerTenantID)
 		if !ok {
 			return
@@ -474,6 +480,19 @@ func newKBScopedFileServeHandlerWithResources(
 			logger.Warnf(ctx, "[Router] /knowledge-bases/:id/files denied path not allowed for KB proxy: owner_tenant_id=%d file_path=%q err=%v",
 				ownerTenantID, filePath, err)
 			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: file path not accessible"})
+			return
+		}
+
+		if scope == nil {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		allowed, err := scope.HasKnowledgeBaseImage(ctx, ownerTenantID, c.Param("id"), requested, filePath)
+		if err != nil {
+			logger.Warnf(ctx, "[Router] KB file scope lookup failed: %v", err)
+		}
+		if err != nil || !allowed {
+			c.Status(http.StatusNotFound)
 			return
 		}
 
@@ -504,18 +523,61 @@ func newKBScopedFileServeHandlerWithResources(
 		contentType, inline := secutils.SafeContentTypeByFilename(filePath)
 		// Cross-tenant shared content — keep it private so shared proxies /
 		// CDNs do not cache one tenant's view for another.
-		streamStoredFile(c, reader, contentType, inline, "private, max-age=86400", "/knowledge-bases/:id/files")
+		streamStoredFile(c, reader, contentType, inline, "/knowledge-bases/:id/files")
 	}
 }
 
-// newMessageScopedFileServeHandler serves resources rendered inside one
-// assistant message. The message service first proves that the caller owns the
-// containing session. For cross-workspace resources we then require the
-// message's agent to still be shared from the resource-owning workspace.
-//
-// The owner tenant comes from the resource registry whenever possible. This
-// also keeps old messages (written before agent_tenant_id was populated)
-// readable without accepting a client-provided source workspace ID.
+// messageOwnsFile only accepts structured message fields. Model prose or
+// tool output can mention storage paths without owning the underlying file.
+func messageOwnsFile(message *types.Message, requested, resolved string, local bool) bool {
+	matches := func(value string) bool { return value != "" && (value == requested || value == resolved) }
+	if local {
+		for _, image := range message.Images {
+			if matches(image.URL) {
+				return true
+			}
+		}
+	}
+	for _, artifact := range message.Artifacts {
+		if matches(artifact.URL) {
+			return true
+		}
+	}
+	return false
+}
+
+func messageReferencesKBImage(ctx context.Context, scope knowledgeBaseImageScope, message *types.Message, sharedAgent *types.CustomAgent, ownerTenantID uint64, requested, resolved string) (bool, error) {
+	if scope == nil {
+		return false, nil
+	}
+	for _, ref := range message.KnowledgeReferences {
+		if ref == nil || ref.KnowledgeBaseID == "" {
+			continue
+		}
+		if sharedAgent != nil && sharedAgent.Config.KBSelectionMode != "all" &&
+			(sharedAgent.Config.KBSelectionMode != "selected" || !slices.Contains(sharedAgent.Config.KnowledgeBases, ref.KnowledgeBaseID)) {
+			continue
+		}
+		var images []types.ImageInfo
+		if json.Unmarshal([]byte(ref.ImageInfo), &images) != nil {
+			continue
+		}
+		for _, image := range images {
+			if image.URL != requested && image.URL != resolved {
+				continue
+			}
+			allowed, err := scope.HasKnowledgeBaseImage(ctx, ownerTenantID, ref.KnowledgeBaseID, requested, resolved)
+			if allowed || err != nil {
+				return allowed, err
+			}
+			break
+		}
+	}
+	return false, nil
+}
+
+// newMessageScopedFileServeHandler serves only files bound to the message
+// or its still-accessible knowledge references, after session authorization.
 func newMessageScopedFileServeHandler(
 	messageService messageFileLookup,
 	agentShareService sharedAgentFileLookup,
@@ -525,6 +587,7 @@ func newMessageScopedFileServeHandler(
 	resourceCatalog interfaces.ResourceCatalog,
 ) gin.HandlerFunc {
 	absDir := localStorageAbsDir()
+	scope, _ := resourceCatalog.(knowledgeBaseImageScope)
 
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
@@ -560,48 +623,38 @@ func newMessageScopedFileServeHandler(
 			}
 		}
 
-		ownerTenantID := message.AgentTenantID
+		ownerTenantID := secutils.ParseTenantIDFromStoragePath(resolvedPath)
 		if resource != nil {
 			ownerTenantID = resource.TenantID
-			// A modern message records its source tenant. A resource from any
-			// other tenant cannot be smuggled through that message even if the
-			// caller happens to have another shared agent with the same ID.
-			if message.AgentTenantID != 0 && message.AgentTenantID != ownerTenantID {
-				c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: resource not accessible from this message"})
-				return
-			}
 		}
-		if ownerTenantID == 0 {
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: message resource workspace missing"})
+		if ownerTenantID == 0 || (ownerTenantID != callerTenantID && message.AgentTenantID != 0 && message.AgentTenantID != ownerTenantID) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: resource not accessible from this message"})
 			return
 		}
 
+		var sharedAgent *types.CustomAgent
 		if ownerTenantID != callerTenantID {
 			if message.AgentID == "" || agentShareService == nil {
 				c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: shared agent access required"})
 				return
 			}
 			agent, shareErr := agentShareService.GetSharedAgentForTenant(
-				ctx,
-				callerTenantID,
-				types.TenantRoleFromContext(ctx),
-				message.AgentID,
-				ownerTenantID,
+				ctx, callerTenantID, types.TenantRoleFromContext(ctx), message.AgentID, ownerTenantID,
 			)
 			if shareErr != nil || agent == nil || agent.TenantID != ownerTenantID {
 				c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: shared agent access revoked"})
 				return
 			}
+			sharedAgent = agent
 		}
 
-		// Registered resources carry authoritative tenant ownership. Legacy
-		// provider paths must still encode the authorized owner tenant.
-		if resource == nil {
-			if err := secutils.ValidateStoragePathTenant(resolvedPath, ownerTenantID); err != nil {
-				logger.Warnf(ctx,
-					"[Router] message files denied cross-tenant or invalid path: owner_tenant_id=%d file_path=%q err=%v",
-					ownerTenantID, resolvedPath, err)
-				c.JSON(http.StatusForbidden, gin.H{"error": "forbidden: file path not accessible"})
+		if !messageOwnsFile(message, filePath, resolvedPath, ownerTenantID == callerTenantID) {
+			allowed, scopeErr := messageReferencesKBImage(ctx, scope, message, sharedAgent, ownerTenantID, filePath, resolvedPath)
+			if scopeErr != nil {
+				logger.Warnf(ctx, "[Router] message file scope lookup failed: %v", scopeErr)
+			}
+			if scopeErr != nil || !allowed {
+				c.Status(http.StatusNotFound)
 				return
 			}
 		}
@@ -638,10 +691,7 @@ func newMessageScopedFileServeHandler(
 		}
 
 		contentType, inline := secutils.SafeContentTypeByFilename(resolvedPath)
-		if resource != nil && resource.MimeType != "" && inline {
-			contentType = resource.MimeType
-		}
-		streamStoredFile(c, reader, contentType, inline, "private, max-age=86400", "message files")
+		streamStoredFile(c, reader, contentType, inline, "message files")
 	}
 }
 
@@ -774,7 +824,7 @@ func presignedFileHandler(tenantService interfaces.TenantService, absDir string,
 		}
 
 		contentType, inline := secutils.SafeContentTypeByFilename(filePath)
-		streamStoredFile(c, reader, contentType, inline, "public, max-age=86400", "/files/presigned")
+		streamStoredFile(c, reader, contentType, inline, "/files/presigned")
 	}
 }
 

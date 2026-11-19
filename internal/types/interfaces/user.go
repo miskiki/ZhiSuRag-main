@@ -17,7 +17,7 @@ type UserService interface {
 	// LoginWithOIDC exchanges the callback code, auto-provisions users if needed, and completes login.
 	// provisioning is the default tenant mode for a newly auto-created user
 	// (resolved by the caller from auth.default_tenant_mode).
-	LoginWithOIDC(ctx context.Context, code, redirectURI string, provisioning types.TenantProvisioningMode) (*types.OIDCCallbackResponse, error)
+	LoginWithOIDC(ctx context.Context, code, redirectURI, nonce string, provisioning types.TenantProvisioningMode) (*types.OIDCCallbackResponse, error)
 	// GetUserByID gets a user by ID
 	GetUserByID(ctx context.Context, id string) (*types.User, error)
 	// GetUsersByIDs batch-fetches users by id, returning a map keyed by
@@ -196,8 +196,8 @@ type UserRepository interface {
 
 // AuthTokenRepository defines the auth token repository interface
 type AuthTokenRepository interface {
-	// CreateToken creates an auth token
-	CreateToken(ctx context.Context, token *types.AuthToken) error
+	// SaveTokenPair stores both tokens and, during rotation, consumes the previous refresh token atomically.
+	SaveTokenPair(ctx context.Context, access, refresh *types.AuthToken, previousRefreshID string) error
 	// GetTokenByValue gets a token by its value
 	GetTokenByValue(ctx context.Context, tokenValue string) (*types.AuthToken, error)
 	// GetTokensByUserID gets all tokens for a user

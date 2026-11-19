@@ -23,6 +23,7 @@ WORKDIR /app
 
 ARG NPM_REGISTRY=
 ARG VITE_FRONTEND_COMMIT=unknown
+ARG VITE_ENTERPRISE_ENABLED=false
 
 COPY package.json package-lock.json ./
 # 本地 file: 依赖（xlsx 的离线 tgz）必须先于 npm ci 进镜像，
@@ -33,7 +34,7 @@ RUN if [ -n "$NPM_REGISTRY" ]; then npm config set registry "$NPM_REGISTRY"; fi 
 	&& npm ci
 
 COPY . .
-RUN VITE_IS_DOCKER=true VITE_FRONTEND_COMMIT="$VITE_FRONTEND_COMMIT" npm run build
+RUN VITE_IS_DOCKER=true VITE_FRONTEND_COMMIT="$VITE_FRONTEND_COMMIT" VITE_ENTERPRISE_ENABLED="$VITE_ENTERPRISE_ENABLED" npm run build
 
 # ---- runtime stage (unchanged base) ----
 FROM nginx:1.30.3-alpine@sha256:0d3b80406a13a767339fbe2f41406d6c7da727ab89cf8fae399e81f780f814d1

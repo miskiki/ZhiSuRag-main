@@ -14,7 +14,6 @@ import {
 } from '@/api/knowledge-base'
 import { useUploadConfirmStore } from '@/stores/uploadConfirm'
 import { useOrganizationStore } from '@/stores/organization'
-import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess'
 import { useI18n } from 'vue-i18n'
 
 interface KnowledgeBaseOption {
@@ -287,7 +286,6 @@ const handleSave = async (targetStatus: ManualStatus) => {
       content: string
       status: string
       tag_ids?: string[]
-      process_config?: KnowledgeProcessOverrides
       source_report?: ReportSource
     } = {
       title: form.title.trim(),
@@ -322,7 +320,6 @@ const handleSave = async (targetStatus: ManualStatus) => {
             tagIds: [...manualTagIds.value],
           },
         })
-        payload.process_config = confirmResult.processConfig
         manualTagIds.value = [...(confirmResult.tagIds || [])]
         payload.tag_ids = [...manualTagIds.value]
       } catch {

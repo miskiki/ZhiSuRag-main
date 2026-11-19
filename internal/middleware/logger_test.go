@@ -77,3 +77,13 @@ func TestSanitizeQuery(t *testing.T) {
 		t.Fatalf("sanitizeQuery() = %q, want %q", got, want)
 	}
 }
+
+func TestRequestLogMasksFileCredentials(t *testing.T) {
+	if got := requestLogPath("/r/capability-value", ""); got != "/r/:token" {
+		t.Fatalf("grant log path = %q", got)
+	}
+	want := "/api/v1/files/presigned?file_path=%2A%2A%2A&sig=%2A%2A%2A"
+	if got := requestLogPath("/api/v1/files/presigned", "sig=signature&file_path=private-name"); got != want {
+		t.Fatalf("presigned log path = %q, want %q", got, want)
+	}
+}

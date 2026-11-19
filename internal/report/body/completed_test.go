@@ -58,7 +58,7 @@ func TestExtractCompletedTemplateCorrectsRepeatedHeadingWord(t *testing.T) {
 	result := ExtractCompletedTemplate("monitoring", answer)
 	require.NotNil(t, result)
 	require.Equal(t, "monitoring", result.TemplateID)
-	require.Contains(t, result.BodyMarkdown, "## 防止返贫致贫对象主要致（返）贫风险情况")
+	require.Contains(t, result.BodyMarkdown, "## 五、防止返贫致贫对象主要致（返）贫风险情况")
 }
 
 func TestRequiredTemplateSectionNeedsBody(t *testing.T) {
@@ -68,5 +68,16 @@ func TestRequiredTemplateSectionNeedsBody(t *testing.T) {
 ## 就业形式情况
 本期材料提供就业帮扶覆盖数据。
 `
-	require.Equal(t, "脱贫劳动力外出就业情况", FirstMissingTemplateSection("employment", body))
+	_, missing := NormalizeTemplateOutline("employment", body)
+	require.Equal(t, "脱贫劳动力外出就业情况", missing)
+}
+
+func TestNumberTemplateHeadingsPreservesTitleExistingNumbersAndCode(t *testing.T) {
+	body := "# 就业分析报告\n\n## 一、总体\n\n### 人员\n\n#### 指标\n\n### （二）分布\n\n" +
+		"```md\n## 代码示例\n```\n\n## 下一章\n\n### **地区**\n\n> ## 引用标题\n"
+	got := NumberTemplateHeadings("就业分析报告", body)
+	want := "# 就业分析报告\n\n## 一、总体\n\n### （一）人员\n\n#### 1. 指标\n\n### （二）分布\n\n" +
+		"```md\n## 代码示例\n```\n\n## 二、下一章\n\n### （一）**地区**\n\n> ## 引用标题\n"
+	require.Equal(t, want, got)
+	require.Equal(t, got, NumberTemplateHeadings("就业分析报告", got))
 }

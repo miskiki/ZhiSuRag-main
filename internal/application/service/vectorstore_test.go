@@ -947,7 +947,7 @@ func (r *realKBRepo) ListKnowledgeBases(_ context.Context) ([]*types.KnowledgeBa
 func (r *realKBRepo) ListKnowledgeBasesByTenantID(_ context.Context, _ uint64) ([]*types.KnowledgeBase, error) {
 	return nil, nil
 }
-func (r *realKBRepo) UpdateKnowledgeBase(_ context.Context, _ *types.KnowledgeBase) error {
+func (r *realKBRepo) UpdateKnowledgeBase(_ context.Context, _ *types.KnowledgeBase, _ ...string) error {
 	return nil
 }
 func (r *realKBRepo) DeleteKnowledgeBase(_ context.Context, _ string) error {

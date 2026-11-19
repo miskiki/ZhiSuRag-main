@@ -5,7 +5,8 @@
     <div v-if="sceneOpen" class="pod-overlay" role="dialog" aria-modal="true"
         :aria-label="mode === 'register' ? t('identityPod.registerSceneCode') : t('identityPod.sceneCode')"
         @keydown.esc.prevent="onSceneEsc">
-        <div class="scene-dialog" :data-state="sceneState" :data-mode="mode">
+        <div class="scene-dialog" :data-state="sceneState" :data-mode="mode"
+          :class="{ 'challenge-rejected': sceneState === 'challenge' && challengeRejected }">
           <div class="scene-top">
             <span class="scene-brand" aria-hidden="true">✧</span>
             <span class="scene-code">{{ mode === 'register' ? t('identityPod.registerSceneCode') : t('identityPod.sceneCode') }}</span>
@@ -32,8 +33,8 @@
                   <path d="M94 66H77v17m149-17h17v17M77 237v17h17m149-17v17h-17" stroke="currentColor" opacity=".45" />
                 </svg>
                 <div class="identity-card">
-                  <div class="identity-avatar" :class="{ 'result-avatar': avatarKind === 'bang' }">
-                    <svg v-if="avatarKind === 'user'" class="icon" viewBox="0 0 24 24">
+                  <div class="identity-avatar" :class="{ 'result-avatar': avatarKind === 'bang' || challengeRejected }">
+                    <svg v-if="avatarKind === 'user' && !challengeRejected" class="icon" viewBox="0 0 24 24">
                       <circle cx="12" cy="8" r="3.5" />
                       <path d="M5 20v-2a7 7 0 0 1 14 0v2" />
                     </svg>
@@ -48,7 +49,7 @@
                   <div class="card-scan"></div>
                 </div>
               </div>
-              <div class="orbit-center-label">{{ visualLabel }}</div>
+              <div class="orbit-center-label">{{ challengeRejected ? t('identityPod.challengeRejected') : visualLabel }}</div>
               <div class="orbit-subtitle">{{ visualSubtitle }}</div>
               <div class="visual-coordinate"><span>ZHISHU / WENYUAN</span><span>{{ mode === 'register' ? '02 · CREATE' : '01 · ACCESS' }}</span></div>
             </div>
@@ -58,7 +59,7 @@
               <p class="scene-description">{{ displayDescription }}</p>
 
               <!-- 步骤时间线：核验/创建进行中 -->
-              <div v-show="sceneState === 'checking'" class="scene-timeline">
+              <div v-show="mode === 'register' && sceneState === 'checking'" class="scene-timeline">
                 <ol class="scene-steps">
                   <li v-for="(step, i) in stepItems" :key="i" class="scene-step"
                     :class="{ done: isStepDone(i), active: isStepActive(i), failed: i === failedStep }">
@@ -74,31 +75,37 @@
                 <div class="scene-progress" aria-hidden="true"><i :style="{ width: percent + '%' }"></i></div>
               </div>
 
-              <!-- 验证码环节 -->
-              <div v-show="sceneState === 'challenge'" class="scene-challenge">
+              <!-- 终态操作 -->
+              <div v-if="sceneState === 'challenge'" class="scene-challenge">
                 <div class="code-panel">
                   <div class="code-panel-head">
                     <span class="code-label">{{ t('identityPod.codeLabel') }}</span>
-                    <button type="button" class="code-refresh" @click="regenerateCode">↻ {{ t('identityPod.refreshLabel') }}</button>
+                    <button type="button" class="code-refresh" :disabled="codeLoading || codeBusy" @click="loadChallenge()">
+                      ↻ {{ t('identityPod.refreshLabel') }}
+                    </button>
                   </div>
-                  <div class="code-chars" aria-hidden="true">
-                    <span v-for="(char, i) in codeDigits" :key="i" class="code-char">{{ char }}</span>
-                    <span class="code-scan"></span>
+                  <div class="code-chars">
+                    <img v-if="challenge" :src="challenge.image" :alt="t('identityPod.codeLabel')" />
+                    <span v-if="challenge" class="code-scan" aria-hidden="true"></span>
                   </div>
                 </div>
-                <div class="code-inputs" :class="{ shake: codeShake }">
-                  <input v-for="i in 4" :key="i" :ref="el => setCodeInput(el, i - 1)" :value="codeInputValues[i - 1]"
-                    type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
-                    :aria-label="t('identityPod.codeInputAria', { n: i })" :disabled="codeBusy"
-                    @input="onCodeInput(i - 1, $event)" @focus="onCodeFocus" @keydown="onCodeKeyDown(i - 1, $event)" />
+                <div class="code-inputs" :class="{ shake: challengeRejected }">
+                  <input v-for="i in 4" :key="i" :ref="element => setCodeInput(element, i - 1)"
+                    :value="codeValues[i - 1]" type="text" :autocomplete="i === 1 ? 'one-time-code' : 'off'"
+                    autocapitalize="characters" spellcheck="false" :aria-label="t('identityPod.codeInputAria', { n: i })"
+                    :disabled="!challenge || codeBusy" @input="onCodeInput(i - 1, $event)"
+                    @focus="selectCodeInput" @keydown="onCodeKeyDown(i - 1, $event)" />
                 </div>
-                <p class="challenge-message" role="status" aria-live="polite">{{ challengeMessage }}</p>
+                <p class="challenge-message" role="status">
+                  {{ challengeError || (codeBusy ? t('auth.loggingIn') : t('identityPod.challengeProgress', { n: filledCount })) }}
+                </p>
                 <div class="challenge-actions">
-                  <button type="button" class="pod-inline" :disabled="codeBusy" @click="cancelChallenge">{{ t('identityPod.challengeCancel') }}</button>
+                  <button type="button" class="pod-inline" :disabled="codeBusy" @click="onSceneEsc">
+                    {{ t('identityPod.challengeCancel') }}
+                  </button>
                 </div>
               </div>
 
-              <!-- 终态操作 -->
               <div v-show="sceneState === 'success' || sceneState === 'error'" class="scene-actions">
                 <button type="button" class="pod-primary" @click="primaryAction?.()">{{ primaryLabel }}</button>
                 <button v-if="secondaryVisible" type="button" class="pod-inline pod-inline--center" @click="secondaryAction?.()">{{ secondaryLabel }}</button>
@@ -237,24 +244,19 @@
 <script setup lang="ts">
 import { ref, reactive, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getLoginChallenge } from '@/api/auth'
 
-// 身份连接舱：把「登录」和「创建账号」包装成两阶段交互。
-// 凭证校验仍由外部调用方执行（run 回调调真实接口），本组件只负责编排展示：
-// 账号密码正确 → 验证码二次确认 → 进度 100% 后才允许进入工作台。
+// 身份连接舱负责登录与注册的界面编排，凭证由服务端校验。
 export interface PodRunResult { ok: boolean; message?: string }
-export type LoginPodOutcome = { status: 'entered' | 'retry' | 'register' | 'closed' }
+export type LoginPodOutcome = { status: 'entered' | 'retry' | 'closed' }
 export type RegisterPodOutcome = { status: 'entered' | 'login' | 'closed'; email?: string }
 
 const props = defineProps<{
-  /** 登录失败态是否展示「创建知识身份」入口（由注册开关/邀请上下文决定） */
-  canRegister?: boolean
   /** 注册弹窗携带的邀请上下文（?token= 分享链接时展示横幅） */
   invite?: import('@/api/auth').InviteLookup | null
 }>()
 
 const { t } = useI18n()
-
-const emit = defineEmits<{ 'login-failed': [] }>()
 
 // ── 弹窗开关与场景状态 ────────────────────────────────────────────────────
 const sceneOpen = ref(false)
@@ -314,6 +316,8 @@ function finishFlow(result: unknown) {
   const resolve = flowResolve
   flowResolve = null
   runToken++
+  authenticate = undefined
+  challengeRejected.value = false
   sceneOpen.value = false
   registerOpen.value = false
   resolve?.(result)
@@ -374,214 +378,121 @@ const secondaryVisible = ref(false)
 const primaryAction = ref<(() => void) | null>(null)
 const secondaryAction = ref<(() => void) | null>(null)
 
-// ── 登录核验流程 ─────────────────────────────────────────────────────────
-async function runLogin(options: {
-  account: string
-  /** 执行真实登录请求；resolve {ok:false} 或抛错都视为失败 */
-  run: () => Promise<PodRunResult>
-}): Promise<LoginPodOutcome> {
+// ── 登录验证码 ──────────────────────────────────────────────────────────────
+const codeInputs = ref<(HTMLInputElement | null)[]>([])
+const codeValues = ref(['', '', '', ''])
+const challenge = ref<Awaited<ReturnType<typeof getLoginChallenge>>>()
+const codeLoading = ref(false)
+const codeBusy = ref(false)
+const challengeError = ref('')
+const challengeRejected = ref(false)
+const filledCount = computed(() => codeValues.value.filter(Boolean).length)
+let authenticate: ((id: string, answer: string) => Promise<PodRunResult>) | undefined
+
+function setCodeInput(element: unknown, index: number) {
+  codeInputs.value[index] = element as HTMLInputElement | null
+}
+
+function selectCodeInput(event: FocusEvent) {
+  (event.target as HTMLInputElement).select()
+}
+
+function runLogin(options: { run: (id: string, answer: string) => Promise<PodRunResult> }): Promise<LoginPodOutcome> {
   const promise = new Promise<LoginPodOutcome>(resolve => { flowResolve = resolve })
-  const token = beginFlow()
+  beginFlow()
+  authenticate = options.run
   mode.value = 'login'
-  failedStep.value = -1
-  sceneState.value = 'checking'
+  sceneState.value = 'challenge'
   avatarKind.value = 'user'
-  eyebrow.value = t('identityPod.loginEyebrow')
-  visualLabel.value = t('identityPod.visualLabelLink')
+  eyebrow.value = t('identityPod.sceneTag')
+  visualLabel.value = t('identityPod.visualLabelKey')
   visualSubtitle.value = t('identityPod.visualSubtitleLink')
-  sceneTitle.value = t('identityPod.loginTitle')
-  progress(0, 8)
-  setStatus(t('identityPod.loginDescStart'))
-  primaryAction.value = null
-  secondaryAction.value = null
-  secondaryVisible.value = false
+  sceneTitle.value = t('identityPod.challengeTitle')
+  setStatus(t('identityPod.challengeDesc'))
   sceneOpen.value = true
-  await nextTick()
-  sceneTitleRef.value?.focus()
-
-  const runPromise = options.run().catch((error: unknown) => ({
-    ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
-  }))
-  if (!await wait(1000)) return promise
-  progress(1, 42)
-  setStatus(t('identityPod.loginDescVerify'))
-  const result = await runPromise
-  await wait(600)
-  if (stale()) return promise
-
-  if (!result.ok) {
-    showLoginFailure(result.message)
-    return promise
-  }
-  openChallenge()
+  void nextTick(() => sceneTitleRef.value?.focus())
+  void loadChallenge()
   return promise
 }
 
-function showLoginFailure(message?: string) {
-  sceneState.value = 'error'
-  failedStep.value = 1
-  avatarKind.value = 'bang'
-  eyebrow.value = t('identityPod.failEyebrow')
-  sceneTitle.value = t('identityPod.failTitle')
-  visualLabel.value = t('identityPod.visualLabelTryAgain')
-  setStatus(message?.trim() ? message : t('identityPod.failDesc'))
-  primaryLabel.value = t('identityPod.failRetry')
-  primaryAction.value = () => finishFlow({ status: 'retry' })
-  secondaryVisible.value = !!props.canRegister
-  secondaryLabel.value = t('identityPod.failRegister')
-  secondaryAction.value = () => finishFlow({ status: 'register' })
-  emit('login-failed')
-}
-
-// ── 验证码环节：面板显示验证码，用户输入 4 位后自动校验 ───────────────────
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-const codeDigits = ref<string[]>([])
-const codeInputValues = ref<string[]>(['', '', '', ''])
-const codeInputs = ref<(HTMLInputElement | null)[]>([])
-const codeShake = ref(false)
-const codeBusy = ref(false)
-const challengeMessage = ref('')
-
-function setCodeInput(el: unknown, index: number) {
-  codeInputs.value[index] = (el as HTMLInputElement) || null
-}
-
-function focusCodeInput(index: number) {
-  nextTick(() => codeInputs.value[index]?.focus())
-}
-
-function regenerateCode() {
-  const bytes = new Uint8Array(4)
-  crypto.getRandomValues(bytes)
-  codeDigits.value = Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length])
-  codeInputValues.value = ['', '', '', '']
-  codeInputs.value.forEach(el => { if (el) el.value = '' })
-  codeShake.value = false
-  challengeMessage.value = t('identityPod.challengeWaiting')
-  focusCodeInput(0)
-}
-
-function openChallenge() {
-  sceneState.value = 'challenge'
-  eyebrow.value = t('identityPod.challengeEyebrow')
-  sceneTitle.value = t('identityPod.challengeTitle')
-  visualLabel.value = t('identityPod.visualLabelKey')
-  setStatus(t('identityPod.challengeDesc'))
-  regenerateCode()
-}
-
-function filledCount(): number {
-  return codeInputValues.value.filter(Boolean).length
-}
-
-function syncChallengeProgress() {
-  if (challengeVerifiedPending.value) return
-  challengeMessage.value = t('identityPod.challengeProgress', { n: filledCount() })
-}
-
-// 聚焦即全选已有字符：继续输入直接覆盖，杜绝 maxlength 式的静默吞字。
-function onCodeFocus(event: Event) {
-  ;(event.target as HTMLInputElement).select()
+async function loadChallenge(error = '') {
+  const token = activeToken
+  challenge.value = undefined
+  codeValues.value = ['', '', '', '']
+  challengeError.value = error
+  challengeRejected.value = !!error
+  codeLoading.value = true
+  try {
+    const result = await getLoginChallenge()
+    if (runToken !== token) return
+    if (!result.id || !result.image?.startsWith('data:image/png;base64,')) {
+      throw new Error('Invalid verification image')
+    }
+    challenge.value = result
+  } catch {
+    if (runToken === token && !challengeRejected.value) challengeError.value = t('auth.loginErrorRetry')
+  } finally {
+    if (runToken === token) {
+      codeLoading.value = false
+      void nextTick(() => {
+        if (runToken === token && challenge.value) codeInputs.value[0]?.focus()
+      })
+    }
+  }
 }
 
 function onCodeInput(index: number, event: Event) {
-  const el = event.target as HTMLInputElement
-  const evt = event as InputEvent
-  const inputType = evt.inputType || ''
-
-  // 退格/删除：原生编辑已把当前格清空，这里只同步状态并刷新计数
-  if (inputType.startsWith('delete')) {
-    codeInputValues.value[index] = ''
-    el.value = ''
-    syncChallengeProgress()
+  if (codeBusy.value) return
+  const input = event.target as HTMLInputElement
+  const edit = event as InputEvent
+  const raw = edit.inputType?.startsWith('delete') ? '' : edit.data ?? input.value
+  const characters = raw.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 4 - index)
+  if (!characters) {
+    input.value = codeValues.value[index] = ''
     return
   }
-
-  // 判定本次插入的字符：单字符输入用 evt.data（即使框里已有字符，
-  // data 仍是新敲的那个键 → 覆盖语义）；粘贴/自动填充等多字符走整框分发。
-  let raw: string
-  if (evt.data && evt.data.length === 1) raw = evt.data
-  else raw = el.value || ''
-  const chars = raw.replace(/[^0-9a-zA-Z]/g, '').toUpperCase()
-
-  if (!chars) {
-    codeInputValues.value[index] = ''
-    el.value = ''
-    syncChallengeProgress()
-    return
+  if (challengeRejected.value) {
+    challengeRejected.value = false
+    challengeError.value = ''
   }
-
-  if (chars.length === 1) {
-    codeInputValues.value[index] = chars
-    el.value = chars
-    if (index < 3) codeInputs.value[index + 1]?.focus()
-  } else {
-    // 多字符（粘贴/自动填充）：从当前格起依次填充后续格
-    let k = index
-    for (const ch of chars) {
-      if (k > 3) break
-      codeInputValues.value[k] = ch
-      const box = codeInputs.value[k]
-      if (box) box.value = ch
-      k++
-    }
-    codeInputs.value[Math.min(k, 3)]?.focus()
+  for (const [offset, character] of Array.from(characters).entries()) {
+    codeValues.value[index + offset] = character
   }
-
-  syncChallengeProgress()
-  if (filledCount() === 4) submitCode()
+  input.value = characters[0]
+  codeInputs.value[Math.min(index + characters.length, 3)]?.focus()
+  void submitCode()
 }
 
 function onCodeKeyDown(index: number, event: KeyboardEvent) {
-  if (event.key === 'Backspace' && !codeInputValues.value[index] && index > 0) {
-    // 当前格已空：退到上一格，其内容会被全选，可直接覆盖或再退格删除
-    codeInputs.value[index - 1]?.focus()
-  } else if (event.key === 'ArrowLeft' && index > 0) {
+  if (event.key === 'Backspace' && !codeValues.value[index] && index > 0 ||
+      event.key === 'ArrowLeft' && index > 0) {
+    event.preventDefault()
     codeInputs.value[index - 1]?.focus()
   } else if (event.key === 'ArrowRight' && index < 3) {
+    event.preventDefault()
     codeInputs.value[index + 1]?.focus()
   } else if (event.key === 'Enter') {
-    submitCode()
+    event.preventDefault()
+    void submitCode()
   }
 }
-
-const challengeVerifiedPending = ref(false)
 
 async function submitCode() {
-  if (codeBusy.value) return
-  const entered = codeInputValues.value.join('')
-  if (entered.length < 4) return
+  if (!challenge.value || !authenticate || codeBusy.value || filledCount.value !== 4) return
+  const token = activeToken
   codeBusy.value = true
-  if (entered === codeDigits.value.join('')) {
-    challengeVerifiedPending.value = true
-    challengeMessage.value = t('identityPod.challengeVerified')
-    if (await wait(750)) completeConnection()
-    codeBusy.value = false
+  const result = await authenticate(challenge.value.id, codeValues.value.join('')).catch(() => ({ ok: false }))
+  if (runToken !== token) return
+  codeBusy.value = false
+  if (result.ok) {
+    showLoginSuccess()
+    void nextTick(() => sceneTitleRef.value?.focus())
     return
   }
-  codeShake.value = true
-  challengeMessage.value = t('identityPod.challengeWrong')
-  setTimeout(() => { codeShake.value = false }, 500)
-  for (let i = 0; i < 4; i++) {
-    codeInputValues.value[i] = ''
-    const el = codeInputs.value[i]
-    if (el) el.value = ''
-  }
-  focusCodeInput(0)
-  codeBusy.value = false
+  await loadChallenge(t('identityPod.failDesc'))
 }
 
-function cancelChallenge() {
-  finishFlow({ status: 'retry' })
-}
-
-async function completeConnection() {
-  sceneState.value = 'checking'
-  progress(2, 78)
-  sceneTitle.value = t('identityPod.connectTitle')
-  setStatus(t('identityPod.loginDescConnect'))
-  if (!await wait(1100)) return
+function showLoginSuccess() {
   sceneState.value = 'success'
   progress(3, 100)
   avatarKind.value = 'check'
@@ -597,10 +508,8 @@ async function completeConnection() {
 }
 
 function onSceneEsc() {
-  if (codeBusy.value) return
   if (mode.value === 'register') { finishFlow({ status: 'closed' }); return }
-  // 核验中直接关闭视为放弃；其余状态返回登录表单。
-  finishFlow({ status: sceneState.value === 'checking' ? 'closed' : 'retry' })
+  if (!codeBusy.value) finishFlow({ status: sceneState.value === 'success' ? 'retry' : 'closed' })
 }
 
 // ── 注册两步流程 ─────────────────────────────────────────────────────────

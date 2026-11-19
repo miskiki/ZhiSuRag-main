@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/types"
@@ -82,6 +83,25 @@ func reloadKB(t *testing.T, db *gorm.DB, id string) types.KnowledgeBase {
 	var got types.KnowledgeBase
 	require.NoError(t, db.First(&got, "id = ?", id).Error)
 	return got
+}
+
+func TestKnowledgeBaseSelectiveUpdatePreservesNewerAdminSettings(t *testing.T) {
+	db := setupKBTestDB(t)
+	repo := &knowledgeBaseRepository{db: db}
+	original := makeKB(nil)
+	require.NoError(t, db.Create(original).Error)
+	stale := reloadKB(t, db, original.ID)
+	require.NoError(t, db.Model(original).Update("summary_model_id", "new-admin-model").Error)
+	stale.Name = "updated name"
+	stale.ExtractConfig = &types.ExtractConfig{Enabled: true}
+	stale.IndexingStrategy = types.IndexingStrategy{VectorEnabled: true, GraphEnabled: true}
+
+	require.NoError(t, repo.UpdateKnowledgeBase(context.Background(), &stale, "name", "extract_config", "indexing_strategy", "updated_at"))
+	reloaded := reloadKB(t, db, original.ID)
+	require.Equal(t, "updated name", reloaded.Name)
+	require.Equal(t, "new-admin-model", reloaded.SummaryModelID)
+	require.True(t, reloaded.IndexingStrategy.GraphEnabled)
+	require.True(t, reloaded.ExtractConfig.Enabled)
 }
 
 // TestKnowledgeBase_VectorStoreID_Save_Immutable verifies that db.Save(kb)

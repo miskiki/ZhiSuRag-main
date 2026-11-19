@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,38 +18,23 @@ func withOIDCSSRFWhitelist(t *testing.T, raw string) {
 	t.Cleanup(secutils.ResetSSRFWhitelistForTest)
 }
 
-func TestOIDCDiscoveryRejectsInternalDiscoveredEndpoint(t *testing.T) {
-	withOIDCSSRFWhitelist(t, "127.0.0.1")
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(oidcDiscoveryDocument{
-			AuthorizationEndpoint: serverURL(r, "/authorize"),
-			TokenEndpoint:         "http://169.254.169.254/latest/meta-data/",
-		})
-	}))
-	defer server.Close()
-
-	svc := &userService{}
-	cfg := &config.OIDCAuthConfig{DiscoveryURL: server.URL}
-	err := svc.populateOIDCEndpoints(context.Background(), cfg)
+func TestOIDCRejectsInternalTokenEndpoint(t *testing.T) {
+	withOIDCSSRFWhitelist(t, "1.1.1.1")
+	cfg := &config.OIDCAuthConfig{
+		IssuerURL:             "https://idp.example",
+		AuthorizationEndpoint: "https://1.1.1.1/authorize",
+		TokenEndpoint:         "https://169.254.169.254/latest/meta-data/",
+	}
+	err := validateOIDCEndpoints(cfg)
 	if err == nil || !strings.Contains(err.Error(), "OIDC token endpoint failed SSRF validation") {
-		t.Fatalf("populateOIDCEndpoints error = %v, want token SSRF validation failure", err)
+		t.Fatalf("validateOIDCEndpoints error = %v, want token SSRF validation failure", err)
 	}
 }
 
-func TestOIDCTokenExchangeBlocksRedirectToInternalURL(t *testing.T) {
-	withOIDCSSRFWhitelist(t, "127.0.0.1")
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
-	}))
-	defer server.Close()
-
-	svc := &userService{}
-	cfg := &config.OIDCAuthConfig{TokenEndpoint: server.URL, ClientID: "client-id", ClientSecret: "client-secret"}
-	_, err := svc.exchangeOIDCCode(context.Background(), cfg, "code", "https://app.example/callback")
-	if err == nil || !strings.Contains(err.Error(), secutils.ErrSSRFRedirectBlocked.Error()) {
-		t.Fatalf("exchangeOIDCCode error = %v, want redirect SSRF block", err)
+func TestOIDCTokenExchangeRejectsRedirects(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "https://idp.example/redirect", nil)
+	if err := newOIDCHTTPClient().CheckRedirect(req, nil); err != http.ErrUseLastResponse {
+		t.Fatalf("redirect policy = %v, want no redirects", err)
 	}
 }
 
@@ -80,8 +64,4 @@ func TestOIDCErrorsDoNotEchoSecrets(t *testing.T) {
 	if strings.Contains(err.Error(), "bearer-token") {
 		t.Fatalf("fetchOIDCUserInfo error leaked bearer token: %v", err)
 	}
-}
-
-func serverURL(r *http.Request, path string) string {
-	return "http://" + r.Host + path
 }

@@ -60,6 +60,20 @@ func NewOrganizationHandler(
 	}
 }
 
+// LegacyOrganizationOnly prevents tenant-wide mutations on account-scoped spaces.
+func (h *OrganizationHandler) LegacyOrganizationOnly(c *gin.Context) {
+	org, err := h.orgService.GetOrganization(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	if org.AccountScoped {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"message": "请通过按账号管理的空间入口操作"})
+		return
+	}
+	c.Next()
+}
+
 // CreateOrganization creates a new organization
 // @Summary      创建组织
 // @Description  创建新的组织，创建者自动成为管理员
@@ -134,7 +148,7 @@ func (h *OrganizationHandler) GetOrganization(c *gin.Context) {
 	//      is the same surface area returned by GET /organizations/search.
 	// Anything else returns 404 (not 403) so we don't even confirm the
 	// org's existence to non-members of private orgs.
-	if !org.Searchable {
+	if org.AccountScoped || !org.Searchable {
 		if _, err := h.orgService.GetTenantMember(ctx, orgID, tenantID); err != nil {
 			c.Error(apperrors.NewNotFoundError("Organization not found"))
 			return
@@ -1796,7 +1810,9 @@ func (h *OrganizationHandler) toOrgResponseBase(ctx context.Context, org *types.
 	// fall back to the user-id check so we don't show the wrong tenant
 	// as "owner" in those edge cases.
 	isOwner := false
-	if org.OwnerTenantID != 0 {
+	if org.AccountScoped {
+		isOwner = org.OwnerID == currentUserID && org.OwnerTenantID == currentTenantID
+	} else if org.OwnerTenantID != 0 {
 		isOwner = org.OwnerTenantID == currentTenantID
 	} else {
 		isOwner = org.OwnerID == currentUserID
@@ -1808,6 +1824,7 @@ func (h *OrganizationHandler) toOrgResponseBase(ctx context.Context, org *types.
 		Avatar:                 org.Avatar,
 		OwnerID:                org.OwnerID,
 		OwnerTenantID:          org.OwnerTenantID,
+		AccountScoped:          org.AccountScoped,
 		IsOwner:                isOwner,
 		RequireApproval:        org.RequireApproval,
 		Searchable:             org.Searchable,

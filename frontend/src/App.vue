@@ -11,7 +11,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { getCurrentUser, userInfoFromApi } from '@/api/auth'
 import { consumePendingTenantSwitchToast } from '@/utils/tenantSwitch'
 import { useRoleLabel } from '@/composables/useRoleLabel'
-import { notifyLoginSuccess } from '@/utils/loginNotify'
+import { refreshSessionAccess } from '@/utils/request'
 import { renderWorkspaceNotifyContent } from '@/utils/workspaceNotifyContent'
 
 // TDesign locale configs
@@ -21,7 +21,7 @@ import koKRConfig from 'tdesign-vue-next/esm/locale/ko_KR'
 import ruRUConfig from 'tdesign-vue-next/esm/locale/ru_RU'
 
 const { locale, t, tm } = useI18n()
-const { formatRole, roleIcon } = useRoleLabel()
+const { roleIcon } = useRoleLabel()
 const router = useRouter()
 const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
@@ -34,14 +34,6 @@ const tdLocaleMap: Record<string, object> = {
 }
 
 const tdGlobalConfig = computed(() => tdLocaleMap[locale.value] || enUSConfig)
-
-const decodeOIDCResult = (encoded: string) => {
-  const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4)
-  const binary = window.atob(padded)
-  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
-  return JSON.parse(new TextDecoder().decode(bytes))
-}
 
 const clearOIDCCallbackState = (path = '/') => {
   window.history.replaceState({}, document.title, path)
@@ -94,16 +86,9 @@ const syncOIDCUserContext = async () => {
   }
 }
 
-const persistOIDCLoginResponse = async (response: any) => {
-  if (!response.token) {
-    throw new Error(response.message || 'OIDC login failed')
-  }
-
-  authStore.setToken(response.token)
-  if (response.refresh_token) {
-    authStore.setRefreshToken(response.refresh_token)
-  }
-
+const completeOIDCLogin = async () => {
+  authStore.logout()
+  await refreshSessionAccess()
   await syncOIDCUserContext()
 
   // OIDC 跳转前暂存的邀请 token：拿到会话后兑换并进入对应空间。
@@ -130,9 +115,8 @@ const handleGlobalOIDCCallback = async () => {
   const params = new URLSearchParams(hash)
   const oidcError = params.get('oidc_error')
   const oidcErrorDescription = params.get('oidc_error_description')
-  const oidcResult = params.get('oidc_result')
-
-  if (!oidcError && !oidcResult) return
+  const complete = params.get('oidc_complete') === '1'
+  if (!oidcError && !complete) return
 
   if (oidcError) {
     clearOIDCCallbackState('/login')
@@ -142,24 +126,8 @@ const handleGlobalOIDCCallback = async () => {
   }
 
   try {
-    if (!oidcResult) {
-      clearOIDCCallbackState('/login')
-      await router.replace('/login')
-      MessagePlugin.error('OIDC login failed')
-      return
-    }
-
-    const response = decodeOIDCResult(oidcResult)
-    if (response.success) {
-      clearOIDCCallbackState('/')
-      await persistOIDCLoginResponse(response)
-      notifyLoginSuccess(response, t, tm, formatRole, roleIcon)
-      return
-    }
-
-    clearOIDCCallbackState('/login')
-    await router.replace('/login')
-    MessagePlugin.error(response.message || 'OIDC login failed')
+    clearOIDCCallbackState('/')
+    await completeOIDCLogin()
   } catch (error: any) {
     console.error('Global OIDC callback handling failed:', error)
     authStore.logout()

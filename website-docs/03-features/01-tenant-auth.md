@@ -237,7 +237,8 @@ func (c *AuthConfig) IsInviteOnly() bool {
 ### 2.2 密码注册 / 登录
 
 - `POST /auth/register`：`{username(2-50), email, password}`；按 `DefaultTenantMode` 决定是否自动创建个人租户（`TenantProvisioningCreatePersonal` / `TenantProvisioningTenantless`）。
-- `POST /auth/login`：`{email, password}`，返回 `LoginResponse{user, active_tenant, memberships[], token, refresh_token}`；激活租户按 `Preferences.LastActiveTenantID` 恢复。
+- `GET /auth/login/challenge` 获取图形验证码。
+- `POST /auth/login`：`{email, password, challenge_id, challenge_answer}`，返回 `LoginResponse{user, active_tenant, memberships[], token, refresh_token}`；激活租户按 `Preferences.LastActiveTenantID` 恢复。
 - 密码要求分三处，**强度并不一致**，集成时要按最严的来：
   - **注册页（前端表单）**：8–32 字符，且至少含 1 个字母 + 1 个数字；
   - **`POST /auth/register`（后端）**：只有 binding 的 `min=6`——`Register()` **不调用** `ValidatePasswordPolicy`，所以直接打接口能设出 6 位纯数字密码；

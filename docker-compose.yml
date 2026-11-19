@@ -5,6 +5,8 @@ services:
     # Requires frontend/dist — run ./scripts/build_frontend_dist.sh before --build
     build:
       context: ./frontend
+      args:
+        - VITE_ENTERPRISE_ENABLED=${ZHISHU_ENTERPRISE_ENABLED:-false}
     container_name: ZhiShu-frontend
     ports:
       - "${FRONTEND_PORT:-80}:80"
@@ -96,8 +98,8 @@ services:
       # 默认信任 loopback + 私网段（容器网络内 nginx 已覆盖）
       # - ZHISHU_TRUSTED_PROXIES=${ZHISHU_TRUSTED_PROXIES:-}
       # Word 母版和 PDF 渲染器。可以将部署环境提供的字体只读挂载到 /fonts。
-      - REPORT_WORK_DIR=${REPORT_WORK_DIR:-/data/report-tasks}
       - REPORT_REFERENCE_DIR=${REPORT_REFERENCE_DIR:-/app/config/analysis_report_templates}
+      - REPORT_WORK_DIR=${REPORT_WORK_DIR:-/data/report-tasks}
       - REPORT_PDF_CONVERTER=${REPORT_PDF_CONVERTER:-/usr/bin/soffice}
       # 启动时自动执行数据库迁移；设为 false 禁用，默认启用
       - AUTO_MIGRATE=${AUTO_MIGRATE:-true}
@@ -120,6 +122,8 @@ services:
       # 认证 / 空间 / RBAC / 审计
       # 禁止新用户注册（生产建议 true）
       - DISABLE_REGISTRATION=${DISABLE_REGISTRATION:-false}
+      - ZHISHU_ENTERPRISE_ENABLED=${ZHISHU_ENTERPRISE_ENABLED:-false}
+      - ZHISHU_ENTERPRISE_NAME=${ZHISHU_ENTERPRISE_NAME:-}
       # 公开注册后的默认空间策略：create_personal（默认，自动创建个人空间）/ tenantless
       - ZHISHU_AUTH_DEFAULT_TENANT_MODE=${ZHISHU_AUTH_DEFAULT_TENANT_MODE:-create_personal}
       # 是否允许普通用户登录后主动创建空间（默认 true；false 仅能邀请加入，超管不受影响）
@@ -276,6 +280,7 @@ services:
       - REDIS_USERNAME=${REDIS_USERNAME:-}
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_DB=${REDIS_DB:-}
+      - ZHISHU_KB_DEFAULT_TEMPLATES=${ZHISHU_KB_DEFAULT_TEMPLATES:-}
       - REDIS_PREFIX=${REDIS_PREFIX:-}
       # Redis TLS（托管 Redis 加密传输；REDIS_USE_TLS=true 时生效，详见 .env.example）
       - REDIS_TLS_SERVER_NAME=${REDIS_TLS_SERVER_NAME:-}

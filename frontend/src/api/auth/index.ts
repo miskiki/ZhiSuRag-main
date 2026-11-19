@@ -5,6 +5,8 @@ const t = (key: string) => i18n.global.t(key)
 
 // 用户登录接口
 export interface LoginRequest {
+  challenge_id: string
+  challenge_answer: string
   email: string
   password: string
 }
@@ -204,6 +206,10 @@ export interface ModelInfo {
   updated_at: string
 }
 
+export function getLoginChallenge(): Promise<{ id: string; image: string }> {
+  return get('/api/v1/auth/login/challenge')
+}
+
 /**
  * 用户登录
  */
@@ -372,7 +378,7 @@ export async function getCurrentTenant(): Promise<{ success: boolean; data?: Ten
 /**
  * 刷新Token
  */
-export async function refreshToken(refreshToken: string): Promise<{ success: boolean; data?: { token: string; refreshToken: string }; message?: string }> {
+export async function refreshToken(refreshToken?: string): Promise<{ success: boolean; data?: { token: string; refreshToken?: string }; message?: string; status?: number }> {
   try {
     const response: any = await post('/api/v1/auth/refresh', { refreshToken })
     if (response && response.success) {
@@ -395,6 +401,7 @@ export async function refreshToken(refreshToken: string): Promise<{ success: boo
   } catch (error: any) {
     return {
       success: false,
+      status: error.status,
       message: error.message || t('error.auth.refreshTokenFailed')
     }
   }

@@ -196,6 +196,19 @@
                   <div v-if="currentSection === 'members'" class="section">
                     <TenantMembers />
                   </div>
+                  <div v-if="currentSection === 'workspace-access-preview' && canSeeSection(currentSection)" class="section">
+                    <EnterpriseWorkspaceAccess
+                      :key="authStore.currentTenantId"
+                      :workspace-id="Number(authStore.currentTenantId)"
+                    />
+                  </div>
+
+                  <div v-if="['organization-structure', 'organization-people'].includes(currentSection) && enterpriseEnabled" class="section">
+                    <OrganizationPeople :key="currentSection" :structure="currentSection === 'organization-structure'" />
+                  </div>
+                  <div v-if="currentSection === 'organization-audit' && enterpriseEnabled" class="section">
+                    <OrganizationHistory />
+                  </div>
 
                   <!-- 发布集成 -->
                   <div v-if="isIntegrationSection(currentSection)" class="section">
@@ -217,6 +230,7 @@
 </template>
 
 <script setup lang="ts">
+import { enterpriseEnabled } from '@/config/enterprise'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQueryRaw } from 'vue-router'
@@ -241,6 +255,9 @@ import StorageEngineSettings from './StorageBackendSettings.vue'
 import SandboxSettings from './SandboxSettings.vue'
 import WeKnoraCloudSettings from './WeKnoraCloudSettings.vue'
 import TenantMembers from './TenantMembers.vue'
+import EnterpriseWorkspaceAccess from './EnterpriseWorkspaceAccess.vue'
+import OrganizationPeople from './OrganizationPeople.vue'
+import OrganizationHistory from './OrganizationHistory.vue'
 import SystemSettings from '@/views/system/SystemSettings.vue'
 import RuntimeQueues from '@/views/system/RuntimeQueues.vue'
 import PlatformAPIKeys from '@/views/system/PlatformAPIKeys.vue'
@@ -279,7 +296,6 @@ const { t } = useI18n()
 const currentSection = ref<string>('general')
 const currentSubSection = ref<string>('')
 const expandedMenus = ref<string[]>([])
-
 // 模型管理是平台级配置。普通用户被告知“联系本空间管理员”仍会被再次拒绝
 // （空间管理员也没有模型管理权限），所以这里直接指向系统管理员。
 const roleDeniedDesc = computed(() =>
@@ -365,6 +381,8 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 ])
 
 const canSeeSection = (key: string): boolean => {
+  if (key === 'organization-structure' || key === 'organization-people' || key === 'organization-audit') return enterpriseEnabled
+  if (key === 'workspace-access-preview') return enterpriseEnabled && authStore.isSystemAdmin && !!authStore.currentTenantId
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
   if (key === 'memory') return authStore.isSystemAdmin
   // Personal account sections do not depend on workspace membership. Keeping
@@ -428,12 +446,17 @@ const navItems = computed(() => {
     { key: 'sessions', icon: 'laptop', label: t('sessionSettings.title') },
     { key: 'tenant', icon: 'user-circle', label: t('settings.tenantInfo') },
     { key: 'members', icon: 'usergroup', label: t('tenantMember.title') },
+    { key: 'workspace-access-preview', icon: 'secured', label: '授权预览' },
+    { key: 'organization-structure', icon: 'tree-list', label: '组织管理' },
+    { key: 'organization-people', icon: 'usergroup', label: '成员协作' },
+    { key: 'organization-audit', icon: 'history', label: '变更记录' },
     ...integrationItems,
   ]
   // currentTenantRole 为空表示「membership 还没加载 / 用户还没有空间」。
   // 此时只保留账户级入口；空间信息、成员、配置类、版本信息一律不渲染。
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
-    return all.filter((it) => SETTINGS_ACCOUNT_SECTIONS.has(it.key) && isSectionSupported(it.key))
+    return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) ||
+      (['organization-people', 'organization-structure', 'organization-audit'].includes(it.key) && canSeeSection(it.key))) && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))
 })
@@ -452,9 +475,14 @@ const navGroups = computed<NavGroup[]>(() => {
       items: pickItems(['general', 'userprofile', 'mymemory', 'sessions']),
     },
     {
+      key: 'organization',
+      label: '组织与协作',
+      items: pickItems(['organization-structure', 'organization-people', 'organization-audit']),
+    },
+    {
       key: 'workspace',
       label: t('settings.navGroups.workspace'),
-      items: pickItems(['tenant', 'members', 'chathistory', 'memory']),
+      items: pickItems(['tenant', 'members', 'workspace-access-preview', 'chathistory', 'memory']),
     },
     {
       key: 'models_runtime',

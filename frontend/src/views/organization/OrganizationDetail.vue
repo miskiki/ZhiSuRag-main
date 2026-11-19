@@ -32,7 +32,10 @@
                 :limit="org.member_limit || 0" />
             </div>
           </div>
-          <div v-if="canManage" class="org-detail-hero__actions">
+          <div v-if="org.account_scoped && org.my_role === 'admin'" class="org-detail-hero__actions">
+            <t-button size="small" @click="accountSpacesOpen = true">管理成员与申请</t-button>
+          </div>
+          <div v-else-if="canManage && !org.account_scoped" class="org-detail-hero__actions">
             <t-button variant="outline" size="small" @click="openInvite">
               <template #icon><t-icon name="user-add" size="14px" /></template>
               {{ $t('organization.spaceDetail.invite') }}
@@ -156,6 +159,8 @@
       </template>
     </div>
 
+    <AccountSpaceDialog v-if="org?.account_scoped && accountSpacesOpen" :open="accountSpacesOpen" :space-id="orgId"
+      @close="accountSpacesOpen = false" @changed="load" />
     <OrganizationSettingsModal :visible="settingsVisible" :org-id="orgId" :mode="'edit'"
       :initial-section="settingsSection" @update:visible="settingsVisible = $event" @saved="load" />
 
@@ -180,6 +185,7 @@ import OrgMemberStack from './components/OrgMemberStack.vue'
 import OrgMemberAvatar from './components/OrgMemberAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
+import AccountSpaceDialog from './components/AccountSpaceDialog.vue'
 import { useMenuStore } from '@/stores/menu'
 import { createSessions } from '@/api/chat/index'
 import {
@@ -209,6 +215,7 @@ const loading = ref(true)
 const error = ref('')
 const activeTab = ref<'kb' | 'agent' | 'member'>('kb')
 const settingsVisible = ref(false)
+const accountSpacesOpen = ref(false)
 const settingsSection = ref('basic')
 const inviteVisible = ref(false)
 const sharesVisible = ref(false)

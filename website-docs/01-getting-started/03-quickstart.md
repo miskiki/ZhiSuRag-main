@@ -102,9 +102,14 @@ BASE=http://localhost:8080/api/v1
 curl -s -X POST $BASE/auth/register -H "Content-Type: application/json" \
   -d '{"username":"admin","email":"admin@example.com","password":"pass123456"}'
 
-# 2) 登录，取 JWT
-TOKEN=$(curl -s -X POST $BASE/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"pass123456"}' | jq -r '.token')
+# 2) 获取验证码，打开 login-code.png 并输入字母和数字，然后登录取 JWT
+CHALLENGE=$(curl -fsS "$BASE/auth/login/challenge")
+CHALLENGE_ID=$(jq -r '.id' <<< "$CHALLENGE")
+jq -r '.image | split(",")[1]' <<< "$CHALLENGE" | base64 -d > login-code.png
+read -r -p "Verification code: " ANSWER
+TOKEN=$(curl -fsS -X POST "$BASE/auth/login" -H "Content-Type: application/json" \
+  -d "$(jq -n --arg id "$CHALLENGE_ID" --arg answer "$ANSWER" \
+    '{email:"admin@example.com",password:"pass123456",challenge_id:$id,challenge_answer:$answer}')" | jq -r '.token')
 AUTH="Authorization: Bearer $TOKEN"
 
 # 3) 创建知识库

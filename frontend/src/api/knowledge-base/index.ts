@@ -140,6 +140,7 @@ export function getKnowledgeBaseById(id: string, options?: { agent_id?: string; 
 export function updateKnowledgeBase(id: string, data: {
   name: string;
   description?: string;
+  graph_config?: Record<string, unknown>;
   config?: {
     chunking_config?: any;
     image_processing_config?: any;

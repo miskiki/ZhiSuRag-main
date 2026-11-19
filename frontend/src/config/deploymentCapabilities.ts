@@ -31,6 +31,7 @@ export function isDeploymentCapabilitySupported(
   options?: { liteMode?: boolean; edition?: string },
 ): boolean {
   if (!key) return true
+  if (capabilities[key]?.supported === true) return true
   if (key === 'organizations') {
     const isLite =
       options?.liteMode === true ||

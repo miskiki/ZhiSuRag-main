@@ -1,8 +1,9 @@
 package body
 
 import (
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestLegacyExtractsFormalBodyOnly(t *testing.T) {
@@ -20,4 +21,13 @@ func TestLegacyDoesNotMistakeQuestionsOrCodeForReport(t *testing.T) {
 	}
 	require.Nil(t, ExtractLegacy("生成就业分析报告", "```markdown\n# 就业分析报告\n```\n\n还需要材料"))
 	require.Nil(t, ExtractLegacy("生成就业分析报告", "请提供地区和时间范围。"))
+}
+
+func TestLegacyRecoversEffectivenessReportWithBoldTitle(t *testing.T) {
+	answer := "根据所选资料，报告如下：\n\n**项目成效报告**\n\n## 主要成效\n\n项目完成了三个阶段的工作。"
+	snapshot := ExtractLegacy("根据所选文件，给我一份关于本年度重点帮扶项目总体进展和落实情况的成效报告", answer)
+	require.NotNil(t, snapshot)
+	require.Equal(t, "项目成效报告", snapshot.Title)
+	require.Regexp(t, `^# \*\*项目成效报告\*\*`, snapshot.BodyMarkdown)
+	require.Nil(t, ExtractLegacy("请给我一份项目成效报告", "**项目成效报告**\n\n如果您需要，请提供地区和时间范围。"))
 }

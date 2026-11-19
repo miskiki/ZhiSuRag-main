@@ -23,6 +23,7 @@ export interface Organization {
    * owner_id for display only.
    */
   owner_tenant_id: number
+  account_scoped?: boolean
   invite_code?: string
   invite_code_expires_at?: string | null
   invite_code_validity_days?: number

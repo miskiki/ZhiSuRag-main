@@ -2,8 +2,12 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -227,7 +231,26 @@ func runLogin(ctx context.Context, opts *LoginOptions, fopts *cmdutil.FormatOpti
 		}
 	}
 
-	resp, err := svc.Login(ctx, sdk.LoginRequest{Email: opts.Email, Password: opts.Password})
+	request := sdk.LoginRequest{Email: opts.Email, Password: opts.Password}
+	if provider, ok := svc.(interface {
+		GetLoginChallenge(context.Context) (*sdk.LoginChallenge, error)
+	}); ok {
+		challenge, err := provider.GetLoginChallenge(ctx)
+		var apiErr *sdk.APIError
+		switch {
+		case err == nil:
+			answer, err := promptLoginChallenge(f, challenge)
+			if err != nil {
+				return err
+			}
+			request.ChallengeID, request.ChallengeAnswer = challenge.ID, answer
+		case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound:
+			// Older servers have no challenge endpoint.
+		default:
+			return cmdutil.WrapHTTP(err, "get login verification image")
+		}
+	}
+	resp, err := svc.Login(ctx, request)
 	if err != nil {
 		// Transport errors (connection refused, DNS failure) must not be
 		// surfaced as auth.bad_credential — credentials may be fine but the
@@ -242,6 +265,31 @@ func runLogin(ctx context.Context, opts *LoginOptions, fopts *cmdutil.FormatOpti
 	}
 
 	return persistJWT(opts, fopts, f, resp)
+}
+
+func promptLoginChallenge(f *cmdutil.Factory, challenge *sdk.LoginChallenge) (string, error) {
+	const prefix = "data:image/png;base64,"
+	if challenge.ID == "" || !strings.HasPrefix(challenge.Image, prefix) {
+		return "", cmdutil.NewError(cmdutil.CodeAuthBadCredential, "invalid login verification image")
+	}
+	png, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(challenge.Image, prefix))
+	if err != nil {
+		return "", cmdutil.Wrapf(cmdutil.CodeAuthBadCredential, err, "decode login verification image")
+	}
+	file, err := os.CreateTemp("", "weknora-login-*.png")
+	if err != nil {
+		return "", cmdutil.Wrapf(cmdutil.CodeLocalFileIO, err, "create temporary verification image")
+	}
+	defer os.Remove(file.Name())
+	_, writeErr := file.Write(png)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return "", cmdutil.Wrapf(cmdutil.CodeLocalFileIO, err, "save verification image")
+	}
+	answer, err := f.Prompter().Input("Open "+file.Name()+" and enter the four letters and numbers", "")
+	if err != nil {
+		return "", cmdutil.Wrapf(cmdutil.CodeInputMissingFlag, err, "verification code prompt")
+	}
+	return strings.TrimSpace(answer), nil
 }
 
 // persistAPIKey saves the --with-token API key and writes the profile.

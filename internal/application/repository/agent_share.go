@@ -175,9 +175,8 @@ func (r *agentShareRepository) ListSharedAgentsForTenant(ctx context.Context, te
 		Joins("JOIN custom_agents ON custom_agents.id = agent_shares.agent_id AND custom_agents.tenant_id = agent_shares.source_tenant_id AND custom_agents.deleted_at IS NULL").
 		Preload("Agent").
 		Preload("Organization").
-		Joins("JOIN organization_tenant_members otm ON otm.organization_id = agent_shares.organization_id").
 		Joins("JOIN organizations ON organizations.id = agent_shares.organization_id AND organizations.deleted_at IS NULL").
-		Where("otm.tenant_id = ?", tenantID).
+		Where("agent_shares.organization_id IN (?)", organizationsForCaller(ctx, r.db, tenantID)).
 		Where("agent_shares.deleted_at IS NULL").
 		Order("agent_shares.created_at DESC").
 		Find(&shares).Error
@@ -193,9 +192,8 @@ func (r *agentShareRepository) ListSharedAgentsForTenant(ctx context.Context, te
 func (r *agentShareRepository) GetShareByAgentIDForTenant(ctx context.Context, tenantID uint64, agentID string, excludeTenantID uint64) (*types.AgentShare, error) {
 	var share types.AgentShare
 	tx := r.db.WithContext(ctx).
-		Joins("JOIN organization_tenant_members otm ON otm.organization_id = agent_shares.organization_id").
 		Where("agent_shares.agent_id = ?", agentID).
-		Where("otm.tenant_id = ?", tenantID).
+		Where("agent_shares.organization_id IN (?)", organizationsForCaller(ctx, r.db, tenantID)).
 		Where("agent_shares.source_tenant_id != ?", excludeTenantID).
 		Where("agent_shares.deleted_at IS NULL").
 		Order("agent_shares.id").
@@ -221,12 +219,11 @@ func (r *agentShareRepository) GetShareByAgentIDAndSourceForTenant(
 ) (*types.AgentShare, error) {
 	var share types.AgentShare
 	tx := r.db.WithContext(ctx).
-		Joins("JOIN organization_tenant_members otm ON otm.organization_id = agent_shares.organization_id").
 		Joins("JOIN organizations ON organizations.id = agent_shares.organization_id AND organizations.deleted_at IS NULL").
 		Joins("JOIN custom_agents ON custom_agents.id = agent_shares.agent_id AND custom_agents.tenant_id = agent_shares.source_tenant_id AND custom_agents.deleted_at IS NULL").
 		Where("agent_shares.agent_id = ?", agentID).
 		Where("agent_shares.source_tenant_id = ?", sourceTenantID).
-		Where("otm.tenant_id = ?", tenantID).
+		Where("agent_shares.organization_id IN (?)", organizationsForCaller(ctx, r.db, tenantID)).
 		Where("agent_shares.deleted_at IS NULL").
 		Order("agent_shares.id").
 		Limit(1).

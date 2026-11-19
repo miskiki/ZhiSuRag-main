@@ -150,6 +150,9 @@ type KnowledgeBase struct {
 
 // KnowledgeBaseConfig represents the knowledge base configuration
 type KnowledgeBaseConfig struct {
+	// GraphOnly applies the separately editable graph configuration without
+	// touching administrator-managed processing settings.
+	GraphOnly *ExtractConfig `yaml:"-" json:"-"`
 	// Chunking configuration
 	ChunkingConfig ChunkingConfig `yaml:"chunking_config"         json:"chunking_config"`
 	// Image processing configuration

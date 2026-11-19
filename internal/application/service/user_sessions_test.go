@@ -17,9 +17,14 @@ type sessionTokenStub struct {
 	tokens map[string]*types.AuthToken // keyed by token value
 }
 
-func (s *sessionTokenStub) CreateToken(_ context.Context, token *types.AuthToken) error {
-	cp := *token
-	s.tokens[cp.Token] = &cp
+func (s *sessionTokenStub) SaveTokenPair(_ context.Context, access, refresh *types.AuthToken, previousRefreshID string) error {
+	for _, token := range s.tokens {
+		if token.ID == previousRefreshID && previousRefreshID != "" {
+			token.IsRevoked = true
+		}
+	}
+	s.tokens[access.Token] = access
+	s.tokens[refresh.Token] = refresh
 	return nil
 }
 func (s *sessionTokenStub) GetTokenByValue(_ context.Context, tokenValue string) (*types.AuthToken, error) {

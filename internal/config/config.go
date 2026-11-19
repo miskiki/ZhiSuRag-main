@@ -342,6 +342,7 @@ type OIDCUserInfoMapping struct {
 }
 
 type OIDCAuthConfig struct {
+	RequiredACR           string               `yaml:"required_acr" json:"required_acr"`
 	Enable                bool                 `yaml:"enable"                 json:"enable"`
 	IssuerURL             string               `yaml:"issuer_url"             json:"issuer_url"`
 	DiscoveryURL          string               `yaml:"discovery_url"          json:"discovery_url"`
@@ -729,6 +730,10 @@ func applyOIDCEnvOverrides(cfg *Config) {
 	if value := strings.TrimSpace(os.Getenv("OIDC_AUTH_ENABLE")); value != "" {
 		cfg.OIDCAuth.Enable = strings.EqualFold(value, "true")
 	}
+	if value := strings.TrimSpace(os.Getenv("OIDC_AUTH_REQUIRED_ACR")); value != "" {
+		cfg.OIDCAuth.RequiredACR = value
+	}
+
 	if value := strings.TrimSpace(os.Getenv("OIDC_AUTH_ISSUER_URL")); value != "" {
 		cfg.OIDCAuth.IssuerURL = value
 	}

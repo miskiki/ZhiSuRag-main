@@ -20,7 +20,7 @@
             </div>
           </template>
           <template v-else>
-            <div class="user-name">{{ userName }}</div>
+            <div class="user-name">{{ userName }} <t-tag v-if="enterpriseIdentity[0]" size="small" variant="light" :title="enterpriseIdentity.map(label => label.text).join(' · ')">{{ enterpriseIdentity[0].text }}</t-tag></div>
             <div class="user-email">{{ userEmail }}</div>
           </template>
         </div>
@@ -50,6 +50,9 @@
               </t-tooltip>
             </div>
             <span v-if="userEmail" class="dropdown-user-email">{{ userEmail }}</span>
+            <t-space v-if="enterpriseIdentity.length" break-line size="small">
+              <t-tag v-for="label in enterpriseIdentity" :key="label.kind + label.group_id" size="small" variant="light">{{ label.text }}</t-tag>
+            </t-space>
           </div>
         </div>
 
@@ -112,13 +115,11 @@
           <span>{{ $t('general.helpAndDocs') }}</span>
         </div>
 
-        <template v-if="!authStore.isLiteMode">
-          <div class="menu-divider"></div>
-          <div class="menu-item danger" @click="handleLogout">
-            <t-icon name="logout" class="menu-icon" />
-            <span>{{ $t('auth.logout') }}</span>
-          </div>
-        </template>
+        <div class="menu-divider"></div>
+        <div class="menu-item danger" @click="handleLogout">
+          <t-icon name="logout" class="menu-icon" />
+          <span>{{ $t('auth.logout') }}</span>
+        </div>
       </div>
     </Transition>
 
@@ -127,12 +128,14 @@
 </template>
 
 <script setup lang="ts">
+import { enterpriseEnabled } from '@/config/enterprise'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUIStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { getCurrentUser, logout as logoutApi, userInfoFromApi } from '@/api/auth'
+import { get } from '@/utils/request'
 import { useI18n } from 'vue-i18n'
 import CreateTenantDialog from '@/components/CreateTenantDialog.vue'
 import ProductDocsModal from '@/components/ProductDocsModal.vue'
@@ -152,6 +155,14 @@ const { t } = useI18n()
 const router = useRouter()
 const uiStore = useUIStore()
 const authStore = useAuthStore()
+const enterpriseIdentity = ref<Array<{ text: string; kind: string; group_id?: string }>>([])
+async function refreshEnterpriseIdentity() {
+  if (!enterpriseEnabled) return
+  try {
+    const result = await get<{ labels: typeof enterpriseIdentity.value }>('/api/v1/enterprise/organization/me')
+    enterpriseIdentity.value = result.labels
+  } catch { enterpriseIdentity.value = [] }
+}
 const { formatRole, roleIcon } = useRoleLabel()
 const { homeTenantId, isHomeTenantActive, isHomeTenant } = useHomeTenant()
 
@@ -220,6 +231,7 @@ const userInitial = computed(() => {
 // 切换菜单显示
 const toggleMenu = () => {
   menuVisible.value = !menuVisible.value
+  if (menuVisible.value) void refreshEnterpriseIdentity()
 }
 
 // 快捷导航到设置的特定部分
@@ -514,6 +526,7 @@ const handleClickOutside = (e: MouseEvent) => {
 }
 
 onMounted(() => {
+  void refreshEnterpriseIdentity()
   document.addEventListener('click', handleClickOutside)
   loadUserInfo()
 })

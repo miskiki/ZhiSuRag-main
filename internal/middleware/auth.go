@@ -34,10 +34,11 @@ var (
 
 // 无需认证的API列表
 var noAuthAPI = map[string][]string{
-	"/health":                 {"GET"},
-	"/api/v1/auth/register":   {"POST"},
-	"/api/v1/auth/login":      {"POST"},
-	"/api/v1/auth/auto-setup": {"POST"},
+	"/health":                      {"GET"},
+	"/api/v1/auth/register":        {"POST"},
+	"/api/v1/auth/login":           {"POST"},
+	"/api/v1/auth/login/challenge": {"GET"},
+	"/api/v1/auth/auto-setup":      {"POST"},
 	// Share-link surfaces accept a plaintext invite token from anonymous
 	// callers (an invitee who hasn't registered yet). They are registered
 	// as public routes in RegisterAuthRoutes and rate-limited by IP, so the
@@ -102,6 +103,22 @@ func isTenantOptionalAPI(path, method string) bool {
 	default:
 		return false
 	}
+}
+
+// Organization endpoints authorize against the company directory. Workspace
+// selection and membership have no bearing on these operations.
+func isOrganizationIdentityRoute(route, method string) bool {
+	switch route {
+	case "/api/v1/enterprise/organization/me",
+		"/api/v1/enterprise/organization/overview",
+		"/api/v1/enterprise/organization/audit",
+		"/api/v1/enterprise/organization/people",
+		"/api/v1/enterprise/organization/groups/:kind/:id/members":
+		return method == http.MethodGet
+	case "/api/v1/enterprise/organization/changes":
+		return method == http.MethodPost
+	}
+	return false
 }
 
 func attachTenantlessUserContext(c *gin.Context, user *types.User) {
@@ -202,6 +219,10 @@ func authenticateJWTUser(
 	user *types.User,
 	jwtTenantID uint64,
 ) bool {
+	if isOrganizationIdentityRoute(c.FullPath(), c.Request.Method) {
+		attachTenantlessUserContext(c, user)
+		return true
+	}
 	ctx := c.Request.Context()
 
 	targetTenantID, tenant, crossTenantSwitch, ok := resolveTargetTenant(c, tenantService, memberService, cfg, user, jwtTenantID)

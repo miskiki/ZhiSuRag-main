@@ -383,3 +383,28 @@ func TestEmbedStopSessionMissingMessageID(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
 	}
 }
+
+func TestRequireEmbedFileSessionRejectsAnotherVisitorSignature(t *testing.T) {
+	ch := testEmbedChannel()
+	const otherSession = "other-embed-session"
+	h := &EmbedChannelHandler{sessionService: &stubSessionServiceForEmbed{
+		sessions: map[string]*types.Session{
+			testEmbedSessionID: validEmbedSession(ch),
+			otherSession:       {ID: otherSession, TenantID: ch.TenantID, Description: service.EmbedSessionDescription(ch.ID)},
+		},
+	}}
+	sig := service.SignEmbedSessionHandle(ch, testEmbedSessionID)
+	c, w := newEnsureEmbedSessionCtx(ch, otherSession, sig)
+	h.RequireEmbedFileSession(c)
+	if !c.IsAborted() || w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, aborted = %v", w.Code, c.IsAborted())
+	}
+	c, w = newEnsureEmbedSessionCtx(ch, testEmbedSessionID, sig)
+	h.RequireEmbedFileSession(c)
+	if c.IsAborted() || w.Code != http.StatusOK {
+		t.Fatalf("own session status = %d, aborted = %v", w.Code, c.IsAborted())
+	}
+	if got := types.SessionOwnerIDFromContext(c.Request.Context()); got != types.EmbedSessionPrincipal(ch.TenantID, ch.ID, testEmbedSessionID).StorageID() {
+		t.Fatalf("unexpected file session principal: %q", got)
+	}
+}

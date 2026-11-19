@@ -40,6 +40,7 @@ type AgentStreamHandler struct {
 	// sandbox after the agent completes. Nil when the sandbox backend
 	// doesn't support artifact collection or WeKnora was built without it.
 	artifactCollector *service.ArtifactCollector
+	persistFileScope  func(context.Context, *types.Message) error
 
 	// State tracking
 	knowledgeRefs   []*types.SearchResult
@@ -632,7 +633,6 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 			return nil
 		}
 		h.completionHandled = true
-		h.assistantMessage.ReportChecked = true
 		// h.assistantMessage.Content = data.FinalAnswer
 		h.assistantMessage.IsCompleted = true
 		h.assistantMessage.AgentDurationMs = data.TotalDurationMs
@@ -649,14 +649,7 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 		}
 
 		h.assistantMessage.Content += data.FinalAnswer
-		if data.ReportSnapshot == nil && h.ctx.Err() == nil {
-			data.ReportSnapshot = reportbody.ExtractLegacy(h.userQuery, data.FinalAnswer)
-		}
-		if data.ReportSnapshot != nil && h.ctx.Err() == nil {
-			if snapshot, err := types.NewReportSnapshot(data.ReportSnapshot.Title, data.ReportSnapshot.BodyMarkdown, data.ReportSnapshot.TemplateID); err == nil {
-				h.assistantMessage.ReportSnapshot = snapshot
-			}
-		}
+		attachReportSnapshot(h.ctx, h.assistantMessage, h.userQuery, data.FinalAnswer, data.ReportSnapshot)
 
 		// Update agent steps if provided
 		if data.AgentSteps != nil {
@@ -740,6 +733,15 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 		}
 	}
 
+	// Save the report and trusted file references before exposing their actions.
+	if data.MessageID == h.assistantMessageID && h.persistFileScope != nil &&
+		(h.assistantMessage.ReportSnapshot != nil || len(h.assistantMessage.KnowledgeReferences) > 0 || len(h.assistantMessage.Artifacts) > 0) {
+		updateCtx := context.WithValue(context.WithoutCancel(h.ctx), types.TenantIDContextKey, h.tenantID)
+		if err := h.persistFileScope(updateCtx, h.assistantMessage); err != nil {
+			logger.Warnf(h.ctx, "Failed to persist message file scope before completion: %v", err)
+		}
+	}
+
 	// Send completion event to stream manager so SSE can detect completion
 	completeData := map[string]interface{}{
 		"total_steps":       data.TotalSteps,
@@ -779,6 +781,18 @@ func (h *AgentStreamHandler) handleComplete(ctx context.Context, evt event.Event
 	}
 
 	return nil
+}
+
+func attachReportSnapshot(ctx context.Context, msg *types.Message, query, answer string, snapshot *types.ReportSnapshot) {
+	msg.ReportChecked = true
+	if ctx.Err() != nil {
+		return
+	}
+	if snapshot == nil {
+		msg.ReportSnapshot = reportbody.ExtractLegacy(query, answer)
+	} else if validated, err := types.NewReportSnapshot(snapshot.Title, snapshot.BodyMarkdown, snapshot.TemplateID); err == nil {
+		msg.ReportSnapshot = validated
+	}
 }
 
 // publicArtifactViews returns a redacted view of the artifact list suitable

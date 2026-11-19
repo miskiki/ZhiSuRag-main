@@ -85,7 +85,7 @@
               style="flex: 1; min-width: 400px;"
             />
           </div>
-          <div v-if="!modelStatus.llm.available" class="control-tip">
+          <div v-if="canRunGraphExtract && !modelStatus.llm.available" class="control-tip">
             <t-icon name="info-circle" class="tip-icon" />
             <span>{{ t('graphSettings.completeModelConfig') }}</span>
           </div>
@@ -121,7 +121,7 @@
               style="width: 100%;"
             />
           </div>
-          <div v-if="!modelStatus.llm.available" class="control-tip">
+          <div v-if="canRunGraphExtract && !modelStatus.llm.available" class="control-tip">
             <t-icon name="info-circle" class="tip-icon" />
             <span>{{ t('graphSettings.completeModelConfig') }}</span>
           </div>

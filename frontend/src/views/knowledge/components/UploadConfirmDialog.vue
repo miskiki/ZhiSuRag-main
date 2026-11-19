@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="modal">
       <div v-if="dialogVisible" class="upload-confirm-overlay">
-        <div class="upload-confirm-modal" role="dialog" :aria-label="dialogTitle">
+        <div class="upload-confirm-modal" :class="{ 'upload-confirm-modal--manual': mode === 'manual' }" role="dialog" :aria-label="dialogTitle">
           <button class="close-btn" type="button" :aria-label="t('general.close')" @click="handleCancel">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -122,7 +122,7 @@
               </div>
             </aside>
 
-            <aside class="settings-sidebar">
+            <aside v-if="mode !== 'manual'" class="settings-sidebar">
               <div class="settings-sidebar-header">
                 <h2 class="settings-sidebar-title">{{ t('uploadConfirm.parseConfig') }}</h2>
               </div>
@@ -191,6 +191,7 @@
                     </div>
                   </div>
 
+                  <template v-if="mode !== 'manual'">
                   <div v-show="activeSection === 'parser'" class="section">
                     <KBParserSettings
                       :relevant-extensions="batchFileExts"
@@ -531,6 +532,7 @@
                       @update:graphExtract="handleNodeExtractUpdate"
                     />
                   </div>
+                  </template>
                 </div>
 
               <footer class="modal-footer">
@@ -922,6 +924,7 @@ const navItems = computed(() => {
   if (props.mode !== 'reparse') {
     push('tags', 'tag', t('uploadConfirm.tabTags'))
   }
+  if (props.mode === 'manual') return items
   push('parser', 'file-search', t('settings.parserEngine'))
   push('chunking', 'file-copy', t('knowledgeEditor.sidebar.chunking'))
   push(
@@ -1023,7 +1026,7 @@ function getSectionNavStatus(
 
 const canConfirm = computed(() => {
   if (props.mode === 'file' && batchItemCount.value === 0) return false
-  if (props.mode === 'manual' && !props.manualPreview?.content?.trim()) return false
+  if (props.mode === 'manual') return Boolean(props.manualPreview?.content?.trim())
   if (hasImages.value) {
     if (!uiState.value.multimodalConfig.enabled || !uiState.value.multimodalConfig.vllmModelId) {
       return false
@@ -1041,6 +1044,7 @@ const canConfirm = computed(() => {
 })
 
 function getDefaultSection(): ConfigSectionKey {
+  if (props.mode === 'manual') return 'tags'
   if (props.mode === 'reparse') return 'parser'
   if (issueSectionKeys.value.has('multimodal')) return 'multimodal'
   if (issueSectionKeys.value.has('asr')) return 'asr'
@@ -1300,8 +1304,10 @@ watch(
     }
     activeSection.value = getDefaultSection()
     chunkingMoreOpen.value = false
-    loadModels()
-    loadSystemInfo()
+    if (props.mode !== 'manual') {
+      loadModels()
+      loadSystemInfo()
+    }
     loadTags()
   },
 )
@@ -1416,9 +1422,9 @@ const handleConfirm = () => {
     MessagePlugin.warning(t('uploadConfirm.noItems'))
     return
   }
-  if (!validateBeforeConfirm()) return
+  if (props.mode !== 'manual' && !validateBeforeConfirm()) return
 
-  const processConfig = buildProcessOverrides()
+  const processConfig = props.mode === 'manual' ? {} : buildProcessOverrides()
   if (props.mode === 'manual' && props.manualPreview) {
     emit('confirm', {
       processConfig,
@@ -1466,6 +1472,11 @@ const handleConfirm = () => {
   border-radius: 12px;
   background: var(--td-bg-color-container);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.upload-confirm-modal--manual {
+  max-width: 760px;
+  height: min(540px, 85vh);
 }
 
 .close-btn {

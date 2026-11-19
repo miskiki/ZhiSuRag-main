@@ -127,6 +127,10 @@ func (s *processSyncKBService) ProcessKBDelete(context.Context, *asynq.Task) err
 
 var _ interfaces.KnowledgeBaseService = (*processSyncKBService)(nil)
 
+func (s *processSyncKBService) ApplyManagedCreationDefaults(context.Context, *types.KnowledgeBase) error {
+	return nil
+}
+
 type processSyncSyncLogRepo struct {
 	logs map[string]*types.SyncLog
 }

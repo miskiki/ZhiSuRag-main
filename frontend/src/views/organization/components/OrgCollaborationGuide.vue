@@ -16,6 +16,7 @@
   <t-dialog v-model:visible="visible" :header="$t('organization.collab.dialogTitle')"
     :footer="false" :confirm-btn="null" :cancel-btn="null" width="560px" class="org-collab-dialog">
     <p class="org-collab-dialog__intro">{{ $t('organization.collab.intro') }}</p>
+    <p v-if="enterpriseEnabled" class="org-collab-dialog__intro">{{ $t('newUserGuide.steps.sharedSpaces.desc') }}</p>
     <ol class="org-collab-dialog__steps">
       <li v-for="step in steps" :key="step.key">
         <strong>{{ $t(`organization.collab.${step.key}Title`) }}</strong>
@@ -35,6 +36,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { enterpriseEnabled } from '@/config/enterprise'
 
 defineEmits<{ (e: 'join'): void }>()
 

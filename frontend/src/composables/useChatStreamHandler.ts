@@ -839,7 +839,10 @@ export function useChatStreamHandler(options: UseChatStreamHandlerOptions) {
       }
       case 'complete': {
         if (dataPayload?.report_snapshot) message.report_snapshot = dataPayload.report_snapshot
-        if (typeof dataPayload?.report_job_id === 'string') message.report_job_id = dataPayload.report_job_id
+        if (typeof dataPayload?.report_job_id === 'string') {
+          message.report_job_id = dataPayload.report_job_id
+          message.animateReportTask = true
+        }
         log('[Agent] Complete event received')
         loading.value = false
         isReplying.value = false
@@ -1024,6 +1027,10 @@ export function useChatStreamHandler(options: UseChatStreamHandlerOptions) {
       if (item.request_id === data.id) return true
       return item.id === data.id
     })
+    if (data.response_type === 'complete') {
+      const snapshot = (data.data as ChatMessage | undefined)?.report_snapshot
+      if (existingMessage && snapshot) existingMessage.report_snapshot = snapshot
+    }
     if (existingMessage?.is_completed && data.done && !data.content) {
       log('[Non-Agent] Ignoring duplicate completion event for completed message')
       return

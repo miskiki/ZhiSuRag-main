@@ -1,5 +1,6 @@
 <template>
-  <t-dialog v-model:visible="visible" :header="$t('general.helpAndDocs')" width="880px" placement="center"
+  <t-dialog v-model:visible="visible" :header="$t('general.helpAndDocs')" attach="body"
+    width="min(880px, calc(100vw - 32px))" placement="center"
     :footer="false" class="product-docs-dialog" @close="handleClose">
     <div class="product-docs-md" v-html="renderedHtml"></div>
   </t-dialog>
@@ -12,6 +13,9 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import manualZh from '@/docs/product-manual.zh-CN.md?raw'
 import manualEn from '@/docs/product-manual.en-US.md?raw'
+import enterpriseZh from '@/docs/enterprise-guide.zh-CN.md?raw'
+import enterpriseEn from '@/docs/enterprise-guide.en-US.md?raw'
+import { enterpriseEnabled } from '@/config/enterprise'
 
 /**
  * 产品说明书弹窗：左下角「帮助与文档」入口的落地页。
@@ -28,9 +32,13 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value),
 })
 
-const manualSource = computed(() =>
-  locale.value.toLowerCase().startsWith('zh') ? manualZh : manualEn,
-)
+const manualSource = computed(() => {
+  const chinese = locale.value.toLowerCase().startsWith('zh')
+  const manual = chinese ? manualZh : manualEn
+  if (!enterpriseEnabled) return manual
+  const headingEnd = manual.indexOf('\n')
+  return [manual.slice(0, headingEnd), chinese ? enterpriseZh : enterpriseEn, manual.slice(headingEnd)].join('\n\n')
+})
 
 // 让说明书内的外链（如 GitHub 文档）在新标签页打开
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {

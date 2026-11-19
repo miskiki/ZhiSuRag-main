@@ -96,7 +96,9 @@ type adminTokenRepoStub struct {
 	revokedSession [][2]string // [userID, sessionID]
 }
 
-func (s *adminTokenRepoStub) CreateToken(context.Context, *types.AuthToken) error { return nil }
+func (s *adminTokenRepoStub) SaveTokenPair(context.Context, *types.AuthToken, *types.AuthToken, string) error {
+	return nil
+}
 func (s *adminTokenRepoStub) GetTokenByValue(context.Context, string) (*types.AuthToken, error) {
 	return nil, errors.New("not implemented")
 }
@@ -198,7 +200,7 @@ func newAdminUserService(
 
 func adminTestUsers() map[string]*types.User {
 	return map[string]*types.User{
-		"admin-1": {ID: "admin-1", Username: "admin", Email: "admin@example.com", IsActive: true},
+		"admin-1":  {ID: "admin-1", Username: "admin", Email: "admin@example.com", IsActive: true},
 		"target-1": {ID: "target-1", Username: "alice", Email: "alice@example.com", IsActive: true},
 	}
 }

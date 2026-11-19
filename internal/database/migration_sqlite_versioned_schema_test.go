@@ -12,13 +12,22 @@ import (
 // versionedSQLiteTables is the set of tables that SQLite migrations must
 // create to stay in sync with the versioned (PostgreSQL) migrations:
 // 000041 task queue, 000053 system settings, 000055 processing spans,
-// 000063 knowledge multi-tags.
+// 000063 knowledge multi-tags and 000090 enterprise access.
 var versionedSQLiteTables = []string{
 	"task_pending_ops",
 	"task_dead_letters",
 	"system_settings",
 	"knowledge_processing_spans",
 	"knowledge_tag_relations",
+	"enterprise_profile",
+	"enterprise_people",
+	"enterprise_departments",
+	"enterprise_department_people",
+	"enterprise_projects",
+	"enterprise_project_people",
+	"enterprise_workspace_grants",
+	"enterprise_access_audit",
+	"enterprise_executives",
 }
 
 // versionedSQLiteColumns maps each existing table to the columns that the
@@ -34,7 +43,7 @@ var versionedSQLiteColumns = map[string][]string{
 	"auth_tokens":        {"session_id", "device_label", "device_ip"}, // 000088
 }
 
-const expectedSQLiteMigrationVersion = 13
+const expectedSQLiteMigrationVersion = 16
 
 func TestSQLiteMigrationsCreateVersionedSchema(t *testing.T) {
 	repoRoot := sqliteRepoRoot(t)

@@ -65,10 +65,20 @@ SDK 支持两种凭证，可同时配置，HTTP 层 `X-API-Key` 优先：
 
 ```go
 c := client.NewClient("http://localhost:8080")
-loginResp, err := c.Login(ctx, client.LoginRequest{ /* email + password */ })
+challenge, err := c.GetLoginChallenge(ctx)
+if err != nil {
+    return err
+}
+// 将 challenge.Image 显示给用户，由用户输入 answer。
+loginResp, err := c.Login(ctx, client.LoginRequest{
+    Email: email, Password: password, ChallengeID: challenge.ID, ChallengeAnswer: answer,
+})
+if err != nil {
+    return err
+}
 // 然后用返回的 access token 重建带认证的客户端
 authed := client.NewClient("http://localhost:8080",
-    client.WithBearerToken(loginResp.AccessToken))
+    client.WithBearerToken(loginResp.Token))
 ```
 
 ### 租户（Tenant）与请求头注入

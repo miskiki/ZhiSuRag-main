@@ -155,9 +155,8 @@ func (r *kbShareRepository) ListSharedKBsForTenant(ctx context.Context, tenantID
 		Joins("JOIN knowledge_bases ON knowledge_bases.id = kb_shares.knowledge_base_id AND knowledge_bases.deleted_at IS NULL").
 		Preload("KnowledgeBase").
 		Preload("Organization").
-		Joins("JOIN organization_tenant_members otm ON otm.organization_id = kb_shares.organization_id").
 		Joins("JOIN organizations ON organizations.id = kb_shares.organization_id AND organizations.deleted_at IS NULL").
-		Where("otm.tenant_id = ?", tenantID).
+		Where("kb_shares.organization_id IN (?)", organizationsForCaller(ctx, r.db, tenantID)).
 		Where("kb_shares.deleted_at IS NULL").
 		Order("kb_shares.created_at DESC").
 		Find(&shares).Error

@@ -1,0 +1,21 @@
+# Apply after the existing deployment override. Keep original databases, volumes,
+# configuration mounts, images and ports; only replace versioned application assets.
+services:
+  app:
+    environment:
+      ZHISHU_ENTERPRISE_ENABLED: "true"
+    volumes:
+      - type: bind
+        source: ${ZHISHU_ENTERPRISE_RELEASE_DIR:?Set the verified absolute release directory}/ZhiShu
+        target: /app/ZhiShu
+        read_only: true
+      - type: bind
+        source: ${ZHISHU_ENTERPRISE_RELEASE_DIR:?Set the verified absolute release directory}/migrations/versioned
+        target: /app/migrations/versioned
+        read_only: true
+  frontend:
+    volumes:
+      - type: bind
+        source: ${ZHISHU_ENTERPRISE_RELEASE_DIR:?Set the verified absolute release directory}/web
+        target: /usr/share/nginx/html
+        read_only: true

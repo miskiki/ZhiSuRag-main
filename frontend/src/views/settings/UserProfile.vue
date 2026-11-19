@@ -22,6 +22,12 @@
 
     <!-- Content -->
     <div v-else class="settings-group">
+      <div v-if="enterpriseEnabled" class="setting-row">
+        <div class="setting-info"><label>企业身份与归属</label><p class="desc">由组织任职自动生成；变更记录可在组织与协作中查看。</p></div>
+        <t-space break-line size="small"><t-tag v-for="label in enterpriseEnabledels" :key="label.kind + label.group_id" variant="light">{{ label.text }}</t-tag>
+          <t-button v-if="identityError" variant="text" @click="loadIdentity">身份信息加载失败，重试</t-button>
+        </t-space>
+      </div>
       <!-- 用户 ID -->
       <div class="setting-row">
         <div class="setting-info">
@@ -184,6 +190,7 @@
 </template>
 
 <script setup lang="ts">
+import { enterpriseEnabled } from '@/config/enterprise'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -197,10 +204,19 @@ import {
 } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
+import { get } from '@/utils/request'
 
 const { t, locale } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
+const enterpriseEnabledels = ref<Array<{text: string; kind: string; group_id?: string}>>([])
+const identityError = ref(false)
+async function loadIdentity() {
+  if (!enterpriseEnabled) return
+  try { const data = await get<{labels: typeof enterpriseEnabledels.value}>('/api/v1/enterprise/organization/me'); enterpriseEnabledels.value = data.labels; identityError.value = false }
+  catch { enterpriseEnabledels.value = []; identityError.value = true }
+}
+onMounted(loadIdentity)
 
 const userInfo = ref<UserInfo | null>(null)
 const loading = ref(true)

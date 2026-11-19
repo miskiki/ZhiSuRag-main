@@ -42,7 +42,7 @@
                 <div class="ai-markdown-template markdown-content" v-stable-html="renderedHTML">
                 </div>
             </div>
-            <ReportTaskCard v-if="reportTaskID(session)" :job-id="reportTaskID(session)" @ready="readyReportTaskId = $event" />
+            <ReportTaskCard v-if="reportTaskID(session)" :job-id="reportTaskID(session)" :message-id="messageIdForArtifacts" @body="taskReport = $event" />
             <!-- 复制和添加到知识库按钮 - 非 Agent 模式下显示 -->
             <div v-if="answerFullyRendered && (content || session.content)" class="answer-toolbar">
                 <t-button size="small" variant="outline" shape="round" @click.stop="handleCopyAnswer"
@@ -133,6 +133,7 @@ import {
 import { refreshMarkdownEnhancements } from '@/utils/markdownEnhancements';
 import { useChatCitationPopover } from '@/composables/useChatCitationPopover';
 import { useTypewriter } from '@/composables/useTypewriter';
+import { useReportTaskAnswer } from '@/composables/useReportTaskAnswer';
 import { vStableHtml } from '@/directives/stableHtml';
 
 ensureMermaidInitialized();
@@ -261,12 +262,13 @@ const { displayed: typedAnswer } = useTypewriter(
     () => answerText.value,
     () => Boolean(props.session?.is_completed),
 );
+const { report: taskReport, markdown: taskReportMarkdown, displayed: displayedTaskReport, revealed: taskReportRevealed } = useReportTaskAnswer(() => props.session?.animateReportTask === true);
 
 // The backend completion event can arrive while the local typewriter still has
 // buffered text to reveal. Treat the answer as visually complete only after the
 // displayed text has caught up, so actions never appear beside a moving answer.
 const answerFullyRendered = computed(() =>
-    Boolean(props.session?.is_completed) && typedAnswer.value.length >= answerText.value.length
+    Boolean(props.session?.is_completed) && typedAnswer.value.length >= answerText.value.length && taskReportRevealed.value
 );
 
 watch(
@@ -279,7 +281,7 @@ watch(
 
 // 单次渲染整个 Markdown 内容（替代 token-by-token，修复 KaTeX 公式在 streaming 时闪烁消失的问题）
 const renderedHTML = computed(() => {
-    const text = typedAnswer.value;
+    const text = taskReport.value ? displayedTaskReport.value : typedAnswer.value;
     if (!text || typeof text !== 'string') return '';
     return renderChatMarkdown(text, {
         renderer: markdownRenderer,
@@ -298,7 +300,7 @@ const hasActualContent = computed(() => {
 
 // 获取实际内容
 const getActualContent = () => {
-    return (props.content || props.session?.content || '').trim();
+    return (taskReportMarkdown.value || props.content || props.session?.content || '').trim();
 };
 
 // 复制回答内容
@@ -313,9 +315,7 @@ const handleCopyAnswer = async () => {
 };
 
 // 添加到知识库
-const readyReportTaskId = ref('')
-const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot ||
-  (readyReportTaskId.value && readyReportTaskId.value === reportTaskID(props.session))))
+const hasReportDocument = computed(() => Boolean(props.session?.report_snapshot || taskReport.value))
 
 const handleAddToKnowledge = async () => {
     if (hasReportDocument.value) {

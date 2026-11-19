@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	reportbody "github.com/Tencent/WeKnora/internal/report/body"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/google/uuid"
@@ -77,7 +78,8 @@ func (r *ReportRepository) message(ctx context.Context, id string) (*types.Messa
 }
 
 func hydrateReportSnapshot(ctx context.Context, db *gorm.DB, m *types.Message) {
-	if m.ReportSnapshot != nil || m.ReportChecked || m.Role != "assistant" || !m.IsCompleted || !strings.Contains(m.Content, "#") {
+	if m.ReportSnapshot != nil || m.ReportChecked || m.Role != "assistant" || !m.IsCompleted ||
+		!strings.ContainsAny(m.Content, "#*_=") {
 		return
 	}
 	if !strings.Contains(m.Content, "报告") && !strings.Contains(strings.ToLower(m.Content), "report") {
@@ -116,6 +118,13 @@ func contentOf(m *types.Message, rep *types.Report, v *types.ReportVersion) type
 		out.TemplateID = v.TemplateID
 		out.UpdatedAt = v.CreatedAt
 	}
+	if out.TemplateID != "" {
+		if markdown := reportbody.NumberTemplateHeadings(out.Title, out.BodyMarkdown); markdown != out.BodyMarkdown {
+			if snapshot, err := types.NewReportSnapshot(out.Title, markdown, out.TemplateID); err == nil {
+				out.BodyMarkdown, out.BodyHash = snapshot.BodyMarkdown, snapshot.BodyHash
+			}
+		}
+	}
 	return out
 }
 
@@ -131,6 +140,7 @@ func (r *ReportRepository) ResolveSnapshot(ctx context.Context, messageID string
 		if revision != nil && *revision != 1 {
 			return types.ReportContent{}, gorm.ErrRecordNotFound
 		}
+		r.observeReportReferences(ctx, m)
 		return contentOf(m, nil, nil), nil
 	}
 	if err != nil {
@@ -144,7 +154,58 @@ func (r *ReportRepository) ResolveSnapshot(ctx context.Context, messageID string
 	if err = r.db.WithContext(ctx).Where("report_id = ? AND revision = ?", rep.ID, rev).First(&v).Error; err != nil {
 		return types.ReportContent{}, err
 	}
+	r.observeReportReferences(ctx, m)
 	return contentOf(m, &rep, &v), nil
+}
+
+// Persisted message references provide partial evidence only. Even a verified
+// reference list does not establish all dependencies of a saved revision.
+func (r *ReportRepository) observeReportReferences(ctx context.Context, message *types.Message) {
+	observe := enterpriseaccess.ResourceObserverFromContext(ctx)
+	if observe == nil || len(message.KnowledgeReferences) == 0 {
+		return
+	}
+	event := enterpriseaccess.ResourceObservation{Stage: "saved_report_linked_sources", Action: enterpriseaccess.ReadKnowledge}
+	expected := make(map[string]string)
+	ids := make([]string, 0, min(len(message.KnowledgeReferences), 64))
+	for _, ref := range message.KnowledgeReferences {
+		if ref == nil || ref.KnowledgeID == "" || ref.KnowledgeBaseID == "" {
+			event.Unknown++
+			continue
+		}
+		if kb, ok := expected[ref.KnowledgeID]; ok {
+			if kb != ref.KnowledgeBaseID {
+				expected[ref.KnowledgeID] = ""
+			}
+			continue
+		}
+		if len(ids) >= 64 {
+			event.Unknown++
+			continue
+		}
+		expected[ref.KnowledgeID] = ref.KnowledgeBaseID
+		ids = append(ids, ref.KnowledgeID)
+	}
+	var rows []types.Knowledge
+	if len(ids) > 0 {
+		queryCtx, cancel := context.WithTimeout(ctx, 75*time.Millisecond)
+		err := r.db.WithContext(queryCtx).Select("id", "tenant_id", "knowledge_base_id").Where("id IN ?", ids).Find(&rows).Error
+		cancel()
+		if err != nil {
+			rows = nil
+		}
+	}
+	event.Unknown += len(ids) - len(rows)
+	for _, row := range rows {
+		if row.TenantID == 0 || row.KnowledgeBaseID == "" || row.KnowledgeBaseID != expected[row.ID] {
+			event.Unknown++
+			continue
+		}
+		event.KnowledgeBases = append(event.KnowledgeBases, enterpriseaccess.KnowledgeSource{
+			WorkspaceID: row.TenantID, KnowledgeBaseID: row.KnowledgeBaseID,
+		})
+	}
+	observe(ctx, event)
 }
 
 func reportVersion(rep *types.Report, revision int, s *types.ReportSnapshot, owner string) types.ReportVersion {
@@ -158,6 +219,9 @@ func (r *ReportRepository) SaveVersion(ctx context.Context, messageID string, ba
 		m, err := scoped.message(ctx, messageID)
 		if err != nil {
 			return err
+		}
+		if m.ReportSnapshot.TemplateID != "" {
+			markdown = reportbody.NumberTemplateHeadings(strings.TrimSpace(title), markdown)
 		}
 		snapshot, err := types.NewReportSnapshot(title, markdown, m.ReportSnapshot.TemplateID)
 		if err != nil {
@@ -186,8 +250,9 @@ func (r *ReportRepository) SaveVersion(ctx context.Context, messageID string, ba
 		if err = tx.Where("report_id = ? AND revision = ?", rep.ID, rep.LatestRevision).First(&latest).Error; err != nil {
 			return err
 		}
-		if snapshot.BodyHash == latest.BodyHash {
-			out = contentOf(m, &rep, &latest)
+		latestContent := contentOf(m, &rep, &latest)
+		if snapshot.BodyHash == latestContent.BodyHash {
+			out = latestContent
 			return nil
 		}
 		if baseRevision != rep.LatestRevision {

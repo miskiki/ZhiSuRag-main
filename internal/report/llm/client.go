@@ -27,7 +27,7 @@ const (
 // 默认指向本地 llama.cpp 服务。
 const (
 	defaultEndpoint = "http://127.0.0.1:8081/v1/chat/completions"
-	defaultModel    = "report-writer"
+	defaultModel    = "qwen3.6-35b-a3b"
 	defaultTimeout  = 120 * time.Second
 	contextWindow   = 32768
 	contextReserve  = 4096

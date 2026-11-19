@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/middleware"
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -163,13 +164,15 @@ func TestGetTenantKVViewerAllowedForNonSecretKey(t *testing.T) {
 }
 
 func TestPutTenantParserConfigSystemAdminPreservesRedactedSecrets(t *testing.T) {
+	utils.SetSSRFWhitelistFromRaw("parser-fixture.example.test")
+	t.Cleanup(utils.ResetSSRFWhitelistForTest)
 	// v2.9 平台统一配置收口：parser-engine-config 仅 SystemAdmin 可写
 	//（空间 Admin 在 key 级判定即被拒，见 tenant_platform_kv_test.go）。
 	// 本测试沿用原有断言：脱敏占位符不应覆盖已托管的明文凭据。
 	tenant := secretTenantFixture()
 	engine := platformKVEngine(t, types.TenantRoleAdmin, true, tenant)
 
-	body := `{"mineru_api_key":"***","mineru_endpoint":"https://example.com/mineru"}`
+	body := `{"mineru_api_key":"***","mineru_endpoint":"https://parser-fixture.example.test/mineru"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/tenants/kv/parser-engine-config", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -177,5 +180,5 @@ func TestPutTenantParserConfigSystemAdminPreservesRedactedSecrets(t *testing.T) 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.NotNil(t, tenant.ParserEngineConfig)
 	assert.Equal(t, "parser-secret-123", tenant.ParserEngineConfig.MinerUAPIKey)
-	assert.Equal(t, "https://example.com/mineru", tenant.ParserEngineConfig.MinerUEndpoint)
+	assert.Equal(t, "https://parser-fixture.example.test/mineru", tenant.ParserEngineConfig.MinerUEndpoint)
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
+	"github.com/Tencent/WeKnora/internal/enterpriseaccess"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"gorm.io/gorm"
@@ -37,10 +39,24 @@ func (r *userRepository) CreateUser(ctx context.Context, user *types.User) error
 	// PostgreSQL FK and loses the distinction between "not provisioned yet"
 	// and a real tenant. Omitting the column stores SQL NULL; reads hydrate it
 	// back as zero, the domain sentinel used by tenantless auth flows.
-	if user != nil && user.TenantID == 0 {
-		return r.db.WithContext(ctx).Omit("tenant_id").Create(user).Error
+	create := func(db *gorm.DB) error {
+		if user != nil && user.TenantID == 0 {
+			db = db.Omit("tenant_id")
+		}
+		return db.Create(user).Error
 	}
-	return r.db.WithContext(ctx).Create(user).Error
+	db := r.db.WithContext(ctx)
+	if !enterpriseaccess.Enabled() {
+		return create(db)
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := create(tx); err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO enterprise_people (user_id, active, guest)
+SELECT id, TRUE, FALSE FROM users WHERE id = ? AND deleted_at IS NULL
+ON CONFLICT (user_id) DO NOTHING`, user.ID).Error
+	})
 }
 
 // GetUserByID gets a user by ID
@@ -334,9 +350,21 @@ func NewAuthTokenRepository(db *gorm.DB) interfaces.AuthTokenRepository {
 	return &authTokenRepository{db: db}
 }
 
-// CreateToken creates an auth token
-func (r *authTokenRepository) CreateToken(ctx context.Context, token *types.AuthToken) error {
-	return r.db.WithContext(ctx).Create(token).Error
+func (r *authTokenRepository) SaveTokenPair(ctx context.Context, access, refresh *types.AuthToken, previousRefreshID string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if previousRefreshID != "" {
+			result := tx.Model(&types.AuthToken{}).
+				Where("id = ? AND user_id = ? AND token_type = ? AND is_revoked = ? AND expires_at > ?", previousRefreshID, refresh.UserID, "refresh_token", false, time.Now()).
+				Update("is_revoked", true)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return ErrTokenNotFound
+			}
+		}
+		return tx.Create([]*types.AuthToken{access, refresh}).Error
+	})
 }
 
 // GetTokenByValue gets a token by its value

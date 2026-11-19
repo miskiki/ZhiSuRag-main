@@ -9,8 +9,10 @@ import (
 
 // LoginRequest is the body for POST /api/v1/auth/login.
 type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Email           string `json:"email"`
+	Password        string `json:"password"`
+	ChallengeID     string `json:"challenge_id,omitempty"`
+	ChallengeAnswer string `json:"challenge_answer,omitempty"`
 }
 
 // LoginResponse is the body returned by POST /api/v1/auth/login.
@@ -114,6 +116,24 @@ type RefreshTokenResponse struct {
 	Message      string `json:"message,omitempty"`
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
+}
+
+// LoginChallenge contains an opaque ID and a PNG data URL.
+type LoginChallenge struct {
+	ID    string `json:"id"`
+	Image string `json:"image"`
+}
+
+func (c *Client) GetLoginChallenge(ctx context.Context) (*LoginChallenge, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/v1/auth/login/challenge", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var challenge LoginChallenge
+	if err := parseResponse(resp, &challenge); err != nil {
+		return nil, err
+	}
+	return &challenge, nil
 }
 
 // Login authenticates with email + password and returns the JWT access token,

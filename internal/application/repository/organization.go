@@ -70,8 +70,7 @@ func (r *organizationRepository) ListByTenantID(ctx context.Context, tenantID ui
 	var orgs []*types.Organization
 
 	err := r.db.WithContext(ctx).
-		Joins("JOIN organization_tenant_members otm ON otm.organization_id = organizations.id").
-		Where("otm.tenant_id = ?", tenantID).
+		Where("organizations.id IN (?)", organizationsForCaller(ctx, r.db, tenantID)).
 		Order("organizations.created_at DESC").
 		Find(&orgs).Error
 
@@ -87,7 +86,7 @@ func (r *organizationRepository) ListSearchable(ctx context.Context, query strin
 		limit = 20
 	}
 	var orgs []*types.Organization
-	q := r.db.WithContext(ctx).Where("searchable = ?", true)
+	q := r.db.WithContext(ctx).Where("searchable = ? AND account_scoped = ?", true, false)
 	if query != "" {
 		pattern := "%" + query + "%"
 		// 支持按名称、描述或空间 ID 搜索，便于区分同名空间
@@ -172,7 +171,10 @@ func (r *organizationRepository) ListTenantMembers(ctx context.Context, orgID st
 	if err != nil {
 		return nil, err
 	}
-	return members, nil
+	if len(members) != 0 {
+		return members, nil
+	}
+	return r.listOrganizationAccountMembers(ctx, []string{orgID})
 }
 
 // GetTenantMember returns the (org, tenant) membership row, or
@@ -180,16 +182,26 @@ func (r *organizationRepository) ListTenantMembers(ctx context.Context, orgID st
 // check primitive — callers compose this with the share permission
 // to compute effective access.
 func (r *organizationRepository) GetTenantMember(ctx context.Context, orgID string, tenantID uint64) (*types.OrganizationTenantMember, error) {
+	account, err := organizationAccountMember(ctx, r.db.WithContext(ctx), orgID, tenantID)
+	if err != nil {
+		return nil, err
+	}
 	var member types.OrganizationTenantMember
-	err := r.db.WithContext(ctx).
+	err = r.db.WithContext(ctx).
 		Where("organization_id = ? AND tenant_id = ?", orgID, tenantID).
 		First(&member).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			if account != nil {
+				return account, nil
+			}
 			return nil, ErrOrgMemberNotFound
 		}
 		return nil, err
+	}
+	if account != nil && !member.Role.HasPermission(account.Role) {
+		return account, nil
 	}
 	return &member, nil
 }
@@ -211,6 +223,23 @@ func (r *organizationRepository) ListTenantMembersByTenantForOrgs(ctx context.Co
 	for _, m := range members {
 		if m != nil {
 			out[m.OrganizationID] = m
+		}
+	}
+	principal, ok := types.PrincipalFromContext(ctx)
+	if !ok || principal.Type != types.PrincipalWebUser {
+		return out, nil
+	}
+	var accountMembers []*types.OrganizationTenantMember
+	err = r.db.WithContext(ctx).Table("organization_account_members").
+		Select("organization_id, tenant_id, user_id AS representative_user_id, role").
+		Where("tenant_id = ? AND user_id = ? AND organization_id IN ?", tenantID, principal.ID, orgIDs).
+		Find(&accountMembers).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, member := range accountMembers {
+		if legacy := out[member.OrganizationID]; legacy == nil || !legacy.Role.HasPermission(member.Role) {
+			out[member.OrganizationID] = member
 		}
 	}
 	return out, nil
@@ -235,12 +264,27 @@ func (r *organizationRepository) ListTenantMembersByOrgIDs(
 		Find(&members).Error; err != nil {
 		return nil, err
 	}
+	accountMembers, err := r.listOrganizationAccountMembers(ctx, orgIDs)
+	if err != nil {
+		return nil, err
+	}
+	members = append(members, accountMembers...)
 	for _, m := range members {
 		if m != nil {
 			out[m.OrganizationID] = append(out[m.OrganizationID], m)
 		}
 	}
 	return out, nil
+}
+
+func (r *organizationRepository) listOrganizationAccountMembers(ctx context.Context, orgIDs []string) ([]*types.OrganizationTenantMember, error) {
+	var members []*types.OrganizationTenantMember
+	err := r.db.WithContext(ctx).Table("organization_account_members").
+		Select("user_id AS id, organization_id, tenant_id, user_id AS representative_user_id, role").
+		Preload("RepresentativeUser").
+		Where("organization_id IN ?", orgIDs).
+		Order("user_id, tenant_id").Find(&members).Error
+	return members, err
 }
 
 // CountTenantMembers counts the number of tenant members in an organization.

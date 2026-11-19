@@ -17,10 +17,6 @@
     registerSceneTag: '创建身份',
     loginEyebrow: 'ESTABLISHING CONNECTION',
     loginTitle: '正在核验身份',
-    loginDescStart: '正在识别访问账号，为你唤醒专属知识入口。',
-    loginDescVerify: '正在核验身份凭证，光流正在完成本次连接。',
-    loginDescConnect: '访问凭证已确认，正在为你打开知识工作空间。',
-    connectTitle: '身份已确认，正在连接',
     progressCaption: '身份连接进度',
     stepAccount: '确认访问账号',
     stepCredential: '核验身份凭证',
@@ -30,20 +26,17 @@
     stepConnectCap: 'CONNECT',
     failEyebrow: 'IDENTITY NEEDS A SECOND LOOK',
     failTitle: '登录失败',
-    failDesc: '账号或密码不正确。请检查后再试，你的知识空间仍在这里等你。',
+    failDesc: '登录未完成。请检查账号、密码和验证码后重试。',
     failRetry: '返回并重新输入',
     failRegister: '还没有账号？创建知识身份',
-    challengeEyebrow: 'VERIFY / 安全验证',
     challengeTitle: '输入验证码',
-    challengeDesc: '身份凭证已确认。请输入下方面板中显示的 4 位验证码，完成二次确认后方可进入系统。',
+    challengeRejected: '验证未通过',
+    challengeDesc: '请输入图片中的 4 位字母和数字，不区分大小写。',
     codeLabel: '验证码',
     codeInputAria: '验证码第 {n} 位',
-    challengeWaiting: '等待输入 · 0 / 4',
     challengeProgress: '已输入 · {n} / 4',
-    challengeWrong: '验证码不正确，请重新输入。',
-    challengeVerified: '验证通过，正在连接知识空间…',
-    refreshLabel: '换一组',
     challengeCancel: '返回登录',
+    refreshLabel: '换一组',
     successEyebrow: 'CONNECTION ESTABLISHED',
     successTitle: '欢迎回到你的知识空间',
     successDesc: '身份确认完成。让新的问题，在这里遇见更好的答案。',
@@ -6785,6 +6778,18 @@
       agents: {
         title: '打造专属智能体',
         desc: '把知识库、提示词与工具组合成可复用的智能体，沉淀你的专业能力。'
+      },
+      agentsUse: {
+        title: '使用已配置的智能体',
+        desc: '从智能体列表选择可用的助手并开始对话。模型、提示词和工具由超级管理员统一配置。'
+      },
+      enterprise: {
+        title: '了解你的企业身份与归属',
+        desc: '打开「设置 → 用户信息」查看你的身份、部门和项目组。在「组织与协作」中，可按当前管理范围查看成员及变更记录。'
+      },
+      sharedSpaces: {
+        title: '在共享空间中协作',
+        desc: '共享空间用于协作使用知识库和智能体。按空间设置通过邀请码或搜索加入，加入后按空间权限使用共享内容。部门和项目组在「设置 → 组织与协作」中管理。'
       },
       chat: {
         title: '发起智能对话',

@@ -1093,6 +1093,11 @@ func (s *knowledgeService) UpdateManualKnowledge(ctx context.Context,
 	existing.ParseStatus = "pending"
 	existing.Description = ""
 	existing.ProcessedAt = nil
+	if payload.ProcessConfig == nil {
+		if err := existing.SetProcessOverrides(nil); err != nil {
+			return nil, err
+		}
+	}
 
 	if _, err := ApplyKnowledgeProcessOverrides(ctx, kb, existing, payload.ProcessConfig, nil, nil); err != nil {
 		return nil, err

@@ -1,7 +1,0 @@
-{
-  "extends": "../../tsconfig.app.json",
-  "include": ["./*.ts", "./*.vue", "../../env.d.ts"],
-  "compilerOptions": {
-    "tsBuildInfoFile": "../../node_modules/.cache/knowledge-flow-preview.tsbuildinfo"
-  }
-}

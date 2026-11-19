@@ -1,3 +1,4 @@
+import { accessToken } from '@/utils/sessionCredentials'
 import { get, post, put } from '../../utils/request';
 import i18n from '@/i18n'
 
@@ -463,7 +464,7 @@ export function testMultimodalFunction(testData: {
         formData.append('separators', JSON.stringify(testData.separators));
 
         // 获取鉴权Token
-        const token = localStorage.getItem('zhishu_token');
+        const token = accessToken.value;
         const headers: Record<string, string> = {};
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
