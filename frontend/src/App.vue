@@ -11,7 +11,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { getCurrentUser, userInfoFromApi } from '@/api/auth'
 import { consumePendingTenantSwitchToast } from '@/utils/tenantSwitch'
 import { useRoleLabel } from '@/composables/useRoleLabel'
-import { refreshSessionAccess } from '@/utils/request'
+import { post, refreshSessionAccess } from '@/utils/request'
 import { renderWorkspaceNotifyContent } from '@/utils/workspaceNotifyContent'
 
 // TDesign locale configs
@@ -138,6 +138,13 @@ const handleGlobalOIDCCallback = async () => {
 }
 
 let updateCheckTimer: ReturnType<typeof setInterval> | null = null
+let accountActivityTimer: ReturnType<typeof setInterval> | null = null
+
+const recordAccountActivity = () => {
+  if (authStore.isLoggedIn && document.visibilityState === 'visible') {
+    void post('/api/v1/auth/account-activity', {}).catch(() => {})
+  }
+}
 
 // Pending invitations poll: fires once on mount (logged-in case) and
 // then every 2 minutes. Light enough to keep the avatar-row badge
@@ -172,6 +179,7 @@ watch(
   (logged) => {
     if (logged) startInvitationPolling()
     else stopInvitationPolling()
+    if (logged) recordAccountActivity()
   },
   { immediate: true },
 )
@@ -205,6 +213,8 @@ const showPendingTenantSwitchToast = () => {
 }
 
 onMounted(() => {
+  document.addEventListener('visibilitychange', recordAccountActivity)
+  accountActivityTimer = setInterval(recordAccountActivity, 2 * 60 * 1000)
   handleGlobalOIDCCallback()
   showPendingTenantSwitchToast()
 
@@ -232,6 +242,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', recordAccountActivity)
+  if (accountActivityTimer) clearInterval(accountActivityTimer)
   if (updateCheckTimer) {
     clearInterval(updateCheckTimer)
   }

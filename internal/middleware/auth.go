@@ -88,6 +88,8 @@ func isTenantOptionalAPI(path, method string) bool {
 		return true
 	case path == "/api/v1/auth/me/preferences" && method == http.MethodPut:
 		return true
+	case path == "/api/v1/auth/me/username" && method == http.MethodPut:
+		return true
 	case path == "/api/v1/auth/logout" && method == http.MethodPost:
 		return true
 	case path == "/api/v1/auth/change-password" && method == http.MethodPost:
@@ -117,6 +119,19 @@ func isOrganizationIdentityRoute(route, method string) bool {
 		return method == http.MethodGet
 	case "/api/v1/enterprise/organization/changes":
 		return method == http.MethodPost
+	}
+	return false
+}
+
+func isAccountIdentityRoute(route, method string) bool {
+	switch route {
+	case "/api/v1/auth/account-activity", "/api/v1/system/admin/users/create",
+		"/api/v1/system/admin/users/reset-password":
+		return method == http.MethodPost
+	case "/api/v1/system/admin/users", "/api/v1/system/admin/accounts/overview":
+		return method == http.MethodGet
+	case "/api/v1/system/admin/users/:user_id/account-admin":
+		return method == http.MethodPut
 	}
 	return false
 }
@@ -219,6 +234,14 @@ func authenticateJWTUser(
 	user *types.User,
 	jwtTenantID uint64,
 ) bool {
+	if isAccountIdentityRoute(c.FullPath(), c.Request.Method) {
+		if !user.IsActive {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Account is disabled"})
+			return false
+		}
+		attachTenantlessUserContext(c, user)
+		return true
+	}
 	if isOrganizationIdentityRoute(c.FullPath(), c.Request.Method) {
 		attachTenantlessUserContext(c, user)
 		return true

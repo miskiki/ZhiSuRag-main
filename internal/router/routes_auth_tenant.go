@@ -242,12 +242,8 @@ func RegisterSystemRoutes(
 
 // RegisterSystemAdminRoutes registers system administration routes.
 //
-// All endpoints under this group are gated to SystemAdmin users (i.e.
-// User.IsSystemAdmin == true). These are platform-wide operations
-// independent of per-tenant Owner/Admin/Contributor/Viewer roles —
-// they let org-level superusers grant/revoke system-admin status and,
-// in later milestones, will host global settings, built-in models, and
-// cross-tenant observability.
+// Platform operations are independent of workspace roles. Only explicitly
+// delegated account operations are available to account administrators.
 //
 // Mounted under /api/v1/system/admin/* so the URL scheme stays aligned
 // with the existing /api/v1/system/info family. Front-end clients live
@@ -262,6 +258,13 @@ func RegisterSystemAdminRoutes(
 	auditLogHandler *handler.AuditLogHandler,
 	g *rbacGuards,
 ) {
+	accountRoutes := r.Group("/system/admin", middleware.RequireAccountAdmin())
+	accountRoutes.POST("/users/create", handler.CreateSystemUser)
+	accountRoutes.POST("/users/reset-password", handler.ResetUserPassword)
+	accountRoutes.GET("/users", handler.AdminListUsers)
+	accountRoutes.GET("/accounts/overview", handler.AccountOverview)
+	r.POST("/auth/account-activity", handler.RecordAccountActivity)
+
 	// Apply SystemAdmin() at the group level — every route below inherits
 	// the guard, so adding new endpoints can't accidentally drop the gate.
 	adminRoutes := r.Group("/system/admin", g.SystemAdmin())
@@ -270,14 +273,13 @@ func RegisterSystemAdminRoutes(
 		adminRoutes.POST("/promote", handler.PromoteUserToSystemAdmin)
 		adminRoutes.POST("/revoke", handler.RevokeSystemAdmin)
 		adminRoutes.GET("/list", handler.ListSystemAdmins)
-		adminRoutes.POST("/users/reset-password", handler.ResetUserPassword)
-		adminRoutes.POST("/users/create", handler.CreateSystemUser)
+		adminRoutes.PUT("/users/:user_id/account-admin", handler.SetAccountAdmin)
 		// v2.19 账号管理：平台级账号增查改禁 + 会话治理 + 跨空间角色调整。
 		// 组级 SystemAdmin() 守卫自动继承；不对 API Key 声明（default-deny）。
 		// GET /users、GET /users/:user_id 与既有 POST /users/create、
 		// /users/reset-password 属不同方法树，gin 静态/参数段共存无冲突。
-		adminRoutes.GET("/users", handler.AdminListUsers)
 		adminRoutes.GET("/users/:user_id", handler.AdminGetUserDetail)
+		adminRoutes.GET("/users/:user_id/deletion-preview", handler.AdminAccountDeletionPreview)
 		adminRoutes.PUT("/users/:user_id", handler.AdminUpdateUser)
 		adminRoutes.PUT("/users/:user_id/status", handler.AdminSetUserStatus)
 		adminRoutes.POST("/users/:user_id/force-logout", handler.AdminForceLogout)

@@ -27,12 +27,15 @@ func (s *selfUsernameStub) GetCurrentUser(context.Context) (*types.User, error) 
 	}
 	return s.actor, nil
 }
-func (s *selfUsernameStub) UpdateMyUsername(_ context.Context, id, name string) (*types.User, error) {
+func (s *selfUsernameStub) UpdateMyUsername(_ context.Context, id, name string) (*types.UsernameChange, error) {
 	s.calledID = id
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &types.User{ID: id, Username: name}, nil
+	return &types.UsernameChange{
+		User:      &types.User{ID: id, Username: name},
+		Workspace: &types.WorkspaceNameChange{ID: 12, Name: "newname的空间"},
+	}, nil
 }
 func TestUpdateMyUsernameUsesAuthenticatedIdentity(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -47,7 +50,7 @@ func TestUpdateMyUsernameUsesAuthenticatedIdentity(t *testing.T) {
 		r.ServeHTTP(w, req)
 		return w
 	}
-	if w := request(); w.Code != http.StatusOK || stub.calledID != "signed-in" {
+	if w := request(); w.Code != http.StatusOK || stub.calledID != "signed-in" || !bytes.Contains(w.Body.Bytes(), []byte(`"workspace":{"id":12,"name":"newname的空间"}`)) {
 		t.Fatalf("status=%d actor=%q body=%s", w.Code, stub.calledID, w.Body.String())
 	}
 	stub.err = service.ErrUserUsernameExists

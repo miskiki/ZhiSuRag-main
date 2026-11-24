@@ -239,6 +239,9 @@ const submitUsernameChange = async () => {
     const resp = await updateMyUsername(name)
     if (userInfo.value) userInfo.value = { ...userInfo.value, username: resp.data.username }
     if (authStore.user) authStore.setUser({ ...authStore.user, username: resp.data.username })
+    if (resp.data.workspace) {
+      authStore.updateWorkspaceName(resp.data.workspace.id, resp.data.workspace.name)
+    }
     usernamePopupVisible.value = false
     MessagePlugin.success(t('userProfile.changeUsername.success'))
   } catch (err: any) {

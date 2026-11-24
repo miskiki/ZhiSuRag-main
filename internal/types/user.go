@@ -95,7 +95,9 @@ type User struct {
 	// Whether the user can access all workspaces (cross-workspace access)
 	CanAccessAllTenants bool `json:"can_access_all_tenants" gorm:"default:false"`
 	// Whether the user is a system administrator (independent of workspace roles)
-	IsSystemAdmin bool `json:"is_system_admin" gorm:"default:false;index"`
+	IsSystemAdmin         bool       `json:"is_system_admin" gorm:"default:false;index"`
+	IsAccountAdmin        bool       `json:"is_account_admin" gorm:"not null;default:false"`
+	LastAccountActivityAt *time.Time `json:"-"`
 	// Per-user UI/feature preferences.
 	// Stored as JSON (jsonb on Postgres, TEXT on SQLite) via the
 	// driver.Valuer / sql.Scanner methods on UserPreferences.
@@ -109,6 +111,11 @@ type User struct {
 
 	// Association relationship, not stored in the database
 	Tenant *Tenant `json:"tenant,omitempty" gorm:"foreignKey:TenantID"`
+}
+
+type UsernameChange struct {
+	*User
+	Workspace *WorkspaceNameChange
 }
 
 // AuthToken represents an authentication token
@@ -292,9 +299,16 @@ type UserInfo struct {
 	IsActive            bool            `json:"is_active"`
 	CanAccessAllTenants bool            `json:"can_access_all_tenants"`
 	IsSystemAdmin       bool            `json:"is_system_admin"`
+	IsAccountAdmin      bool            `json:"is_account_admin"`
 	Preferences         UserPreferences `json:"preferences"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`
+}
+
+type AccountOverview struct {
+	Total          int64 `json:"total"`
+	Enabled        int64 `json:"enabled"`
+	RecentlyActive int64 `json:"recently_active"`
 }
 
 // ToUserInfo converts User to UserInfo (without sensitive data)
@@ -308,6 +322,7 @@ func (u *User) ToUserInfo() *UserInfo {
 		IsActive:            u.IsActive,
 		CanAccessAllTenants: u.CanAccessAllTenants,
 		IsSystemAdmin:       u.IsSystemAdmin,
+		IsAccountAdmin:      u.IsAccountAdmin,
 		Preferences:         u.Preferences,
 		CreatedAt:           u.CreatedAt,
 		UpdatedAt:           u.UpdatedAt,

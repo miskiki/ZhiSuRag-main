@@ -2958,21 +2958,21 @@
         }
       },
       admins: {
-        label: '시스템 관리자',
+        label: '최고 관리자',
         description: '플랫폼 수준 권한을 가진 사용자입니다. 오른쪽에 이메일을 입력하고 엔터를 누르면 해당 사용자를 관리자로 승격하고, 태그의 ×를 누르면 권한을 회수합니다. 본인은 관리자이지만 목록에 표시되지 않으며 자신의 권한을 회수할 수 없습니다.',
         placeholder: '사용자 이메일을 입력하고 엔터를 누르세요',
-        loadFailed: '시스템 관리자 정보를 불러오지 못했습니다',
-        saveSuccess: '시스템 관리자가 업데이트되었습니다',
-        saveFailed: '시스템 관리자 업데이트 실패',
+        loadFailed: '최고 관리자 정보를 불러오지 못했습니다',
+        saveSuccess: '최고 관리자가 업데이트되었습니다',
+        saveFailed: '최고 관리자 업데이트 실패',
         confirm: {
           revoke: {
-            header: '시스템 관리자 권한 회수',
-            body: '{email} 사용자의 시스템 관리자 권한을 회수하시겠습니까? 회수 후에는 시스템 수준 기능에 더 이상 접근할 수 없습니다.',
+            header: '최고 관리자 권한 회수',
+            body: '{email} 사용자의 최고 관리자 권한을 회수하시겠습니까? 회수 후에는 최고 관리자 권한을 잃습니다.',
             confirmBtn: '회수 확인'
           },
           promote: {
-            header: '시스템 관리자로 승격',
-            body: '{email} 사용자를 시스템 관리자로 승격하시겠습니까? 이 사용자는 모든 워크스페이스 접근, 시스템 설정 변경, 관리자 명단 관리 등 플랫폼 수준의 권한을 갖게 됩니다.',
+            header: '최고 관리자로 승격',
+            body: '{email} 사용자를 최고 관리자로 승격하시겠습니까? 이 사용자는 모든 워크스페이스 접근, 시스템 설정 변경, 관리자 명단 관리 등 플랫폼 수준의 권한을 갖게 됩니다.',
             confirmBtn: '승격 확인'
           }
         }
@@ -5670,6 +5670,17 @@
   },
 
   accountManagement: {
+    cleanupPreview: {
+      title: "계정 정리 범위 보기",
+      backup: "영구 삭제 전에 필요한 정보를 백업하세요. 지식 베이스 전체를 삭제하면 다른 구성원이 업로드한 파일도 삭제됩니다.",
+      limits: "확인 가능한 리소스만 표시됩니다. 일부 이전 콘텐츠는 소유자를 확인할 수 없습니다.",
+      workspaces: "개인 작업 공간",
+      knowledgeBases: "전체 지식 베이스",
+      documents: "문서 수",
+      otherDocuments: "다른 지식 베이스의 확인 가능한 문서",
+      agents: "에이전트",
+      loadError: "정리 범위를 불러오지 못했습니다",
+    },
     title: '계정 관리',
     description: '플랫폼 전체 계정 관리: 모든 계정 조회, 프로필 편집, 활성화/비활성화, 워크스페이스 간 역할 조정, 멀티 디바이스 세션 조회 및 강제 로그아웃. 모든 민감 작업은 감사 로그에 기록됩니다.',
     searchPlaceholder: '사용자명 또는 이메일 검색',
@@ -5689,7 +5700,17 @@
     colUserId: '사용자 ID',
     colCreatedAt: '생성일',
     colActions: '작업',
-    badgeSystemAdmin: '시스템 관리자',
+    badgeSystemAdmin: '최고 관리자',
+    badgeAccountAdmin: '시스템 관리자(계정 관리)',
+    overview: '계정 {total}개 · 활성화 {enabled}개 · 최근 5분간 활동 {recently_active}개',
+    grantAccountAdmin: '계정 관리 권한 부여',
+    revokeAccountAdmin: '계정 관리 권한 해제',
+    accountRoleFailed: '계정 관리 권한을 업데이트하지 못했습니다',
+    resetPassword: '비밀번호 재설정',
+    newPassword: '새 비밀번호',
+    resetPasswordWarning: '재설정하면 이 계정의 기존 로그인 세션이 종료됩니다.',
+    passwordResetDone: '비밀번호가 재설정되었습니다',
+    passwordResetFailed: '비밀번호를 재설정하지 못했습니다',
     badgeSuperuser: '크로스 워크스페이스',
     disableConfirm: '"{name}" 계정을 비활성화하시겠습니까? 로그인이 차단되고 온라인 기기는 즉시 로그아웃됩니다.',
     enableConfirm: '"{name}" 계정을 다시 활성화하시겠습니까? 이후 다시 로그인할 수 있습니다.',

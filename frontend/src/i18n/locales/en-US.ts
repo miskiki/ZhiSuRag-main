@@ -1807,6 +1807,17 @@
   },
 
   accountManagement: {
+    cleanupPreview: {
+      title: "Preview account cleanup",
+      backup: "Back up any information you need before permanent deletion. Deleting an entire knowledge base also removes files uploaded by other members.",
+      limits: "This preview shows identifiable resources. Some older content has no verifiable ownership record.",
+      workspaces: "Personal workspaces",
+      knowledgeBases: "Entire knowledge bases",
+      documents: "Documents",
+      otherDocuments: "Identifiable documents in other knowledge bases",
+      agents: "Agents",
+      loadError: "Could not load the cleanup preview",
+    },
     title: 'Account Management',
     description: 'Platform-wide account governance: browse all accounts, edit profiles, enable/disable, adjust cross-workspace roles, review multi-device sessions and force logout. Every sensitive action is audit-logged.',
     searchPlaceholder: 'Search username or email',
@@ -1826,7 +1837,17 @@
     colUserId: 'User ID',
     colCreatedAt: 'Created',
     colActions: 'Actions',
-    badgeSystemAdmin: 'System Admin',
+    badgeSystemAdmin: 'Super administrator',
+    badgeAccountAdmin: 'System administrator (accounts)',
+    overview: '{total} accounts · {enabled} enabled · {recently_active} active in the last 5 minutes',
+    grantAccountAdmin: 'Grant account administration',
+    revokeAccountAdmin: 'Revoke account administration',
+    accountRoleFailed: 'Could not update account permissions',
+    resetPassword: 'Reset password',
+    newPassword: 'New password',
+    resetPasswordWarning: 'Resetting revokes the current sessions for this account.',
+    passwordResetDone: 'Password reset',
+    passwordResetFailed: 'Could not reset password',
     badgeSuperuser: 'Cross-workspace',
     disableConfirm: 'Disable the account "{name}"? The user will be locked out and every online device is signed out immediately.',
     enableConfirm: 'Re-enable the account "{name}"? The user can sign in again afterwards.',
@@ -4095,21 +4116,21 @@
         failed: 'Reset failed'
       },
       admins: {
-        label: 'System administrators',
+        label: 'Super administrators',
         description: 'Users with platform-level privileges. Type an email and press Enter to promote a user; click × on a tag to revoke. You (yourself) are an administrator and are not shown in the list — you cannot revoke your own access.',
         placeholder: 'Type a user email and press Enter',
-        loadFailed: 'Failed to load system administrators',
-        saveSuccess: 'System administrators updated',
-        saveFailed: 'Failed to update system administrators',
+        loadFailed: 'Failed to load super administrators',
+        saveSuccess: 'Super administrators updated',
+        saveFailed: 'Failed to update super administrators',
         confirm: {
           promote: {
-            header: 'Promote to system administrator',
-            body: 'Promote {email} to system administrator? This user will gain platform-level privileges: access to every workspace, system settings, and the admin roster itself.',
+            header: 'Promote to super administrator',
+            body: 'Promote {email} to super administrator? This user will gain platform-level privileges: access to every workspace, system settings, and the admin roster itself.',
             confirmBtn: 'Promote'
           },
           revoke: {
-            header: 'Revoke system administrator',
-            body: 'Revoke system-administrator privileges from {email}? They will lose access to all system-level features.',
+            header: 'Revoke super administrator',
+            body: 'Revoke super administrator privileges from {email}?',
             confirmBtn: 'Revoke'
           }
         }

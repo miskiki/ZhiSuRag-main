@@ -2,7 +2,7 @@
   <div class="account-management">
     <header class="section-header">
       <h2>{{ t('accountManagement.title') }}</h2>
-      <p class="section-description">{{ t('accountManagement.description') }}</p>
+      <p v-if="overview" class="section-description">{{ t('accountManagement.overview', { ...overview }) }}</p>
     </header>
 
     <div class="toolbar">
@@ -71,16 +71,33 @@
               <t-tag v-if="u.is_system_admin" theme="warning" variant="light" size="small">
                 {{ t('accountManagement.badgeSystemAdmin') }}
               </t-tag>
+              <t-tag v-else-if="u.is_account_admin" variant="light" size="small">
+                {{ t('accountManagement.badgeAccountAdmin') }}
+              </t-tag>
               <span v-else class="muted">—</span>
             </td>
             <td><span class="muted">{{ formatDate(u.created_at) }}</span></td>
             <td>
               <div class="user-table__actions">
-                <t-button variant="text" size="small" @click="openDetail(u)">
+                <t-button v-if="authStore.isSystemAdmin" variant="text" size="small" @click="openDetail(u)">
                   {{ t('accountManagement.actions.detail') }}
                 </t-button>
+                <t-button
+                  v-if="u.id !== currentUserId && (authStore.isSystemAdmin || (!u.is_system_admin && !u.is_account_admin && !u.can_access_all_tenants))"
+                  variant="text" size="small" @click="openReset(u)"
+                >{{ t('accountManagement.resetPassword') }}</t-button>
                 <t-popconfirm
-                  v-if="u.id !== currentUserId"
+                  v-if="authStore.isSystemAdmin && !u.is_system_admin"
+                  :content="t(u.is_account_admin ? 'accountManagement.revokeAccountAdmin' : 'accountManagement.grantAccountAdmin')"
+                  placement="bottom-right"
+                  @confirm="toggleAccountAdmin(u)"
+                >
+                  <t-button variant="text" size="small" :loading="roleBusyId === u.id">
+                    {{ t(u.is_account_admin ? 'accountManagement.revokeAccountAdmin' : 'accountManagement.grantAccountAdmin') }}
+                  </t-button>
+                </t-popconfirm>
+                <t-popconfirm
+                  v-if="authStore.isSystemAdmin && u.id !== currentUserId"
                   :content="u.is_active
                     ? t('accountManagement.disableConfirm', { name: u.username })
                     : t('accountManagement.enableConfirm', { name: u.username })"
@@ -98,6 +115,12 @@
                     {{ u.is_active ? t('accountManagement.actions.disable') : t('accountManagement.actions.enable') }}
                   </t-button>
                 </t-popconfirm>
+                <t-button
+                  v-if="authStore.isSystemAdmin && u.id !== currentUserId"
+                  variant="text"
+                  size="small"
+                  @click="openCleanupPreview(u)"
+                >{{ t('accountManagement.cleanupPreview.title') }}</t-button>
               </div>
             </td>
           </tr>
@@ -150,7 +173,61 @@
       </div>
     </SettingDrawer>
 
+    <SettingDrawer
+      :visible="resetTarget !== null"
+      :title="t('accountManagement.resetPassword')"
+      :description="resetTarget?.email"
+      :confirm-text="t('accountManagement.resetPassword')"
+      :confirm-loading="resetting"
+      :confirm-disabled="!newPassword"
+      :close-on-overlay-click="false"
+      @update:visible="closeReset"
+      @confirm="submitReset"
+    >
+      <div class="create-form">
+        <div class="create-form__row">
+          <label for="account-reset-password">{{ t('accountManagement.newPassword') }}</label>
+          <t-input id="account-reset-password" v-model="newPassword" type="password" autocomplete="new-password" />
+        </div>
+        <t-alert theme="warning" :message="t('accountManagement.resetPasswordWarning')" />
+      </div>
+    </SettingDrawer>
+
+    <SettingDrawer
+      :visible="cleanupTarget !== null"
+      :title="t('accountManagement.cleanupPreview.title')"
+      :description="cleanupTarget?.email"
+      hide-footer
+      @update:visible="closeCleanupPreview"
+    >
+      <div class="create-form">
+        <t-alert theme="warning" :message="t('accountManagement.cleanupPreview.backup')" />
+        <t-loading v-if="cleanupLoading" size="small" />
+        <t-alert v-else-if="cleanupError" theme="error" :message="t('accountManagement.cleanupPreview.loadError')" />
+        <div v-else-if="cleanupPreview">
+          <h3>{{ t('accountManagement.cleanupPreview.workspaces') }}</h3>
+          <ul v-if="cleanupPreview.personal_workspaces.length">
+            <li v-for="workspace in cleanupPreview.personal_workspaces" :key="workspace.id">
+              {{ workspace.name }} (#{{ workspace.id }})
+            </li>
+          </ul>
+          <span v-else>—</span>
+          <h3>{{ t('accountManagement.cleanupPreview.knowledgeBases') }}</h3>
+          <ul v-if="cleanupPreview.knowledge_bases.length">
+            <li v-for="kb in cleanupPreview.knowledge_bases" :key="kb.id">
+              {{ kb.name }} (#{{ kb.tenant_id }}) · {{ t('accountManagement.cleanupPreview.documents') }} {{ kb.documents }}
+            </li>
+          </ul>
+          <span v-else>—</span>
+          <p>{{ t('accountManagement.cleanupPreview.otherDocuments') }} · {{ cleanupPreview.other_documents }}</p>
+          <p>{{ t('accountManagement.cleanupPreview.agents') }} · {{ cleanupPreview.custom_agents }}</p>
+          <t-alert theme="info" :message="t('accountManagement.cleanupPreview.limits')" />
+        </div>
+      </div>
+    </SettingDrawer>
+
     <AccountDetailDrawer
+      v-if="authStore.isSystemAdmin"
       v-model:visible="detailVisible"
       :user-id="detailUserId"
       @changed="reload"
@@ -166,9 +243,15 @@ import SettingDrawer from '@/components/settings/SettingDrawer.vue'
 import AccountDetailDrawer from './AccountDetailDrawer.vue'
 import { useAuthStore } from '@/stores/auth'
 import {
+  adminGetAccountDeletionPreview,
   adminListUsers,
   adminSetUserStatus,
   createSystemUser,
+  getAccountOverview,
+  resetUserPassword,
+  setAccountAdmin,
+  type AccountOverview,
+  type AccountDeletionPreview,
   type AdminUserListItem,
 } from '@/api/system'
 
@@ -176,9 +259,38 @@ const { t } = useI18n()
 const authStore = useAuthStore()
 const currentUserId = computed(() => authStore.currentUserId)
 
+const cleanupTarget = ref<AdminUserListItem | null>(null)
+const cleanupPreview = ref<AccountDeletionPreview>()
+const cleanupLoading = ref(false)
+const cleanupError = ref(false)
+let cleanupRequest = 0
+
+async function openCleanupPreview(user: AdminUserListItem) {
+  const request = ++cleanupRequest
+  cleanupTarget.value = user
+  cleanupPreview.value = undefined
+  cleanupLoading.value = true
+  cleanupError.value = false
+  try {
+    const preview = await adminGetAccountDeletionPreview(user.id)
+    if (request === cleanupRequest) cleanupPreview.value = preview
+  } catch {
+    if (request === cleanupRequest) cleanupError.value = true
+  } finally {
+    if (request === cleanupRequest) cleanupLoading.value = false
+  }
+}
+
+function closeCleanupPreview(visible: boolean) {
+  if (visible) return
+  cleanupRequest++
+  cleanupTarget.value = null
+}
+
 const loading = ref(false)
 const users = ref<AdminUserListItem[]>([])
 const total = ref(0)
+const overview = ref<AccountOverview>()
 const page = ref(1)
 const pageSize = 20
 const search = ref('')
@@ -193,6 +305,10 @@ const detailVisible = ref(false)
 const detailUserId = ref('')
 
 const statusBusyId = ref('')
+const roleBusyId = ref('')
+const resetTarget = ref<AdminUserListItem | null>(null)
+const newPassword = ref('')
+const resetting = ref(false)
 
 function formatDate(value?: string) {
   if (!value) return '—'
@@ -203,6 +319,7 @@ function formatDate(value?: string) {
 
 async function reload() {
   loading.value = true
+  const overviewRequest = getAccountOverview().catch(() => undefined)
   try {
     const resp = await adminListUsers({
       search: search.value.trim() || undefined,
@@ -216,6 +333,45 @@ async function reload() {
     MessagePlugin.error(error?.message || t('accountManagement.toasts.loadFailed'))
   } finally {
     loading.value = false
+  }
+  overview.value = await overviewRequest
+}
+
+function openReset(user: AdminUserListItem) {
+  newPassword.value = ''
+  resetTarget.value = user
+}
+
+function closeReset(visible: boolean) {
+  if (visible || resetting.value) return
+  resetTarget.value = null
+  newPassword.value = ''
+}
+
+async function submitReset() {
+  if (!resetTarget.value || !newPassword.value || resetting.value) return
+  resetting.value = true
+  try {
+    await resetUserPassword({ email: resetTarget.value.email, new_password: newPassword.value })
+    resetTarget.value = null
+    newPassword.value = ''
+    MessagePlugin.success(t('accountManagement.passwordResetDone'))
+  } catch (error: any) {
+    MessagePlugin.error(error?.message || t('accountManagement.passwordResetFailed'))
+  } finally {
+    resetting.value = false
+  }
+}
+
+async function toggleAccountAdmin(user: AdminUserListItem) {
+  roleBusyId.value = user.id
+  try {
+    await setAccountAdmin(user.id, !user.is_account_admin)
+    await reload()
+  } catch (error: any) {
+    MessagePlugin.error(error?.message || t('accountManagement.accountRoleFailed'))
+  } finally {
+    roleBusyId.value = ''
   }
 }
 

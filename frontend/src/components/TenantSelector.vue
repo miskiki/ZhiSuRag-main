@@ -29,10 +29,10 @@
               :class="['tenant-item', { selected: isSelected(tenant.id) }]" @click="selectTenant(tenant.id)">
               <div class="tenant-item-content">
                 <div class="tenant-item-avatar" :class="{ active: isSelected(tenant.id) }">
-                  {{ tenant.name.charAt(0).toUpperCase() }}
+                  {{ tenantDisplayName(tenant).charAt(0).toUpperCase() }}
                 </div>
                 <div class="tenant-item-info">
-                  <span class="tenant-item-name">{{ tenant.name }}</span>
+                  <span class="tenant-item-name">{{ tenantDisplayName(tenant) }}</span>
                   <span class="tenant-item-id">ID: {{ tenant.id }}</span>
                 </div>
               </div>
@@ -111,16 +111,17 @@ const currentTenantId = computed(() => {
 
 const currentTenantName = computed(() => {
   if (!currentTenantId.value) return t('tenant.unknown')
-  // 首先从当前加载的空间列表中查找
   const tenant = tenants.value.find(t => t.id === currentTenantId.value)
-  if (tenant) return tenant.name
-  // 如果是选中的空间，使用保存的空间名称
-  if (selectedTenantId.value && authStore.selectedTenantName) {
-    return authStore.selectedTenantName
-  }
-  // 最后使用默认空间名称
-  return authStore.tenant?.name || t('tenant.unknown')
+  return authStore.currentTenantName || tenant?.name || t('tenant.unknown')
 })
+
+function tenantDisplayName(tenant: TenantInfo): string {
+  if (Number(tenant.id) === Number(currentTenantId.value)) return currentTenantName.value
+  if (Number(tenant.id) === Number(defaultTenantId.value)) {
+    return authStore.memberships.find((membership) => Number(membership.tenant_id) === Number(tenant.id))?.tenant_name || tenant.name
+  }
+  return tenant.name
+}
 
 const hasMore = computed(() => {
   return tenants.value.length < total.value
@@ -175,11 +176,10 @@ const selectTenant = (tenantId: number) => {
     ? (authStore.memberships ?? []).find((m) => Number(m.tenant_id) === tenantId)?.tenant_name
       || null
     : null
-  authStore.setSelectedTenant(tenantId, selectedTenant?.name || homeNameFallback || null)
+  const selectedName = selectedTenant ? tenantDisplayName(selectedTenant) : homeNameFallback
+  authStore.setSelectedTenant(tenantId, selectedName)
   closeDropdown()
-  const displayName = selectedTenant?.name
-    || homeNameFallback
-    || `#${tenantId}`
+  const displayName = selectedName || `#${tenantId}`
   // Cross-tenant superusers may not have a membership row in the target
   // tenant; in that case skip the role line rather than show a misleading
   // empty/raw value.

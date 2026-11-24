@@ -381,6 +381,7 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 ])
 
 const canSeeSection = (key: string): boolean => {
+  if (key === 'account-management') return authStore.isSystemAdmin || authStore.user?.is_account_admin === true
   if (key === 'organization-structure' || key === 'organization-people' || key === 'organization-audit') return enterpriseEnabled
   if (key === 'workspace-access-preview') return enterpriseEnabled && authStore.isSystemAdmin && !!authStore.currentTenantId
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
@@ -456,6 +457,7 @@ const navItems = computed(() => {
   // 此时只保留账户级入口；空间信息、成员、配置类、版本信息一律不渲染。
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
     return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) ||
+      (it.key === 'account-management' && canSeeSection(it.key)) ||
       (['organization-people', 'organization-structure', 'organization-audit'].includes(it.key) && canSeeSection(it.key))) && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))

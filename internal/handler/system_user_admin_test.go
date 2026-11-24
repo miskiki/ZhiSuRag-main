@@ -33,15 +33,15 @@ type systemAdminUserSvcStub struct {
 	oldRole  types.TenantRole
 	newRole  types.TenantRole
 
-	errList    error
-	errDetail  error
-	errUpdate  error
-	errStatus  error
-	errForce   error
-	errSess    error
-	errRevoke  error
-	errRole    error
-	errRemove  error
+	errList   error
+	errDetail error
+	errUpdate error
+	errStatus error
+	errForce  error
+	errSess   error
+	errRevoke error
+	errRole   error
+	errRemove error
 
 	// call records
 	lastActorID  string

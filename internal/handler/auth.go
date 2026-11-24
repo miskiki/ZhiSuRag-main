@@ -1155,7 +1155,7 @@ func (h *AuthHandler) ValidateToken(c *gin.Context) {
 	})
 }
 
-// UpdateMyUsername changes the name of the authenticated account only.
+// UpdateMyUsername changes the authenticated account name and its eligible workspace name.
 func (h *AuthHandler) UpdateMyUsername(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, err := h.userService.GetCurrentUser(ctx)
@@ -1171,7 +1171,7 @@ func (h *AuthHandler) UpdateMyUsername(c *gin.Context) {
 		return
 	}
 	updater, ok := h.userService.(interface {
-		UpdateMyUsername(context.Context, string, string) (*types.User, error)
+		UpdateMyUsername(context.Context, string, string) (*types.UsernameChange, error)
 	})
 	if !ok {
 		c.Error(errors.NewInternalServerError("Username update unavailable"))
@@ -1190,5 +1190,9 @@ func (h *AuthHandler) UpdateMyUsername(c *gin.Context) {
 		c.Error(errors.NewInternalServerError("Failed to update username"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"username": updated.Username}})
+	data := gin.H{"username": updated.Username}
+	if updated.Workspace != nil {
+		data["workspace"] = updated.Workspace
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": data})
 }

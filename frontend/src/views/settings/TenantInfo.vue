@@ -555,18 +555,7 @@ const saveTenantName = async () => {
       if (tenantInfo.value) {
         tenantInfo.value = { ...tenantInfo.value, name: newName }
       }
-      if (authStore.tenant && String(authStore.tenant.id) === String(tenantInfo.value?.id)) {
-        authStore.setTenant({ ...authStore.tenant, name: newName })
-      }
-      // memberships 里的 tenant_name 是空间切换器读的字段，一并同步避免显示旧名字。
-      if (authStore.memberships?.length) {
-        const next = authStore.memberships.map((m) =>
-          String(m.tenant_id) === String(tenantInfo.value?.id)
-            ? { ...m, tenant_name: newName }
-            : m,
-        )
-        authStore.setMemberships(next)
-      }
+      authStore.updateWorkspaceName(Number(tenantInfo.value?.id), newName)
       MessagePlugin.success(t('tenant.details.editNameSuccess'))
       editing.value = false
     } else {

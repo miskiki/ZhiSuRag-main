@@ -2960,21 +2960,21 @@
         }
       },
       admins: {
-        label: '系统管理员',
-        description: '拥有平台级权限的用户。在右侧输入邮箱并回车即可提升用户为管理员；点击 × 即为撤销其权限。当前你（自己）已是管理员，不在列表中显示，也无法被自己撤销。',
+        label: '超级管理员',
+        description: '拥有平台级权限的用户。在右侧输入邮箱并回车即可提升用户为超级管理员；点击 × 即为撤销其权限。当前你（自己）已是超级管理员，不在列表中显示，也无法被自己撤销。',
         placeholder: '输入用户邮箱并回车',
-        loadFailed: '加载系统管理员失败',
-        saveSuccess: '已更新系统管理员',
-        saveFailed: '更新系统管理员失败',
+        loadFailed: '加载超级管理员失败',
+        saveSuccess: '已更新超级管理员',
+        saveFailed: '更新超级管理员失败',
         confirm: {
           revoke: {
-            header: '撤销系统管理员',
-            body: '确认撤销 {email} 的系统管理员权限？撤销后该用户将无法再访问任何系统级功能。',
+            header: '撤销超级管理员',
+            body: '确认撤销 {email} 的超级管理员权限？撤销后该用户将失去超级管理员权限。',
             confirmBtn: '确认撤销'
           },
           promote: {
-            header: '提升为系统管理员',
-            body: '确认将 {email} 提升为系统管理员？该用户将获得平台级权限，可访问所有空间、修改系统设置、管理其他管理员。',
+            header: '提升为超级管理员',
+            body: '确认将 {email} 提升为超级管理员？该用户将获得平台级权限，可访问所有空间、修改系统设置、管理其他管理员。',
             confirmBtn: '确认提升'
           }
         }
@@ -5672,6 +5672,17 @@
   },
 
   accountManagement: {
+    cleanupPreview: {
+      title: "查看清退范围",
+      backup: "永久删除前请先备份需要保留的信息。整库删除会包含其他成员上传的文件。",
+      limits: "以下仅显示当前可识别的资源。部分历史内容缺少可核实的归属记录。",
+      workspaces: "个人空间",
+      knowledgeBases: "整库清退范围",
+      documents: "文档数",
+      otherDocuments: "其他知识库中可识别的文档",
+      agents: "智能体",
+      loadError: "清退范围读取失败",
+    },
     title: '账号管理',
     description: '平台级账号治理：查看全部账号、编辑资料、启用/禁用、调整跨空间角色、查看多端登录会话并强制下线。所有敏感操作均记录审计日志。',
     searchPlaceholder: '搜索用户名或邮箱',
@@ -5691,7 +5702,17 @@
     colUserId: '用户 ID',
     colCreatedAt: '创建时间',
     colActions: '操作',
-    badgeSystemAdmin: '系统管理员',
+    badgeSystemAdmin: '超级管理员',
+    badgeAccountAdmin: '系统管理员（账号管理）',
+    overview: '账号总数 {total} · 已启用 {enabled} · 最近 5 分钟活跃 {recently_active}',
+    grantAccountAdmin: '授予账号管理权限',
+    revokeAccountAdmin: '撤销账号管理权限',
+    accountRoleFailed: '更新账号管理权限失败',
+    resetPassword: '重置密码',
+    newPassword: '新密码',
+    resetPasswordWarning: '重置会使该账号的现有登录会话失效。',
+    passwordResetDone: '密码已重置',
+    passwordResetFailed: '密码重置失败',
     badgeSuperuser: '跨空间',
     disableConfirm: '确定禁用账号「{name}」吗？该账号将无法登录，且全部在线设备立即下线。',
     enableConfirm: '确定恢复账号「{name}」吗？恢复后即可重新登录。',

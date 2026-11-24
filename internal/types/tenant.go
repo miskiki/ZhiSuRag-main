@@ -84,6 +84,7 @@ func GetDefaultRetrieverEngines() []RetrieverEngineParams {
 
 // Tenant represents the tenant
 type Tenant struct {
+	PersonalWorkspaceOwnerID string `json:"-" yaml:"-" gorm:"type:varchar(36);not null;default:''"`
 	// ID
 	ID uint64 `yaml:"id"                  json:"id"                  gorm:"primaryKey"`
 	// Name
@@ -126,6 +127,17 @@ type Tenant struct {
 	UpdatedAt time.Time `yaml:"updated_at"          json:"updated_at"`
 	// Deletion time
 	DeletedAt gorm.DeletedAt `yaml:"deleted_at"          json:"deleted_at"          gorm:"index"`
+}
+
+const DefaultPersonalWorkspaceDescription = "Default workspace"
+
+func DefaultPersonalWorkspaceName(username string) string {
+	return username + "的空间"
+}
+
+type WorkspaceNameChange struct {
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
 }
 
 // RetrieverEngines represents the retriever engines for a tenant

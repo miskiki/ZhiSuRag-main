@@ -1,0 +1,2 @@
+ALTER TABLE users ADD COLUMN is_account_admin BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN last_account_activity_at TIMESTAMPTZ;

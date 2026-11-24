@@ -16,7 +16,7 @@ func TestUpdateMyUsernamePersistenceAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&types.User{}); err != nil {
+	if err := db.AutoMigrate(&types.User{}, &types.Tenant{}, &types.TenantMember{}); err != nil {
 		t.Fatal(err)
 	}
 	repo := repository.NewUserRepository(db)
@@ -66,5 +66,68 @@ func TestUpdateMyUsernamePersistenceAndValidation(t *testing.T) {
 	other, err := repo.GetUserByID(ctx, "user2")
 	if err != nil || other.Username != "已存在" {
 		t.Fatalf("other user changed: %+v %v", other, err)
+	}
+}
+
+func TestUsernameChangeKeepsPersonalWorkspaceNameInSync(t *testing.T) {
+	for _, tc := range []struct {
+		label, name, description, role, marker string
+		anotherMember, wantSync                bool
+	}{
+		{"legacy default", "旧名字的空间", "Default workspace", "owner", "", false, true},
+		{"legacy English default", "旧名字's Workspace", "Default workspace", "owner", "", false, true},
+		{"custom English name", "旧名字's Workspace", "Team notes", "owner", "", false, false},
+		{"legacy personal space renamed to match account", "旧名字", "Default workspace", "owner", "", false, true},
+		{"new default with edited description", "旧名字的空间", "My notes", "owner", "self", false, true},
+		{"custom name", "研发笔记", "Default workspace", "owner", "self", false, false},
+		{"joined", "旧名字的空间", "Default workspace", "contributor", "", false, false},
+		{"shared", "旧名字的空间", "Default workspace", "owner", "self", true, false},
+		{"manual", "旧名字的空间", "Shared team workspace", "owner", "", false, false},
+		{"another account's workspace", "旧名字的空间", "Default workspace", "owner", "other", false, false},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(db.AutoMigrate(&types.User{}, &types.Tenant{}, &types.TenantMember{}))
+			tenant := &types.Tenant{Name: tc.name, Description: tc.description, PersonalWorkspaceOwnerID: tc.marker}
+			must(db.Create(tenant).Error)
+			repo := repository.NewUserRepository(db)
+			ctx := context.Background()
+			must(repo.CreateUser(ctx, &types.User{ID: "self", TenantID: tenant.ID, Username: "旧名字", Email: "self@example.com", PasswordHash: "hash"}))
+			must(db.Create(&types.TenantMember{UserID: "self", TenantID: tenant.ID, Role: types.TenantRole(tc.role), Status: "active"}).Error)
+			if tc.anotherMember {
+				must(db.Create(&types.TenantMember{UserID: "other", TenantID: tenant.ID, Role: "viewer", Status: "active"}).Error)
+			}
+			svc := &userService{userRepo: repo}
+			updated, err := svc.UpdateMyUsername(ctx, "self", "新名字")
+			must(err)
+			if updated.Username != "新名字" {
+				t.Fatalf("username = %q", updated.Username)
+			}
+			must(db.First(tenant, tenant.ID).Error)
+			want := tc.name
+			if tc.wantSync {
+				want = "新名字的空间"
+				if tc.name == "旧名字" || tc.name == "旧名字's Workspace" {
+					want = "新名字"
+				}
+				if updated.Workspace == nil || updated.Workspace.ID != tenant.ID || updated.Workspace.Name != want {
+					t.Fatalf("missing workspace response: %+v", updated.Workspace)
+				}
+			} else if updated.Workspace != nil {
+				t.Fatalf("unexpected workspace response: %+v", updated.Workspace)
+			}
+			if tenant.Name != want {
+				t.Fatalf("workspace = %q, want %q", tenant.Name, want)
+			}
+		})
 	}
 }

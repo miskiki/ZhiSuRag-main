@@ -22,6 +22,7 @@ export interface LoginResponse {
     tenant_id: number
     can_access_all_tenants?: boolean
     is_system_admin?: boolean
+    is_account_admin?: boolean
     is_active: boolean
     created_at: string
     updated_at: string
@@ -115,6 +116,7 @@ export interface UserInfo {
   can_access_all_tenants?: boolean
   preferences?: UserPreferences
   is_system_admin?: boolean
+  is_account_admin?: boolean
   created_at: string
   updated_at: string
 }
@@ -154,6 +156,7 @@ export function userInfoFromApi(
     tenant_id: String(tid) || '',
     can_access_all_tenants: u?.can_access_all_tenants === true,
     is_system_admin: u?.is_system_admin === true,
+    is_account_admin: u?.is_account_admin === true,
     preferences: u?.preferences,
     created_at: u?.created_at || new Date().toISOString(),
     updated_at: u?.updated_at || new Date().toISOString(),
@@ -545,6 +548,9 @@ export async function registerByInvite(data: RegisterByInviteRequest): Promise<L
 }
 
 // Only the signed-in account can be renamed; the server determines its identity.
-export async function updateMyUsername(username: string): Promise<{ success: boolean; data: { username: string } }> {
+export async function updateMyUsername(username: string): Promise<{
+  success: boolean
+  data: { username: string; workspace?: { id: number; name: string } }
+}> {
   return put('/api/v1/auth/me/username', { username })
 }

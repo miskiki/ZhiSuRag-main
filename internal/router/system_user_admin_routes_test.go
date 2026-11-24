@@ -1,10 +1,54 @@
 package router
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/handler"
+	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
 )
+
+func TestDelegatedAdministratorRouteBoundaries(t *testing.T) {
+	engine := gin.New()
+	RegisterSystemAdminRoutes(engine.Group("/api/v1"), &handler.SystemHandler{}, nil, &rbacGuards{})
+
+	for _, tc := range []struct {
+		method       string
+		path         string
+		accountAdmin bool
+		want         int
+	}{
+		{http.MethodGet, "/users", false, 403},
+		{http.MethodGet, "/accounts/overview", false, 403},
+		{http.MethodGet, "/users", true, 503},
+		{http.MethodGet, "/accounts/overview", true, 503},
+		{http.MethodPost, "/users/create", true, 400},
+		{http.MethodPost, "/users/reset-password", true, 400},
+		{http.MethodGet, "/users/target", true, 403},
+		{http.MethodGet, "/users/target/deletion-preview", true, 403},
+		{http.MethodGet, "/users/target/deletion-preview", false, 403},
+		{http.MethodPut, "/users/target/account-admin", true, 403},
+		{http.MethodPut, "/users/target/status", true, 403},
+		{http.MethodPut, "/users/target/memberships/1", true, 403},
+		{http.MethodPost, "/users/target/force-logout", true, 403},
+		{http.MethodGet, "/settings", true, 403},
+		{http.MethodPost, "/promote", true, 403},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, "/api/v1/system/admin"+tc.path, nil)
+			ctx := context.WithValue(req.Context(), types.UserContextKey, &types.User{ID: "actor", IsAccountAdmin: tc.accountAdmin})
+			ctx = types.WithPrincipal(ctx, types.Principal{Type: types.PrincipalWebUser, ID: "actor"})
+			res := httptest.NewRecorder()
+			engine.ServeHTTP(res, req.WithContext(ctx))
+			if res.Code != tc.want {
+				t.Fatalf("status = %d, want %d", res.Code, tc.want)
+			}
+		})
+	}
+}
 
 // TestSystemUserAdminRouteTree_NoConflicts guards the v2.19 账号管理 route
 // family: under /system/admin/users* the same HTTP method tree mixes static
@@ -26,6 +70,7 @@ func TestSystemUserAdminRouteTree_NoConflicts(t *testing.T) {
 	admin.POST("/users/reset-password", noop)
 	admin.GET("/users", noop)
 	admin.GET("/users/:user_id", noop)
+	admin.GET("/users/:user_id/deletion-preview", noop)
 	admin.PUT("/users/:user_id", noop)
 	admin.PUT("/users/:user_id/status", noop)
 	admin.POST("/users/:user_id/force-logout", noop)
@@ -44,6 +89,7 @@ func TestSystemUserAdminRouteTree_NoConflicts(t *testing.T) {
 		"POST /system/admin/users/reset-password",
 		"GET /system/admin/users",
 		"GET /system/admin/users/:user_id",
+		"GET /system/admin/users/:user_id/deletion-preview",
 		"PUT /system/admin/users/:user_id",
 		"PUT /system/admin/users/:user_id/status",
 		"POST /system/admin/users/:user_id/force-logout",

@@ -107,6 +107,12 @@ func (h *SystemHandler) AdminListUsers(c *gin.Context) {
 		h.adminUserError(c, err)
 		return
 	}
+	if !types.IsSystemAdminFromContext(ctx) {
+		for _, user := range resp.Users {
+			user.Preferences = types.UserPreferences{}
+			user.TenantID = 0
+		}
+	}
 	c.JSON(http.StatusOK, resp)
 }
 

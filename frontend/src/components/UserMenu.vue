@@ -98,15 +98,10 @@
           <t-icon name="setting" class="menu-icon" />
           <span>{{ $t('general.allSettings') }}</span>
         </div>
-        <!--
-          System administration entry — visible only to users with the
-          platform-wide is_system_admin flag. Hidden for everyone else,
-          including tenant Owners. Real authorisation lives server-side
-          (RequireSystemAdmin middleware); this is UI gating only.
-        -->
-        <div v-if="authStore.isSystemAdmin" class="menu-item" @click="handleSystemAdmin">
+        <!-- Platform administrators land in the settings section they can manage. -->
+        <div v-if="authStore.isSystemAdmin || authStore.user?.is_account_admin" class="menu-item" @click="handleSystemAdmin">
           <t-icon name="server" class="menu-icon" />
-          <span>{{ $t('settings.navGroups.systemAdministration') }}</span>
+          <span>{{ $t(authStore.isSystemAdmin ? 'settings.navGroups.systemAdministration' : 'accountManagement.title') }}</span>
         </div>
         <div class="menu-divider"></div>
         <!-- 帮助与文档：打开站内产品说明书弹窗（Markdown 渲染），不再跳转 GitHub -->
@@ -253,8 +248,9 @@ const handleSettings = () => {
 // API keys and the audit log remain available beside it in the settings nav.
 const handleSystemAdmin = () => {
   menuVisible.value = false
-  uiStore.openSettings('system-global')
-  router.push({ path: '/platform/settings', query: { section: 'system-global' } })
+  const section = authStore.isSystemAdmin ? 'system-global' : 'account-management'
+  uiStore.openSettings(section)
+  router.push({ path: '/platform/settings', query: { section } })
 }
 
 // Hover-driven submenu controls. A small hide delay tolerates the pointer

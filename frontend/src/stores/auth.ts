@@ -295,6 +295,23 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('zhishu_memberships', JSON.stringify(memberships.value))
   }
 
+  const updateWorkspaceName = (id: number, name: string) => {
+    if (Number(tenant.value?.id) === id && tenant.value) {
+      setTenant({ ...tenant.value, name })
+    }
+    if (selectedTenantId.value === id) {
+      setSelectedTenant(id, name)
+    }
+    if (memberships.value.some((membership) => Number(membership.tenant_id) === id)) {
+      setMemberships(memberships.value.map((membership) =>
+        Number(membership.tenant_id) === id ? { ...membership, tenant_name: name } : membership,
+      ))
+    }
+    allTenants.value = allTenants.value.map((workspace) =>
+      Number(workspace.id) === id ? { ...workspace, name } : workspace,
+    )
+  }
+
   // setPendingInvitationCount is the explicit setter used by the
   // polling composable below. Keeping the mutation behind a setter
   // matches the pattern of every other piece of auth state and lets
@@ -560,6 +577,7 @@ export const useAuthStore = defineStore('auth', () => {
     // 方法
     setUser,
     setTenant,
+    updateWorkspaceName,
     setToken,
     setRefreshToken,
     setKnowledgeBases,

@@ -368,8 +368,8 @@ export interface ResetUserPasswordRequest {
 
 /**
  * Replace another user's password and revoke all of their active sessions.
- * The backend route is restricted to SystemAdmin callers and rejects attempts
- * to reset the caller's own password.
+ * Delegated administrators can reset eligible ordinary accounts. The caller
+ * must use the personal password-change endpoint for their own password.
  */
 export async function resetUserPassword(req: ResetUserPasswordRequest): Promise<{ message: string }> {
   const response = await post('/api/v1/system/admin/users/reset-password', req)
@@ -422,8 +422,23 @@ export interface AdminUserListItem {
   is_active: boolean
   can_access_all_tenants: boolean
   is_system_admin: boolean
+  is_account_admin?: boolean
   created_at: string
   updated_at: string
+}
+
+export interface AccountOverview {
+  total: number
+  enabled: number
+  recently_active: number
+}
+
+export async function getAccountOverview(): Promise<AccountOverview> {
+  return await get('/api/v1/system/admin/accounts/overview') as unknown as AccountOverview
+}
+
+export async function setAccountAdmin(userId: string, enabled: boolean): Promise<void> {
+  await put(`/api/v1/system/admin/users/${encodeURIComponent(userId)}/account-admin`, { enabled })
 }
 
 /** 跨空间成员关系视图（含空间名 enrichment 与生命周期状态）。 */
@@ -486,6 +501,17 @@ export async function adminListUsers(query: AdminUserListQuery = {}): Promise<Ad
 export async function adminGetUserDetail(userId: string): Promise<AdminUserDetail> {
   const response = await get(`/api/v1/system/admin/users/${userId}`)
   return response as unknown as AdminUserDetail
+}
+
+export interface AccountDeletionPreview {
+  personal_workspaces: { id: number; name: string }[]
+  knowledge_bases: { id: string; name: string; tenant_id: number; documents: number }[]
+  other_documents: number
+  custom_agents: number
+}
+
+export async function adminGetAccountDeletionPreview(userId: string): Promise<AccountDeletionPreview> {
+  return await get(`/api/v1/system/admin/users/${encodeURIComponent(userId)}/deletion-preview`) as unknown as AccountDeletionPreview
 }
 
 /** PATCH 语义：仅提交的字段变更；邮箱/用户名冲突后端 409。 */

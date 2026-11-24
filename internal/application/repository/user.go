@@ -134,7 +134,7 @@ func (r *userRepository) UpdateUser(ctx context.Context, user *types.User) error
 			// Preserve Save's all-fields behaviour while keeping the nullable
 			// tenant column out of the struct write, then explicitly store NULL.
 			// Writing uint64(0) would violate the PostgreSQL tenant FK.
-			if err := tx.Omit("tenant_id").Save(user).Error; err != nil {
+			if err := tx.Omit("tenant_id", "is_account_admin", "last_account_activity_at").Save(user).Error; err != nil {
 				return err
 			}
 			return tx.Model(&types.User{}).
@@ -142,7 +142,7 @@ func (r *userRepository) UpdateUser(ctx context.Context, user *types.User) error
 				UpdateColumn("tenant_id", nil).Error
 		})
 	}
-	return r.db.WithContext(ctx).Save(user).Error
+	return r.db.WithContext(ctx).Omit("is_account_admin", "last_account_activity_at").Save(user).Error
 }
 
 // DeleteUser deletes a user
@@ -431,14 +431,60 @@ func (r *authTokenRepository) GetLatestSessionToken(ctx context.Context, userID,
 	return &record, nil
 }
 
-// UpdateUsername changes only the username and leaves memberships and all other account data intact.
-func (r *userRepository) UpdateUsername(ctx context.Context, id, username string) error {
-	result := r.db.WithContext(ctx).Model(&types.User{}).Where("id = ?", id).Update("username", username)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return ErrUserNotFound
-	}
-	return nil
+// UpdateUsername changes the username and synchronizes an eligible personal workspace.
+func (r *userRepository) UpdateUsername(ctx context.Context, id, username string) (*types.UsernameChange, error) {
+	change := &types.UsernameChange{}
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var user types.User
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, "id = ?", id).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrUserNotFound
+		}
+		if err != nil {
+			return err
+		}
+		change.User = &user
+		if user.Username == username {
+			return nil
+		}
+		oldUsername := user.Username
+		oldName := types.DefaultPersonalWorkspaceName(oldUsername)
+		legacyEnglishName := oldUsername + "'s Workspace"
+		if err := tx.Model(&user).Update("username", username).Error; err != nil {
+			return err
+		}
+		if user.TenantID == 0 {
+			return nil
+		}
+		newName := types.DefaultPersonalWorkspaceName(username)
+		// Legacy workspaces have no owner marker. Recognize the original
+		// registration defaults only for an unshared space with an active owner.
+		result := tx.Model(&types.Tenant{}).
+			Where("id = ? AND name IN ?", user.TenantID, []string{oldName, oldUsername, legacyEnglishName}).
+			Where(`(personal_workspace_owner_id = ? OR (personal_workspace_owner_id = '' AND description = ?
+				AND created_at BETWEEN ? AND ?))`, id, types.DefaultPersonalWorkspaceDescription,
+				user.CreatedAt.Add(-time.Minute), user.CreatedAt).
+			Where(`EXISTS (SELECT 1 FROM tenant_members AS m WHERE m.tenant_id = tenants.id
+				AND m.user_id = ? AND m.role = 'owner' AND m.status = 'active' AND m.deleted_at IS NULL)`, id).
+			Where(`NOT EXISTS (SELECT 1 FROM tenant_members AS m WHERE m.tenant_id = tenants.id
+				AND m.user_id <> ? AND m.status = 'active' AND m.deleted_at IS NULL)`, id).
+			Where(`NOT EXISTS (SELECT 1 FROM users AS u WHERE u.tenant_id = tenants.id
+				AND u.id <> ? AND u.deleted_at IS NULL)`, id).
+			Updates(map[string]any{
+				"name":                        gorm.Expr("CASE WHEN name = ? THEN ? ELSE ? END", oldName, newName, username),
+				"personal_workspace_owner_id": id,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected > 0 {
+			var workspace types.Tenant
+			if err := tx.Select("name").First(&workspace, user.TenantID).Error; err != nil {
+				return err
+			}
+			change.Workspace = &types.WorkspaceNameChange{ID: user.TenantID, Name: workspace.Name}
+		}
+		return nil
+	})
+	return change, err
 }

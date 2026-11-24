@@ -38,18 +38,18 @@ type runtimeKnowledgeCanceller interface {
 
 // SystemHandler handles system-related requests
 type SystemHandler struct {
-	cfg              *config.Config
-	neo4jDriver      neo4j.Driver
-	documentReader   interfaces.DocumentReader
-	tenantSvc        interfaces.TenantService
-	userSvc          interfaces.UserService
+	cfg            *config.Config
+	neo4jDriver    neo4j.Driver
+	documentReader interfaces.DocumentReader
+	tenantSvc      interfaces.TenantService
+	userSvc        interfaces.UserService
 	// userAdminSvc is the v2.19 账号管理 narrow view over the same
 	// *userService wired as userSvc (type-asserted in NewSystemHandler so
 	// the dig graph shape is unchanged). Nil in partially-built unit-test
 	// handlers — admin user handlers degrade to 503 rather than panic.
-	userAdminSvc      interfaces.SystemUserAdminService
-	systemSettingSvc  interfaces.SystemSettingService
-	apiKeySvc         interfaces.TenantAPIKeyService
+	userAdminSvc     interfaces.SystemUserAdminService
+	systemSettingSvc interfaces.SystemSettingService
+	apiKeySvc        interfaces.TenantAPIKeyService
 	// auditSvc is optional — when nil, emitAdminAudit no-ops so unit
 	// tests that wire a partial container still compile. In production
 	// the dig graph always provides one.
@@ -1577,7 +1577,21 @@ func (h *SystemHandler) ResetUserPassword(c *gin.Context) {
 		return
 	}
 
-	if err := h.userSvc.AdminResetPassword(ctx, user.ID, req.NewPassword); err != nil {
+	var resetErr error
+	if actor, _ := ctx.Value(types.UserContextKey).(*types.User); actor != nil && actor.IsAccountAdmin && !actor.IsSystemAdmin {
+		svc, ok := h.accountAdministration(c)
+		if !ok {
+			return
+		}
+		resetErr = svc.ResetDelegatedAccountPassword(ctx, user.ID, req.NewPassword)
+	} else {
+		resetErr = h.userSvc.AdminResetPassword(ctx, user.ID, req.NewPassword)
+	}
+	if err := resetErr; err != nil {
+		if errors.Is(err, service.ErrDelegatedPasswordResetForbidden) {
+			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+			return
+		}
 		if errors.Is(err, service.ErrPasswordPolicy) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return

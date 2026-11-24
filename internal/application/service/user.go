@@ -173,14 +173,16 @@ func (s *userService) Register(ctx context.Context, req *types.RegisterRequest) 
 		return nil, fmt.Errorf("invalid tenant provisioning mode %q", provisioning)
 	}
 
+	userID := uuid.NewString()
 	var createdTenant *types.Tenant
 	if provisioning == types.TenantProvisioningCreatePersonal {
 		// Note: RetrieverEngines is left empty - system will use defaults
 		// from RETRIEVE_DRIVER env.
 		tenant := &types.Tenant{
-			Name:        fmt.Sprintf("%s的空间", secutils.SanitizeForLog(req.Username)),
-			Description: "Default workspace",
-			Status:      "active",
+			Name:                     types.DefaultPersonalWorkspaceName(secutils.SanitizeForLog(req.Username)),
+			Description:              types.DefaultPersonalWorkspaceDescription,
+			PersonalWorkspaceOwnerID: userID,
+			Status:                   "active",
 		}
 
 		createdTenant, err = s.tenantService.CreateTenant(ctx, tenant)
@@ -192,7 +194,7 @@ func (s *userService) Register(ctx context.Context, req *types.RegisterRequest) 
 
 	// Create user
 	user := &types.User{
-		ID:           uuid.New().String(),
+		ID:           userID,
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: string(hashedPassword),
@@ -1961,8 +1963,8 @@ func isUserLookupNotFound(err error) bool {
 	return errors.Is(err, apprepo.ErrUserNotFound) || strings.Contains(strings.ToLower(err.Error()), "user not found")
 }
 
-// UpdateMyUsername updates only the authenticated user's username.
-func (s *userService) UpdateMyUsername(ctx context.Context, userID, username string) (*types.User, error) {
+// UpdateMyUsername updates the current account and its eligible personal workspace.
+func (s *userService) UpdateMyUsername(ctx context.Context, userID, username string) (*types.UsernameChange, error) {
 	username = strings.TrimSpace(username)
 	if utf8.RuneCountInString(username) < 2 || utf8.RuneCountInString(username) > 20 {
 		return nil, ErrInvalidUsername
@@ -1977,7 +1979,7 @@ func (s *userService) UpdateMyUsername(ctx context.Context, userID, username str
 		return nil, err
 	}
 	if user.Username == username {
-		return user, nil
+		return &types.UsernameChange{User: user}, nil
 	}
 	existing, err := s.userRepo.GetUserByUsername(ctx, username)
 	if err != nil && !errors.Is(err, apprepo.ErrUserNotFound) {
@@ -1987,12 +1989,13 @@ func (s *userService) UpdateMyUsername(ctx context.Context, userID, username str
 		return nil, ErrUserUsernameExists
 	}
 	updater, ok := s.userRepo.(interface {
-		UpdateUsername(context.Context, string, string) error
+		UpdateUsername(context.Context, string, string) (*types.UsernameChange, error)
 	})
 	if !ok {
 		return nil, errors.New("username update unavailable")
 	}
-	if err := updater.UpdateUsername(ctx, userID, username); err != nil {
+	updated, err := updater.UpdateUsername(ctx, userID, username)
+	if err != nil {
 		// The database's unique index also protects simultaneous updates.
 		existing, lookupErr := s.userRepo.GetUserByUsername(ctx, username)
 		if lookupErr == nil && existing != nil && existing.ID != userID {
@@ -2000,7 +2003,7 @@ func (s *userService) UpdateMyUsername(ctx context.Context, userID, username str
 		}
 		return nil, err
 	}
-	return s.userRepo.GetUserByID(ctx, userID)
+	return updated, nil
 }
 
 var ErrInvalidUsername = errors.New("username must be 2-20 letters, numbers, underscores or Chinese characters")
