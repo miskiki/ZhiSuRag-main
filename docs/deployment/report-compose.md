@@ -6,8 +6,10 @@
 
 1. 检出发布标签，将 `.env.example` 复制为 `.env`，配置数据库和文件存储。将 `ZHISHU_VERSION` 设为发布标签，并将 `ZHISHU_COMMIT_ID` 设为 `git rev-parse HEAD` 的结果。
 2. 在仓库根目录执行 `bash scripts/build_frontend_dist.sh`。企业环境在 `.env` 中设置 `ZHISHU_ENTERPRISE_ENABLED=true`，并用 `VITE_ENTERPRISE_ENABLED=true bash scripts/build_frontend_dist.sh` 构建前端。
-3. 执行 `docker compose -p zhishu build app frontend`，再执行 `docker compose -p zhishu up -d --wait postgres redis docreader app frontend`。
+3. 执行 `docker compose -p zhishu build app frontend`。先执行 `docker compose -p zhishu up -d --wait postgres redis docreader app`，待后端健康后执行 `docker compose -p zhishu up -d --no-deps --wait frontend`。更新或回滚时也按此顺序启动，避免 Nginx 在后端服务地址可解析之前启动。
 4. 使用本机覆盖配置的 Windows 部署，可用 `start_zhishu.bat` 和 `stop_zhishu.bat` 管理这五个服务。脚本读取本机的 `docker-compose.override.yml`；如无额外覆盖，可创建内容为 `services: {}` 的文件。两条脚本均支持 `--check` 预演。
+
+Windows 发布若将前端文件挂载到 Nginx，请把 `website-docs` 的 `npm run build` 输出（`.vitepress/dist`）复制到同一个前端发布目录的 `docs/` 下，并使用仓库的 `frontend/nginx.conf` 模板。切换后核对 `/docs/`、一个无 `.html` 后缀的文档链接和 `/docs/favicon.svg`，再验证不存在的文档路径返回 404。
 
 ## 启用报告任务
 

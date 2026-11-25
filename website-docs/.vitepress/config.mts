@@ -58,6 +58,7 @@ function tokenize(text: string): string[] {
 }
 
 const repo = 'https://github.com/miskiki/ZhiSuRag-main'
+const base = '/docs/'
 
 export default withMermaid(
   defineConfig({
@@ -65,14 +66,14 @@ export default withMermaid(
     titleTemplate: ':title · ZhiShu 文档',
     description: '智枢数据库知识管理系统（ZhiShu）官方文档：部署、配置、功能说明、API 参考与二次开发',
     lang: 'zh-CN',
-    base: '/docs/',
+    base,
     cleanUrls: true,
     lastUpdated: true,
     srcExclude: ['README.md'],
     metaChunk: true,
 
     head: [
-      ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
+      ['link', { rel: 'icon', href: `${base}favicon.svg`, type: 'image/svg+xml' }],
       ['meta', { name: 'theme-color', content: '#101f38' }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:title', content: 'ZhiShu 文档' }],
