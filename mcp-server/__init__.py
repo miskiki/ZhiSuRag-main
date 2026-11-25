@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-WeKnora MCP Server Package
+ZhiShu MCP Server Package
 
-A Model Context Protocol server that provides access to the WeKnora knowledge management API.
+A Model Context Protocol server that provides access to the ZhiShu knowledge management API.
 """
 
 __version__ = "1.1.1"
 __author__ = "WeKnora Team"
-__description__ = "WeKnora MCP Server - Model Context Protocol server for WeKnora API"
+__description__ = "ZhiShu MCP Server - Model Context Protocol server for ZhiShu API"
 
 from weknora_mcp_server import WeKnoraClient, run
 

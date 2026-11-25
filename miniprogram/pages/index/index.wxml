@@ -35,7 +35,7 @@
   <view class="card section">
     <view class="field">
       <text class="label">URL</text>
-      <input value="{{url}}" placeholder="https://github.com/Tencent/WeKnora" bindinput="onUrlInput" />
+      <input value="{{url}}" placeholder="https://example.com/knowledge/article" bindinput="onUrlInput" />
     </view>
 
     <button bindtap="importURL" loading="{{importing}}" disabled="{{!selectedKnowledgeBaseId || !url}}">Import URL</button>

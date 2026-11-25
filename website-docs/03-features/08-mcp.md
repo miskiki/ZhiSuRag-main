@@ -491,12 +491,12 @@ stdio 传输（Claude Desktop 的 `claude_desktop_config.json`）：
 ```json
 {
   "mcpServers": {
-    "weknora": {
+    "zhishu": {
       "command": "python",
       "args": ["/path/to/ZhiShu/mcp-server/main.py"],
       "env": {
         "ZHISHU_BASE_URL": "http://localhost:8080/api/v1",
-        "ZHISHU_API_KEY": "your-weknora-api-key"
+        "ZHISHU_API_KEY": "your-zhishu-api-key"
       }
     }
   }
@@ -508,12 +508,12 @@ stdio 传输（Claude Desktop 的 `claude_desktop_config.json`）：
 ```json
 {
   "mcpServers": {
-    "weknora": {
+    "zhishu": {
       "command": "uvx",
       "args": ["--from", "tencent-weknora-mcp", "weknora-mcp-server"],
       "env": {
         "ZHISHU_BASE_URL": "http://localhost:8080/api/v1",
-        "ZHISHU_API_KEY": "your-weknora-api-key"
+        "ZHISHU_API_KEY": "your-zhishu-api-key"
       }
     }
   }

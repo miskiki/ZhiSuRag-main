@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tencent-weknora-mcp"
 version = "1.1.1"
-description = "WeKnora MCP Server - Model Context Protocol server for WeKnora API"
+description = "ZhiShu MCP Server - Model Context Protocol server for ZhiShu API"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [

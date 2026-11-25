@@ -6266,11 +6266,11 @@ definitions:
     type: object
 info:
   contact:
-    name: WeKnora Github
-    url: https://github.com/Tencent/WeKnora
-  description: WeKnora 知识库管理系统 API 文档
+    name: ZhiShu GitHub
+    url: https://github.com/miskiki/ZhiSuRag-main
+  description: 智枢文渊 API 文档
   termsOfService: http://swagger.io/terms/
-  title: WeKnora API
+  title: ZhiShu API
   version: "1.0"
 paths:
   /agent-chat/{session_id}:
@@ -12743,7 +12743,7 @@ paths:
       - 模型管理
   /models/weknoracloud/status:
     get:
-      description: 检查当前空间的 WeKnoraCloud 凭证是否完好；needs_reinit=true 表示需要重新保存
+      description: 检查当前空间的智枢云凭证是否完好；needs_reinit=true 表示需要重新保存
       produces:
       - application/json
       responses:
@@ -12760,9 +12760,9 @@ paths:
       security:
       - Bearer: []
       - ApiKeyAuth: []
-      summary: 检查 WeKnoraCloud 凭证状态
+      summary: 检查智枢云凭证状态
       tags:
-      - WeKnoraCloud
+      - 智枢云
   /organizations:
     get:
       description: 获取当前空间所属的所有组织，并附带各空间内知识库/智能体数量
@@ -16936,9 +16936,9 @@ paths:
       security:
       - Bearer: []
       - ApiKeyAuth: []
-      summary: 保存 WeKnoraCloud 凭证
+      summary: 保存智枢云凭证
       tags:
-      - WeKnoraCloud
+      - 智枢云
 securityDefinitions:
   ApiKeyAuth:
     description: API Key 认证：空间 Key 固定访问所属空间；平台 Key 调用空间接口时需同时传 X-Tenant-ID

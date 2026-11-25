@@ -5,7 +5,7 @@
 
     <view class="field">
       <text class="label">API Base URL</text>
-      <input value="{{baseUrl}}" placeholder="https://your-weknora.example.com" bindinput="onBaseUrlInput" />
+      <input value="{{baseUrl}}" placeholder="https://zhishu.example.com" bindinput="onBaseUrlInput" />
     </view>
 
     <view class="field">

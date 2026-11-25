@@ -85,7 +85,7 @@ flowchart LR
 
 1. **导入项目**：在微信开发者工具中选择「导入项目」，目录指向仓库的 `miniprogram/`。工具会读取 `project.config.json`（项目名 "ZhiShu Mini Program"）。
 2. **配置 AppID**：复制 `miniprogram/project.private.config.json.example` 为 `project.private.config.json`，将 `appid` 替换为你自己的小程序 AppID。共享的 `project.config.json` 刻意不含 AppID，避免维护者被迫使用占位项目；`project.private.config.json` 属于个人私有配置，不应提交。
-3. **配置后端连接**：运行后进入 **Settings** tab，填写 API Base URL（如 `https://weknora.example.com`）与从 ZhiShu 租户设置页获取的 API Key，保存。
+3. **配置后端连接**：运行后进入 **Settings** tab，填写 API Base URL（如 `https://zhishu.example.com`）与从 ZhiShu 租户设置页获取的 API Key，保存。
 4. **本地调试注意**：`project.config.json` 开启了 `urlCheck: true`，开发者工具默认会拦截 `localhost` 等非合法域名请求。本地测试可在 DevTools 中勾选「不校验合法域名」，或通过 HTTPS 开发域名暴露 ZhiShu 服务。
 5. **发布**：正式发布前，需在微信公众平台的小程序管理后台，把 ZhiShu API 域名（必须为 HTTPS）加入 request 合法域名（request 域名白名单）；随后在开发者工具中点击「上传」提交代码，再在管理后台提交审核并发布。
 

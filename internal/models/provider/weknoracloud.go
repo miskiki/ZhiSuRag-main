@@ -18,7 +18,7 @@ func init() {
 func (p *WeKnoraCloudProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		Name:        ProviderWeKnoraCloud,
-		DisplayName: "WeKnoraCloud",
+		DisplayName: "ZhiShu Cloud",
 		Description: "WeKnora云服务，模型：chat, embedding, rerank, vlm",
 		DefaultURLs: map[types.ModelType]string{
 			types.ModelTypeKnowledgeQA: WeKnoraCloudBaseURL,

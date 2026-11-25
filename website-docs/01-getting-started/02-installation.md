@@ -49,7 +49,7 @@ flowchart TB
 最快路径：
 
 ```bash
-git clone https://github.com/Tencent/WeKnora.git && cd WeKnora
+git clone https://github.com/miskiki/ZhiSuRag-main.git && cd ZhiSuRag-main
 cp .env.example .env              # 编辑必填项：DB_USER/DB_PASSWORD/DB_NAME、REDIS_PASSWORD、JWT_SECRET、SYSTEM_AES_KEY
 make start-all                # 等价 ./scripts/start_all.sh（默认拉取最新镜像）
 # 或直接：

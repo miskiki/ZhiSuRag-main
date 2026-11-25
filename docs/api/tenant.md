@@ -467,7 +467,7 @@ curl --location 'http://localhost:8080/api/v1/tenants/10000/api-principal-config
 
 `signed_token` 模式首次启用时必须提供 `hmac_secret`。
 
-外部用户 JWT 要求：HS256 签名、`aud=weknora`、包含 `sub` 与 `tenant_id`、有效期不超过 24 小时。
+外部用户 JWT 要求：HS256 签名、`aud=zhishu`、包含 `sub` 与 `tenant_id`、有效期不超过 24 小时。
 
 **请求**:
 

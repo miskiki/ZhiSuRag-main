@@ -115,7 +115,7 @@ curl -X PUT $BASE/api/v1/models/m-1/credentials -H "Authorization: Bearer $TOKEN
 curl -X DELETE $BASE/api/v1/models/m-1/credentials/api_key -H "Authorization: Bearer $TOKEN"
 ```
 
-## WeKnoraCloud
+## 智枢云
 
 Handler: `internal/handler/weknoracloud.go`。API key：`manage_models`/full。
 

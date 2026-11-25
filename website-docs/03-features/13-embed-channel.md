@@ -178,7 +178,7 @@ embed := r.Group("/api/v1/embed/:channel_id", middleware.EmbedAuth(embedService,
 
 ```html
 <script
-  src="https://your-weknora.example.com/weknora-widget.js"
+  src="https://zhishu.example.com/weknora-widget.js"
   data-channel="你的渠道UUID"
   data-token="em_你的publish_token"
   data-position="bottom-right"
@@ -195,7 +195,7 @@ publish token 只保存在站长自己的后端，页面通过 `data-token-endpo
 
 ```html
 <script
-  src="https://your-weknora.example.com/weknora-widget.js"
+  src="https://zhishu.example.com/weknora-widget.js"
   data-channel="你的渠道UUID"
   data-token-endpoint="https://your-backend.example.com/weknora/embed-token"
   data-position="bottom-right"
@@ -209,7 +209,7 @@ publish token 只保存在站长自己的后端，页面通过 `data-token-endpo
 ### 方式三：编程式 API
 
 ```html
-<script src="https://your-weknora.example.com/weknora-widget.js"></script>
+<script src="https://zhishu.example.com/weknora-widget.js"></script>
 <script>
   ZhiShu.init({
     channel: '渠道UUID',
@@ -217,7 +217,7 @@ publish token 只保存在站长自己的后端，页面通过 `data-token-endpo
     position: 'bottom-right',
     primaryColor: '#07C05F',
     title: 'AI Assistant',
-    baseUrl: 'https://your-weknora.example.com',
+    baseUrl: 'https://zhishu.example.com',
   });
   ZhiShu.setContext({ userId: 'u_123', page: location.pathname }); // 上下文随每次提问注入
   ZhiShu.setLocale('en-US');
@@ -232,7 +232,7 @@ publish token 只保存在站长自己的后端，页面通过 `data-token-endpo
 也可以不用 loader，直接内嵌 iframe（此时需要通过 URL/postMessage 提供 token，通常建议使用 loader）：
 
 ```html
-<iframe src="https://your-weknora.example.com/embed/渠道UUID"
+<iframe src="https://zhishu.example.com/embed/渠道UUID"
         width="400" height="600" style="border:none"></iframe>
 ```
 

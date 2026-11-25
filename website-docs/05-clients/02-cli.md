@@ -52,8 +52,8 @@ flowchart TB
 `cli/README.md` 明确说明：**从源码构建是目前受支持的安装方式**；预编译二进制、`go install`、CLI 的 Homebrew formula 计划随正式 tag 发布一同提供。
 
 ```bash
-git clone https://github.com/Tencent/WeKnora.git
-cd WeKnora/cli
+git clone https://github.com/miskiki/ZhiSuRag-main.git
+cd ZhiSuRag-main/cli
 go build -o weknora .
 sudo mv weknora /usr/local/bin/   # 或放到任意 $PATH 目录
 ```

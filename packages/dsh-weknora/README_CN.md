@@ -21,7 +21,7 @@ dsh plugin --profile web add ./packages/dsh-weknora
 然后把它指向你的部署。插件自带的配置层会读环境变量，所以最快的起步方式是：
 
 ```sh
-export ZHISHU_BASE_URL=https://weknora.example.com   # 或 http://localhost:8080
+export ZHISHU_BASE_URL=https://zhishu.example.com   # 或 http://localhost:8080
 export ZHISHU_API_KEY=sk-...                          # 需要 `retrieve` 能力（用 ask 还需要 `chat`）
 export ZHISHU_KNOWLEDGE_BASE_IDS=kb-123,kb-456        # 可选的默认知识库范围
 dsh web
@@ -32,7 +32,7 @@ dsh web
 ```yaml
 - id: weknora
   config:
-    baseUrl: https://weknora.example.com
+    baseUrl: https://zhishu.example.com
     apiKey: !!js process.env.ZHISHU_API_KEY
     knowledgeBaseIds:
       - kb-product-docs

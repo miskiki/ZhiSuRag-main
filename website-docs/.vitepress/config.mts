@@ -57,8 +57,7 @@ function tokenize(text: string): string[] {
   return tokens
 }
 
-const repo = 'https://github.com/Tencent/WeKnora'
-const site = 'https://weknora.weixin.qq.com'
+const repo = 'https://github.com/miskiki/ZhiSuRag-main'
 
 export default withMermaid(
   defineConfig({
@@ -110,10 +109,10 @@ export default withMermaid(
         { text: 'API', link: '/04-api/01-api-overview', activeMatch: '/04-api/' },
         { text: '客户端', link: '/05-clients/01-frontend', activeMatch: '/05-clients/' },
         { text: '开发', link: '/06-development/01-dev-guide', activeMatch: '/06-development/' },
-        { text: '官网', link: site },
       ],
 
-      weknoraVersion: repoVersionLabel,
+      projectVersion: repoVersionLabel,
+      repositoryUrl: repo,
 
       sidebar,
 
@@ -168,7 +167,7 @@ export default withMermaid(
 
       footer: {
         message: `基于 ZhiShu ${repoVersionLabel} 源码整理 · MIT License`,
-        copyright: '© Tencent WeKnora',
+        copyright: '上游项目版权归 Tencent 所有',
       },
     },
 

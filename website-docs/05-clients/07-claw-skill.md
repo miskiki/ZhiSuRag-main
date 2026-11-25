@@ -22,7 +22,7 @@ ZhiShu 界面里有引导页：「设置 → 集成 → Claw Skill」，会带�
 2. **配环境变量**：在终端或 `~/.zshrc` / `~/.bashrc` 里设置
 
    ```bash
-   export ZHISHU_BASE_URL=https://your-weknora.example.com/api/v1
+   export ZHISHU_BASE_URL=https://zhishu.example.com/api/v1
    export ZHISHU_API_KEY=sk-xxxxx
    ```
 

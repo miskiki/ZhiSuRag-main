@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// WeKnoraCloudHandler 处理 WeKnoraCloud 凭证管理
+// WeKnoraCloudHandler 处理智枢云凭证管理
 type WeKnoraCloudHandler struct {
 	svc interfaces.WeKnoraCloudService
 }
@@ -26,9 +26,9 @@ type weKnoraCloudCredentialsRequest struct {
 // 仅保存 APPID/APPSECRET 凭证到空间配置，不自动创建模型
 //
 // SaveCredentials godoc
-// @Summary      保存 WeKnoraCloud 凭证
+// @Summary      保存智枢云凭证
 // @Description  保存 APPID/APPSECRET 到当前空间配置（不自动创建模型）
-// @Tags         WeKnoraCloud
+// @Tags         智枢云
 // @Accept       json
 // @Produce      json
 // @Param        request  body      map[string]interface{}  true  "{app_id, app_secret}"
@@ -53,12 +53,12 @@ func (h *WeKnoraCloudHandler) SaveCredentials(c *gin.Context) {
 }
 
 // Status GET /api/v1/models/weknoracloud/status
-// 检查当前空间的 WeKnoraCloud 凭证是否完好，如需重新初始化则返回 needs_reinit=true
+// 检查当前空间的智枢云凭证是否完好，如需重新初始化则返回 needs_reinit=true
 //
 // Status godoc
-// @Summary      检查 WeKnoraCloud 凭证状态
-// @Description  检查当前空间的 WeKnoraCloud 凭证是否完好；needs_reinit=true 表示需要重新保存
-// @Tags         WeKnoraCloud
+// @Summary      检查智枢云凭证状态
+// @Description  检查当前空间的智枢云凭证是否完好；needs_reinit=true 表示需要重新保存
+// @Tags         智枢云
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "凭证状态"
 // @Failure      500  {object}  map[string]interface{}  "服务器错误"

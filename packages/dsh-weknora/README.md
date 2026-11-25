@@ -22,7 +22,7 @@ dsh plugin --profile web add ./packages/dsh-weknora
 Then point it at your deployment. The shipped configuration layer reads environment variables, so the quickest start is:
 
 ```sh
-export ZHISHU_BASE_URL=https://weknora.example.com   # or http://localhost:8080
+export ZHISHU_BASE_URL=https://zhishu.example.com   # or http://localhost:8080
 export ZHISHU_API_KEY=sk-...                          # a ZhiShu API key with `retrieve` (+ `chat` for ask)
 export ZHISHU_KNOWLEDGE_BASE_IDS=kb-123,kb-456        # optional default scope
 dsh web
@@ -34,7 +34,7 @@ For anything beyond that, override the row from your profile's `cordis.patch.yml
 ```yaml
 - id: weknora
   config:
-    baseUrl: https://weknora.example.com
+    baseUrl: https://zhishu.example.com
     apiKey: !!js process.env.ZHISHU_API_KEY
     knowledgeBaseIds:
       - kb-product-docs
