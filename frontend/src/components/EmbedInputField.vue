@@ -46,8 +46,8 @@
       @change="handleFileSelect"
     />
     <div class="embed-input-box__bar">
-      <div v-if="showWebSearchToggle || showFileUploadToggle" class="embed-input-box__controls">
-        <t-tooltip v-if="showWebSearchToggle" placement="top">
+      <div v-if="(WEB_SEARCH_VISIBLE && showWebSearchToggle) || showFileUploadToggle" class="embed-input-box__controls">
+        <t-tooltip v-if="WEB_SEARCH_VISIBLE && showWebSearchToggle" placement="top">
           <template #content>
             {{ webSearchEnabled ? t('input.webSearch.toggleOff') : t('input.webSearch.toggleOn') }}
           </template>
@@ -114,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { embedToast } from '@/utils/embedToast'

@@ -380,8 +380,10 @@ func (h *CustomAgentHandler) UpdateAgent(c *gin.Context) {
 		switch err {
 		case service.ErrAgentNotFound:
 			c.Error(errors.NewNotFoundError("Agent not found"))
-		case service.ErrCannotModifyBuiltin:
+		case service.ErrPlatformBuiltinAgentForbidden, service.ErrCannotModifyBuiltin:
 			c.Error(errors.NewForbiddenError("Cannot modify built-in agent"))
+		case service.ErrPlatformBuiltinAgentModel:
+			c.Error(errors.NewBadRequestError(err.Error()))
 		case service.ErrAgentNameRequired:
 			c.Error(errors.NewBadRequestError(err.Error()))
 		default:

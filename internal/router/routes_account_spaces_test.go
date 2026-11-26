@@ -105,6 +105,8 @@ func TestAccountSpaceWorkflowPostgres(t *testing.T) {
 	call("GET", "/legacy/employees", "lead-admin", "", 200)
 	call("PUT", "/legacy/members", "lead-admin", `{"employee_id":"bob","role":"admin"}`, 403)
 	call("PUT", "/legacy/members", "lead-admin", `{"employee_id":"bob","role":"viewer"}`, 200)
+	call("PUT", "/legacy/members", "lead-admin", `{"email":"bob@example.test","role":"editor"}`, 409)
+	require.Contains(t, call("GET", "/legacy/members", "lead-admin", "", 200).Body.String(), `"role":"viewer"`)
 	var legacyAccounts int
 	require.NoError(t, db.QueryRow(`SELECT count(*) FROM organization_account_members WHERE organization_id='legacy' AND user_id='bob'`).Scan(&legacyAccounts))
 	require.Equal(t, 1, legacyAccounts)
@@ -125,7 +127,7 @@ func TestAccountSpaceWorkflowPostgres(t *testing.T) {
 	call("PUT", id+"/applications", "lead", payload, 409)
 	require.Contains(t, call("GET", "", "alice", "", 200).Body.String(), `"role":"viewer"`)
 	require.Contains(t, call("GET", "", "bob", "", 200).Body.String(), `"role":""`)
-	call("PUT", id+"/members", "lead", `{"email":"bob@example.test","role":"editor"}`, 200)
+	call("PUT", id+"/members", "lead", `{"email":"BOB@example.test","role":"editor"}`, 200)
 	require.Contains(t, call("GET", "", "bob", "", 200).Body.String(), `"role":"editor"`)
 	call("PUT", id+"/members", "lead", `{"user_id":"bob","role":"viewer","tenant_id":1}`, 200)
 	call("DELETE", id+"/members/bob/1", "lead", "", 200)

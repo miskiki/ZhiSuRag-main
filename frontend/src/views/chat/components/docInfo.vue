@@ -60,6 +60,7 @@
     </div>
 </template>
 <script setup>
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { computed, ref, reactive } from "vue";
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -112,7 +113,7 @@ const toggleGroup = (key) => {
 
 const webSearchRefs = computed(() => {
     if (!props.session?.knowledge_references) return [];
-    return props.session.knowledge_references.filter(item => item.chunk_type === 'web_search');
+    return WEB_SEARCH_VISIBLE ? props.session.knowledge_references.filter(item => item.chunk_type === 'web_search') : [];
 });
 
 const knowledgeRefs = computed(() => {

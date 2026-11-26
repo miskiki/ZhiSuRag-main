@@ -996,7 +996,10 @@ func TestCreateAcceptsStatelessNamedSandboxBackends(t *testing.T) {
 		Name: "docker-dev",
 		Config: &types.TenantSandboxConfig{
 			SandboxType: "docker",
-			Docker:      &types.DockerSandboxConfig{Image: "weknora:test"},
+			Docker: &types.DockerSandboxConfig{
+				Image: "weknora:test",
+				Host:  "unix:///var/run/docker.sock",
+			},
 		},
 	})
 	require.NoError(t, err)

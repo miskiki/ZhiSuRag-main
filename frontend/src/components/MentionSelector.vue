@@ -159,7 +159,7 @@
                     {{ item.kbName }}
                   </span>
                 </span>
-                <span v-if="item.serviceName" class="detail-kb">
+                <span v-if="MCP_VISIBLE && item.serviceName" class="detail-kb">
                   <t-icon name="tools" class="detail-icon" />
                   <span class="detail-label">MCP：</span>
                   <span class="detail-value">{{ item.serviceName }}</span>
@@ -258,6 +258,7 @@
 </template>
 
 <script setup lang="ts">
+import { MCP_VISIBLE, isVisibleMention } from '@/config/featureVisibility'
 import { computed, watch, ref, nextTick, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -313,13 +314,13 @@ const agentSourceTenantIdForDetail = computed(() => settingsStore.selectedAgentS
 const kbItems = computed(() => props.items.filter(item => item.type === 'kb'));
 const fileItems = computed(() => props.items.filter(item => item.type === 'file'));
 
-const mentionGroupDefs = computed<Array<{ type: MentionItemType; label: string; icon: string }>>(() => [
+const mentionGroupDefs = computed<Array<{ type: MentionItemType; label: string; icon: string }>>(() => ([
   { type: 'kb', label: t('common.knowledgeBase'), icon: 'folder' },
   { type: 'tag', label: '标签', icon: 'tag' },
   { type: 'mcp', label: 'MCP', icon: 'tools' },
   { type: 'skill', label: 'Skills', icon: 'bookmark' },
   { type: 'file', label: t('common.file'), icon: 'file' },
-]);
+] satisfies Array<{ type: MentionItemType; label: string; icon: string }>).filter(isVisibleMention));
 
 const mentionGroups = computed(() => {
   let offset = 0;

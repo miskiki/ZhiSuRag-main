@@ -111,7 +111,7 @@ func registerAccountSpaceRoutes(r *gin.RouterGroup, db *sql.DB, guards *rbacGuar
 				VALUES($1,$2,$3,$4,$5,TRUE,$6,TRUE,0)`, id, strings.TrimSpace(in.Name), in.Description, user, tenant, in.Searchable); err != nil {
 				return err
 			}
-			return writeAccountSpaceMember(ctx, tx, id, user, tenant, types.OrgRoleAdmin)
+			return writeAccountSpaceMember(ctx, tx, id, user, tenant, types.OrgRoleAdmin, false)
 		})
 		if err != nil {
 			accountSpaceResult(c, err)
@@ -280,7 +280,10 @@ func registerAccountSpaceRoutes(r *gin.RouterGroup, db *sql.DB, guards *rbacGuar
 			target, targetTenant := in.UserID, in.TenantID
 			if target == "" {
 				err = tx.QueryRowContext(ctx, `SELECT u.id,u.tenant_id FROM users u JOIN enterprise_people p ON p.user_id=u.id
-				  WHERE (($1<>'' AND u.email=$1) OR ($2<>'' AND u.id=$2))
+				  WHERE (($1<>'' AND lower(u.email)=lower($1) AND (u.email=$1 OR NOT EXISTS (
+				    SELECT 1 FROM users peer WHERE peer.id<>u.id AND lower(peer.email)=lower($1)
+				    AND peer.is_active AND peer.deleted_at IS NULL
+				  ))) OR ($2<>'' AND u.id=$2))
 				  AND u.is_active AND u.deleted_at IS NULL AND p.active AND NOT p.guest`, in.Email, in.EmployeeID).Scan(&target, &targetTenant)
 				if err != nil {
 					return err
@@ -307,7 +310,7 @@ func registerAccountSpaceRoutes(r *gin.RouterGroup, db *sql.DB, guards *rbacGuar
 					return errAccountSpaceDenied
 				}
 			}
-			if err := writeAccountSpaceMember(ctx, tx, id, target, targetTenant, in.Role); err != nil {
+			if err := writeAccountSpaceMember(ctx, tx, id, target, targetTenant, in.Role, updating); err != nil {
 				return err
 			}
 			_, err = tx.ExecContext(ctx, `UPDATE organization_account_requests SET status='approved' WHERE organization_id=$1 AND user_id=$2 AND tenant_id=$3 AND status='pending'`, id, target, targetTenant)
@@ -374,7 +377,7 @@ func registerAccountSpaceRoutes(r *gin.RouterGroup, db *sql.DB, guards *rbacGuar
 				return errAccountSpaceConflict
 			}
 			if *in.Approve {
-				return writeAccountSpaceMember(ctx, tx, id, in.UserID, in.TenantID, in.Role)
+				return writeAccountSpaceMember(ctx, tx, id, in.UserID, in.TenantID, in.Role, true)
 			}
 			return nil
 		})
@@ -442,12 +445,12 @@ func requireAccountSpaceAdmin(ctx context.Context, tx *sql.Tx, id, user string, 
 	return owner, ownerTenant, err
 }
 
-func writeAccountSpaceMember(ctx context.Context, tx *sql.Tx, id, user string, tenant uint64, role types.OrgMemberRole) error {
+func writeAccountSpaceMember(ctx context.Context, tx *sql.Tx, id, user string, tenant uint64, role types.OrgMemberRole, updateExisting bool) error {
 	result, err := tx.ExecContext(ctx, `INSERT INTO organization_account_members(organization_id,user_id,tenant_id,role)
 		SELECT $1,u.id,$3,$4 FROM users u JOIN tenant_members t ON t.user_id=u.id AND t.tenant_id=$3
 		JOIN enterprise_people p ON p.user_id=u.id AND p.active AND NOT p.guest
 		WHERE u.id=$2 AND u.is_active AND u.deleted_at IS NULL AND t.status='active' AND t.deleted_at IS NULL
-		ON CONFLICT(organization_id,user_id,tenant_id) DO UPDATE SET role=excluded.role`, id, user, tenant, role)
+		ON CONFLICT(organization_id,user_id,tenant_id) DO UPDATE SET role=excluded.role WHERE $5`, id, user, tenant, role, updateExisting)
 	if err != nil {
 		return err
 	}

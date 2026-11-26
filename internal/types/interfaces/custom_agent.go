@@ -88,6 +88,11 @@ type CustomAgentService interface {
 
 // CustomAgentRepository defines the custom agent repository interface
 // Responsible for agent data persistence and retrieval
+type PlatformBuiltinAgentRepository interface {
+	ListPlatformBuiltinConfigs(ctx context.Context, id string) ([]*types.CustomAgent, error)
+	SavePlatformBuiltinConfig(ctx context.Context, platform, workspace *types.CustomAgent) error
+}
+
 type CustomAgentRepository interface {
 	// CreateAgent creates an agent record
 	// Parameters:

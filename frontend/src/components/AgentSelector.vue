@@ -133,7 +133,7 @@
             </span>
             <span v-if="getKbCapability(activeDetail.agent)" class="detail-tag">{{ getKbCapability(activeDetail.agent)
               }}</span>
-            <span v-if="getMcpCapability(activeDetail.agent)" class="detail-tag">{{ getMcpCapability(activeDetail.agent)
+            <span v-if="MCP_VISIBLE && getMcpCapability(activeDetail.agent)" class="detail-tag">{{ getMcpCapability(activeDetail.agent)
               }}</span>
             <span v-if="activeDetail.agent.config?.multi_turn_enabled" class="detail-tag">{{
               $t('agent.capabilities.multiTurn')
@@ -143,7 +143,7 @@
           <div class="detail-tag-group">
             <div class="detail-tag-group-title">{{ $t('agent.selector.capabilitiesSection') }}</div>
             <div class="detail-tags detail-tags--capabilities">
-              <span class="detail-tag detail-capability-tag"
+              <span v-if="WEB_SEARCH_VISIBLE" class="detail-tag detail-capability-tag"
                 :class="getWebSearchCapabilityClass(activeDetail.agent)">
                 <span class="detail-capability-icon-wrap">
                   <TIcon :name="getWebSearchCapabilityIcon(activeDetail.agent)" size="10px"
@@ -182,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { agentUsage } from '@/api/agent'
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';

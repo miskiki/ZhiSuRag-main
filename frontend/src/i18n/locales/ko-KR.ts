@@ -914,7 +914,7 @@
     }
   },
   agentEditor: {
-    builtinHint: '내장 에이전트입니다. 이름과 설명은 수정할 수 없지만, 설정 매개변수는 조정할 수 있습니다.',
+    builtinHint: '내장 에이전트는 플랫폼 공용 모델과 설정을 사용합니다. 선택한 지식 베이스 및 도구는 현재 작업 공간에만 적용됩니다.',
     fileTypes: {
       label: '지원 파일 유형',
       desc: '선택 가능한 파일 유형을 제한합니다. 비워두면 모든 유형을 지원합니다.',
@@ -1613,6 +1613,32 @@
     audioNotSupported: '브라우저가 오디오 재생을 지원하지 않습니다'
   },
   organization: {
+    accountInvite: {
+      title: "직원 초대",
+      intro: "추가 즉시 접근 가능",
+      method: "추가 방법",
+      directory: "직원 선택",
+      byEmail: "이메일 입력",
+      scope: "직원 범위",
+      company: "전사",
+      department: "내 부서",
+      search: "이름 또는 이메일 검색",
+      loading: "직원 목록을 불러오는 중…",
+      searchError: "직원 목록을 불러오지 못했습니다.",
+      retry: "다시 시도",
+      empty: "추가할 수 있는 직원이 없습니다.",
+      limit: "최대 50명까지 표시됩니다. 이름이나 이메일로 범위를 좁히세요.",
+      emailLabel: "직원 이메일",
+      emailHint: "직원 계정에 등록된 이메일을 입력하세요.",
+      role: "공간 역할",
+      add: "멤버 추가",
+      added: "{name} 추가 완료",
+      conflict: "이미 멤버이거나 계정 상태가 바뀌었습니다. 새로고침 후 다시 시도하세요.",
+      notFound: "이 이메일에 해당하는 추가 가능한 직원을 찾을 수 없습니다.",
+      saveError: "멤버를 추가하지 못했습니다. 다시 시도하세요.",
+      currentMembers: "계정으로 추가된 멤버",
+      noMembers: "계정으로 추가된 멤버가 없습니다.",
+    },
     title: '공유 공간',
     subtitle: '공유 공간를 만들거나 참여하여 여러 스페이스가 함께 협업하고 지식베이스와 에이전트를 공유하세요.',
     createOrg: '공유 공간 생성',

@@ -1003,7 +1003,12 @@ func (h *AuthHandler) SwitchTenant(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.userService.SwitchTenant(ctx, user, req.TenantID, req.RefreshToken)
+	var accessToken string
+	if token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer "); ok {
+		accessToken = token
+	}
+	ctx = types.WithLoginSessionMeta(ctx, loginSessionMetaFromRequest(c))
+	resp, err := h.userService.SwitchTenant(ctx, user, req.TenantID, accessToken, req.RefreshToken)
 	if err != nil {
 		logger.Errorf(ctx, "SwitchTenant failed user=%s target=%d: %v", user.ID, req.TenantID, err)
 		appErr := errors.NewForbiddenError("workspace switch failed").WithDetails(err.Error())

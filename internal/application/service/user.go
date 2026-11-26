@@ -1151,6 +1151,7 @@ func (s *userService) SwitchTenant(
 	ctx context.Context,
 	user *types.User,
 	targetTenantID uint64,
+	currentAccessToken string,
 	currentRefreshToken string,
 ) (*types.LoginResponse, error) {
 	if user == nil {
@@ -1178,6 +1179,23 @@ func (s *userService) SwitchTenant(
 	tenant, err := s.tenantService.GetTenantByID(ctx, targetTenantID)
 	if err != nil {
 		return nil, fmt.Errorf("load target workspace: %w", err)
+	}
+
+	if currentAccessToken != "" {
+		// Use the authenticated device's saved fields when available. A
+		// legacy token may have only one field, so fall back independently.
+		record, err := s.tokenRepo.GetTokenByValue(ctx, currentAccessToken)
+		if err == nil && record != nil && record.UserID == user.ID && record.TokenType == "access_token" &&
+			!record.IsRevoked && record.ExpiresAt.After(time.Now()) {
+			meta := types.LoginSessionMetaFromContext(ctx)
+			if strings.TrimSpace(record.DeviceLabel) != "" {
+				meta.DeviceLabel = record.DeviceLabel
+			}
+			if strings.TrimSpace(record.DeviceIP) != "" {
+				meta.DeviceIP = record.DeviceIP
+			}
+			ctx = types.WithLoginSessionMeta(ctx, meta)
+		}
 	}
 
 	accessToken, refreshToken, err := s.generateTokensForTenant(ctx, user, targetTenantID)
@@ -1440,10 +1458,22 @@ func (s *userService) ListActiveSessions(ctx context.Context, userID, currentSes
 
 	now := time.Now()
 	// group by session id (empty id → "early session" bucket)
+	type deviceField struct {
+		value     string
+		updatedAt time.Time
+	}
+	latestField := func(field deviceField, value string, updatedAt time.Time) deviceField {
+		if strings.TrimSpace(value) != "" && (field.value == "" || updatedAt.After(field.updatedAt) ||
+			(updatedAt.Equal(field.updatedAt) && value > field.value)) {
+			return deviceField{value: value, updatedAt: updatedAt}
+		}
+		return field
+	}
+
 	type sessionBucket struct {
 		sessionID     string
-		deviceLabel   string
-		deviceIP      string
+		deviceLabel   deviceField
+		deviceIP      deviceField
 		createdAt     time.Time
 		expiresAt     time.Time
 		lastUpdatedAt time.Time
@@ -1461,14 +1491,11 @@ func (s *userService) ListActiveSessions(ctx context.Context, userID, currentSes
 		if !ok {
 			b = &sessionBucket{
 				sessionID:     key,
-				deviceLabel:   tk.DeviceLabel,
-				deviceIP:      tk.DeviceIP,
 				createdAt:     tk.CreatedAt,
 				expiresAt:     tk.ExpiresAt,
 				lastUpdatedAt: tk.UpdatedAt,
 			}
 			buckets[key] = b
-			continue
 		}
 		if tk.CreatedAt.Before(b.createdAt) {
 			b.createdAt = tk.CreatedAt
@@ -1478,23 +1505,17 @@ func (s *userService) ListActiveSessions(ctx context.Context, userID, currentSes
 		}
 		if tk.UpdatedAt.After(b.lastUpdatedAt) {
 			b.lastUpdatedAt = tk.UpdatedAt
-			// newer token wins the device description (rotation keeps
-			// them identical, but early/late mix could differ)
-			if strings.TrimSpace(tk.DeviceLabel) != "" {
-				b.deviceLabel = tk.DeviceLabel
-			}
-			if strings.TrimSpace(tk.DeviceIP) != "" {
-				b.deviceIP = tk.DeviceIP
-			}
 		}
+		b.deviceLabel = latestField(b.deviceLabel, tk.DeviceLabel, tk.UpdatedAt)
+		b.deviceIP = latestField(b.deviceIP, tk.DeviceIP, tk.UpdatedAt)
 	}
 
 	sessions := make([]types.LoginSession, 0, len(buckets))
 	for _, b := range buckets {
 		session := types.LoginSession{
 			SessionID:     b.sessionID,
-			DeviceLabel:   b.deviceLabel,
-			DeviceIP:      b.deviceIP,
+			DeviceLabel:   b.deviceLabel.value,
+			DeviceIP:      b.deviceIP.value,
 			CreatedAt:     b.createdAt,
 			ExpiresAt:     b.expiresAt,
 			LastRefreshAt: b.lastUpdatedAt,

@@ -667,6 +667,7 @@
 </template>
 
 <script setup lang="ts">
+import { isVisibleApiCapability } from '@/config/featureVisibility'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { DialogPlugin, MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -879,6 +880,7 @@ function keyCapabilityLabels(key: TenantAPIKey): string[] {
     manage_tenant_settings: t('integrations.api.capabilityManageTenantSettings'),
   }
   return (key.capabilities ?? [])
+    .filter(isVisibleApiCapability)
     .map((c) => labels[c])
     .filter((label): label is string => Boolean(label))
 }

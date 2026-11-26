@@ -4,6 +4,7 @@
 </template>
 
 <script setup lang="ts">
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { computed, ref, watch } from 'vue'
 import SpotlightGuide from '@/components/SpotlightGuide.vue'
 import {
@@ -72,13 +73,13 @@ const guideSteps = computed<SpotlightGuideStep[]>(() => {
       placement: 'right',
       before: () => focusSection('knowledge'),
     },
-    {
+    ...(WEB_SEARCH_VISIBLE ? [{
       key: 'navWebsearch',
       target: '[data-guide="agent-editor-nav-websearch"]',
-      placement: 'right',
+      placement: 'right' as const,
       before: () => focusSection('websearch'),
       optional: true,
-    },
+    }] : []),
     {
       key: 'navMultimodal',
       target: '[data-guide="agent-editor-nav-multimodal"]',

@@ -174,7 +174,7 @@
               </div>
             </div>
 
-            <div class="setting-row">
+            <div v-if="WEB_SEARCH_VISIBLE" class="setting-row">
               <div class="setting-info">
                 <label>{{ $t('embedPublish.allowWebSearch') }}</label>
                 <p class="desc">{{ $t('embedPublish.allowWebSearchDesc') }}</p>
@@ -394,6 +394,7 @@
 </template>
 
 <script setup lang="ts">
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'

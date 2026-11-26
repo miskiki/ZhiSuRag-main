@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +15,8 @@ import (
 // 服务层测试。仓储用内存桩（与仓储接口对齐），不触库。
 
 type sessionTokenStub struct {
-	tokens map[string]*types.AuthToken // keyed by token value
+	tokens        map[string]*types.AuthToken // keyed by token value
+	orderedTokens []*types.AuthToken
 }
 
 func (s *sessionTokenStub) SaveTokenPair(_ context.Context, access, refresh *types.AuthToken, previousRefreshID string) error {
@@ -35,6 +37,9 @@ func (s *sessionTokenStub) GetTokenByValue(_ context.Context, tokenValue string)
 	return nil, assert.AnError
 }
 func (s *sessionTokenStub) GetTokensByUserID(_ context.Context, userID string) ([]*types.AuthToken, error) {
+	if s.orderedTokens != nil {
+		return s.orderedTokens, nil
+	}
 	var out []*types.AuthToken
 	for _, tk := range s.tokens {
 		if tk.UserID == userID {
@@ -43,6 +48,64 @@ func (s *sessionTokenStub) GetTokensByUserID(_ context.Context, userID string) (
 		}
 	}
 	return out, nil
+}
+
+func TestListActiveSessions_RetainsLatestNonEmptyDeviceFields(t *testing.T) {
+	svc, stub := newSessionUserService(t)
+	old := liveToken("u1", "sess-a", "old", 4*time.Hour)
+	old.DeviceLabel, old.DeviceIP = "Old label", "10.0.0.7"
+	label := liveToken("u1", "sess-a", "label", 3*time.Hour)
+	label.DeviceLabel = "Chrome 129 · Windows"
+	ip := liveToken("u1", "sess-a", "ip", 2*time.Hour)
+	ip.DeviceIP = "10.0.0.8"
+	blank := liveToken("u1", "sess-a", "blank", time.Hour)
+	blank.DeviceLabel, blank.DeviceIP = " ", " "
+	for _, order := range [][]*types.AuthToken{{blank, ip, label, old}, {old, label, ip, blank}} {
+		stub.orderedTokens = order
+		sessions, err := svc.ListActiveSessions(context.Background(), "u1", "sess-a")
+		require.NoError(t, err)
+		require.Len(t, sessions, 1)
+		assert.Equal(t, label.DeviceLabel, sessions[0].DeviceLabel)
+		assert.Equal(t, ip.DeviceIP, sessions[0].DeviceIP)
+		assert.Equal(t, blank.UpdatedAt, sessions[0].LastRefreshAt)
+	}
+}
+
+type sessionTenantStub struct{ interfaces.TenantService }
+
+func (sessionTenantStub) GetTenantByID(_ context.Context, id uint64) (*types.Tenant, error) {
+	return &types.Tenant{ID: id}, nil
+}
+
+func TestSwitchTenant_PreservesCurrentDeviceMetadata(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-session-signing-secret")
+	svc, stub := newSessionUserService(t)
+	svc.tenantService = sessionTenantStub{}
+	user := &types.User{ID: "u1", TenantID: 1, CanAccessAllTenants: true}
+	source := liveToken(user.ID, "sess-a", "current-access", time.Hour)
+	source.DeviceLabel, source.DeviceIP = "Chrome 129 · Windows", "10.0.0.8"
+	stub.tokens[source.Token] = source
+	request := types.LoginSessionMeta{DeviceLabel: "Request browser", DeviceIP: "10.0.0.9"}
+	ctx := types.WithLoginSessionMeta(context.Background(), request)
+	for _, tc := range []struct {
+		name, token, label, ip string
+	}{
+		{"source device", source.Token, source.DeviceLabel, source.DeviceIP},
+		{"request fallback", "", request.DeviceLabel, request.DeviceIP},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := svc.SwitchTenant(ctx, user, 2, tc.token, "")
+			require.NoError(t, err)
+			for _, token := range []string{resp.Token, resp.RefreshToken} {
+				record, err := stub.GetTokenByValue(ctx, token)
+				require.NoError(t, err)
+				assert.Equal(t, tc.label, record.DeviceLabel)
+				assert.Equal(t, tc.ip, record.DeviceIP)
+				assert.NotEmpty(t, record.SessionID)
+				assert.NotEqual(t, source.SessionID, record.SessionID)
+			}
+		})
+	}
 }
 func (s *sessionTokenStub) UpdateToken(_ context.Context, token *types.AuthToken) error {
 	cp := *token

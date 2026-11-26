@@ -112,6 +112,9 @@ func (s *sessionService) resolveChatModelID(
 			if err != nil || model == nil || model.Type != types.ModelTypeKnowledgeQA {
 				return "", fmt.Errorf("configured chat model %s is unavailable for agent %s", configuredModelID, customAgent.ID)
 			}
+			if types.IsBuiltinAgentID(customAgent.ID) {
+				return configuredModelID, nil
+			}
 		}
 	}
 

@@ -5049,6 +5049,32 @@
     withWebSearch: 'Web Search'
   },
   organization: {
+    accountInvite: {
+      title: "Invite employees",
+      intro: "Access takes effect immediately",
+      method: "Add method",
+      directory: "Choose an employee",
+      byEmail: "Enter email",
+      scope: "Employee scope",
+      company: "Company",
+      department: "My department",
+      search: "Search by name or email",
+      loading: "Loading employee directory…",
+      searchError: "Could not load the employee directory.",
+      retry: "Retry",
+      empty: "No eligible employees found.",
+      limit: "Showing up to 50 employees. Search by name or email to narrow the results.",
+      emailLabel: "Employee email",
+      emailHint: "Use the address registered to the employee’s account.",
+      role: "Workspace role",
+      add: "Add member",
+      added: "Added {name}",
+      conflict: "This employee is already a member or their status changed. Refresh and try again.",
+      notFound: "No eligible employee matches this email. Check the address and try again.",
+      saveError: "Could not add the member. Try again.",
+      currentMembers: "Members added by account",
+      noMembers: "No members added by account yet.",
+    },
     title: 'Shared Spaces',
     subtitle: 'Create or join shared spaces so multiple workspaces can collaborate and share knowledge bases and agents',
     createOrg: 'Create Shared Space',
@@ -5759,7 +5785,7 @@
     }
   },
   agentEditor: {
-    builtinHint: 'This is a built-in agent. Name and description cannot be modified, but configuration parameters can be adjusted.',
+    builtinHint: 'This built-in agent uses platform-wide models and general settings. Selected knowledge bases and tools stay scoped to the current workspace.',
     navGroups: {
       basic: 'Basics',
       knowledge: 'Knowledge & Retrieval',

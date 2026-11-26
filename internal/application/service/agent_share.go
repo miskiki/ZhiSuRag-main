@@ -66,6 +66,7 @@ type agentShareService struct {
 	disabledRepo          interfaces.TenantDisabledSharedAgentRepository
 	orgRepo               interfaces.OrganizationRepository
 	agentRepo             interfaces.CustomAgentRepository
+	customAgentService    interfaces.CustomAgentService
 	userRepo              interfaces.UserRepository
 	webSearchProviderRepo interfaces.WebSearchProviderRepository
 }
@@ -76,6 +77,7 @@ func NewAgentShareService(
 	disabledRepo interfaces.TenantDisabledSharedAgentRepository,
 	orgRepo interfaces.OrganizationRepository,
 	agentRepo interfaces.CustomAgentRepository,
+	customAgentService interfaces.CustomAgentService,
 	userRepo interfaces.UserRepository,
 	webSearchProviderRepo interfaces.WebSearchProviderRepository,
 ) interfaces.AgentShareService {
@@ -84,6 +86,7 @@ func NewAgentShareService(
 		disabledRepo:          disabledRepo,
 		orgRepo:               orgRepo,
 		agentRepo:             agentRepo,
+		customAgentService:    customAgentService,
 		userRepo:              userRepo,
 		webSearchProviderRepo: webSearchProviderRepo,
 	}
@@ -94,9 +97,17 @@ func (s *agentShareService) sharedAgentInfo(
 	share *types.AgentShare,
 	effective types.OrgMemberRole,
 	webSearchReadyCache map[string]bool,
-) *types.SharedAgentInfo {
+) (*types.SharedAgentInfo, error) {
+	agent := share.Agent
+	if s.customAgentService != nil && types.IsBuiltinAgentID(share.AgentID) {
+		var err error
+		agent, err = s.customAgentService.GetAgentByIDAndTenant(ctx, share.AgentID, share.SourceTenantID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	info := &types.SharedAgentInfo{
-		Agent:          share.Agent,
+		Agent:          agent,
 		ShareID:        share.ID,
 		OrganizationID: share.OrganizationID,
 		Permission:     effective,
@@ -112,14 +123,21 @@ func (s *agentShareService) sharedAgentInfo(
 			info.SharedByUsername = u.Username
 		}
 	}
-	cacheKey := fmt.Sprintf("%d:%t:%s", share.SourceTenantID, share.Agent.Config.WebSearchEnabled, share.Agent.Config.WebSearchProviderID)
+	cacheKey := fmt.Sprintf("%d:%t:%s", share.SourceTenantID, agent.Config.WebSearchEnabled, agent.Config.WebSearchProviderID)
 	if ready, ok := webSearchReadyCache[cacheKey]; ok {
 		info.WebSearchReady = ready
 	} else {
-		info.WebSearchReady = s.isAgentWebSearchReady(ctx, share.Agent, share.SourceTenantID)
+		info.WebSearchReady = s.isAgentWebSearchReady(ctx, agent, share.SourceTenantID)
 		webSearchReadyCache[cacheKey] = info.WebSearchReady
 	}
-	return info
+	return info, nil
+}
+
+func (s *agentShareService) getShareAgent(ctx context.Context, id string, tenantID uint64) (*types.CustomAgent, error) {
+	if s.customAgentService != nil && types.IsBuiltinAgentID(id) {
+		return s.customAgentService.GetAgentByIDAndTenant(ctx, id, tenantID)
+	}
+	return s.agentRepo.GetAgentByID(ctx, id, tenantID)
 }
 
 // isAgentWebSearchReady resolves only an availability bit in the source
@@ -148,7 +166,7 @@ func (s *agentShareService) isAgentWebSearchReady(
 func (s *agentShareService) ShareAgent(ctx context.Context, agentID string, orgID string, userID string, tenantID uint64, permission types.OrgMemberRole) (*types.AgentShare, error) {
 	logger.Infof(ctx, "Sharing agent %s to organization %s", agentID, orgID)
 
-	agent, err := s.agentRepo.GetAgentByID(ctx, agentID, tenantID)
+	agent, err := s.getShareAgent(ctx, agentID, tenantID)
 	if err != nil || agent == nil {
 		return nil, ErrAgentNotFoundForShare
 	}
@@ -292,7 +310,10 @@ func (s *agentShareService) ListSharedAgents(ctx context.Context, tenantID uint6
 		}
 		effective := types.MinOrgRole(share.Permission, tm.Role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
-		info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+		info, err := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+		if err != nil {
+			return nil, err
+		}
 		key := fmt.Sprintf("%s_%d", share.AgentID, share.SourceTenantID)
 		existing, exists := agentInfoMap[key]
 		if !exists {
@@ -352,7 +373,10 @@ func (s *agentShareService) ListSharedAgentsInOrganization(ctx context.Context, 
 		effective := types.MinOrgRole(share.Permission, tm.Role)
 		effective = applyTenantRoleCap(effective, callerTenantRole)
 
-		info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+		info, err := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+		if err != nil {
+			return nil, err
+		}
 
 		item := &types.OrganizationSharedAgentItem{
 			SharedAgentInfo: *info,
@@ -414,7 +438,10 @@ func (s *agentShareService) ListSharedAgentsInOrganizations(ctx context.Context,
 			}
 			effective := types.MinOrgRole(share.Permission, tm.Role)
 			effective = applyTenantRoleCap(effective, callerTenantRole)
-			info := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+			info, err := s.sharedAgentInfo(ctx, share, effective, webSearchReadyCache)
+			if err != nil {
+				return nil, err
+			}
 			item := &types.OrganizationSharedAgentItem{
 				SharedAgentInfo: *info,
 				IsMine:          share.SourceTenantID == tenantID,
@@ -470,7 +497,7 @@ func (s *agentShareService) GetSharedAgentForTenant(
 			}
 			return nil, err
 		}
-		agent, err := s.agentRepo.GetAgentByID(ctx, agentID, share.SourceTenantID)
+		agent, err := s.getShareAgent(ctx, agentID, share.SourceTenantID)
 		if err != nil || agent == nil {
 			return nil, ErrAgentNotFoundForShare
 		}
@@ -484,9 +511,9 @@ func (s *agentShareService) GetSharedAgentForTenant(
 		}
 		return nil, err
 	}
-	agent, err := s.agentRepo.GetAgentByID(ctx, agentID, share.SourceTenantID)
+	agent, err := s.getShareAgent(ctx, agentID, share.SourceTenantID)
 	if err != nil {
-		if errors.Is(err, repository.ErrCustomAgentNotFound) {
+		if errors.Is(err, repository.ErrCustomAgentNotFound) || errors.Is(err, ErrAgentNotFound) {
 			return nil, ErrAgentNotFoundForShare
 		}
 		return nil, err

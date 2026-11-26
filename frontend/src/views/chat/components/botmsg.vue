@@ -98,6 +98,7 @@
     </div>
 </template>
 <script setup>
+import { isVisibleMention, isVisibleReference } from '@/config/featureVisibility'
 import { onMounted, onBeforeUnmount, watch, computed, ref, reactive, nextTick, onUpdated } from 'vue';
 import 'katex/dist/katex.min.css';
 import docInfo from './docInfo.vue';
@@ -155,7 +156,7 @@ const { t } = useI18n()
 const uiStore = useUIStore();
 let parentMd = ref()
 const { float: citationFloat, rebind: rebindCitations, cancelClose: cancelCitationClose, scheduleClose: scheduleCitationClose } = useChatCitationPopover(parentMd, {
-    getKnowledgeReferences: () => props.session?.knowledge_references,
+    getKnowledgeReferences: () => props.session?.knowledge_references?.filter(isVisibleReference),
     sessionId: () => props.sessionId,
 });
 let reviewUrl = ref('')
@@ -249,7 +250,7 @@ const markdownRenderer = createChatMarkdownRenderer({
 
 // 计算属性：将 Markdown 文本转换为 tokens
 const mentionedItems = computed(() => {
-    return props.session?.mentioned_items || [];
+    return (props.session?.mentioned_items || []).filter(isVisibleMention);
 });
 
 // Smooth the streamed answer into a steady typewriter cadence (shared with the
@@ -288,7 +289,7 @@ const renderedHTML = computed(() => {
         escapeMarkdown: safeMarkdownToHTML,
         sanitizeHtml: sanitizeMarkdownHTML,
         streaming: !props.session?.is_completed,
-        knowledgeReferences: props.session?.knowledge_references,
+        knowledgeReferences: props.session?.knowledge_references?.filter(isVisibleReference),
     });
 });
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { ref, onMounted, onUnmounted, computed, watch, nextTick, h } from "vue";
 import { storeToRefs } from 'pinia';
 import { useRoute, useRouter } from 'vue-router';
@@ -319,6 +320,7 @@ const normalizeSelectionMode = (mode?: string): SelectionMode => {
 };
 
 const agentMCPSelectionMode = computed<SelectionMode>(() => {
+  if (!MCP_VISIBLE) return 'none';
   if (!settingsStore.isAgentStreamMode || !hasAgentConfig.value) return 'none';
   return normalizeSelectionMode(currentAgentConfig.value?.mcp_selection_mode);
 });
@@ -435,6 +437,7 @@ const isImageUploadEnabledByAgent = computed(() => {
 
 // Input 工具栏：仅当智能体已启用且搜索引擎可用时才显示
 const showWebSearchButton = computed(() => {
+  if (!WEB_SEARCH_VISIBLE) return false;
   if (hasAgentConfig.value && settingsStore.selectedAgentSourceTenantId && !isWebSearchReadinessKnown.value) {
     return false;
   }
@@ -503,11 +506,11 @@ const props = defineProps({
 });
 
 const isAgentEnabled = computed(() => settingsStore.isAgentEnabled);
-const isWebSearchEnabled = computed(() => settingsStore.isWebSearchEnabled);
+const isWebSearchEnabled = computed(() => WEB_SEARCH_VISIBLE && settingsStore.isWebSearchEnabled);
 const selectedKbIds = computed(() => settingsStore.settings.selectedKnowledgeBases || []);
 const selectedFileIds = computed(() => settingsStore.settings.selectedFiles || []);
 const selectedTags = computed(() => settingsStore.settings.selectedTags || []);
-const selectedMCPServiceIds = computed(() => settingsStore.settings.selectedMCPServices || []);
+const selectedMCPServiceIds = computed(() => MCP_VISIBLE ? settingsStore.settings.selectedMCPServices || [] : []);
 const selectedSkillNames = computed(() => settingsStore.settings.selectedSkills || []);
 
 // 已就绪的知识库（来自空间级缓存）
@@ -784,6 +787,7 @@ const loadFiles = async () => {
 };
 
 const loadMCPServices = async () => {
+  if (!MCP_VISIBLE) return;
   try {
     mcpServices.value = await listMCPServices();
   } catch (error) {
@@ -811,6 +815,7 @@ const isWebSearchReadinessKnown = computed(
 );
 
 const loadWebSearchConfig = async (force = false) => {
+  if (!WEB_SEARCH_VISIBLE) return;
   try {
     await chatResources.ensureWebSearchProviders(force);
 

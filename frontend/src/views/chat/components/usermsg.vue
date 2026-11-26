@@ -1,8 +1,8 @@
 <template>
     <div class="user_msg_container" ref="containerRef" :class="{ 'is-embedded': embeddedMode }">
         <!-- 显示@的知识库和文件 -->
-        <div v-if="mentioned_items && mentioned_items.length > 0" class="mentioned_items">
-            <span v-for="item in mentioned_items" :key="item.id" class="mentioned_tag" :class="[
+        <div v-if="visibleMentions.length > 0" class="mentioned_items">
+            <span v-for="item in visibleMentions" :key="item.id" class="mentioned_tag" :class="[
                 mentionTagClass(item)
             ]">
                 <span class="tag_icon">
@@ -47,6 +47,7 @@
     </div>
 </template>
 <script setup>
+import { isVisibleMention } from '@/config/featureVisibility'
 import { computed, ref, watch, onMounted, nextTick } from "vue";
 import { hydrateProtectedFileImages } from '@/utils/security';
 import picturePreview from '@/components/picture-preview.vue';
@@ -55,6 +56,8 @@ import { useChatAttachmentPreviewDrawer } from '@/composables/useChatAttachmentP
 import { isPreviewableAttachment, resolveAttachmentFileType } from '@/utils/attachmentPreview';
 
 const { t } = useI18n();
+
+const visibleMentions = computed(() => props.mentioned_items.filter(item => isVisibleMention(item)));
 
 const mentionTagClass = (item) => {
     if (item.type === 'kb') return item.kb_type === 'faq' ? 'faq-tag' : 'kb-tag';

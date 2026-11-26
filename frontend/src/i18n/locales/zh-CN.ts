@@ -916,7 +916,7 @@
     }
   },
   agentEditor: {
-    builtinHint: '这是内置智能体，名称和描述不可修改，但可以调整配置参数',
+    builtinHint: '内置智能体的模型和通用参数对全平台生效，只能绑定平台共享模型。选择的知识库和工具仍属于当前空间。',
     fileTypes: {
       label: '支持的文件类型',
       desc: '限制可选择的文件类型，留空表示支持所有类型',
@@ -1615,6 +1615,32 @@
     audioNotSupported: '您的浏览器不支持音频播放'
   },
   organization: {
+    accountInvite: {
+      title: "邀请员工",
+      intro: "添加后立即获得访问权限",
+      method: "添加方式",
+      directory: "从系统选成员",
+      byEmail: "手动输入邮箱",
+      scope: "员工范围",
+      company: "全公司",
+      department: "本部门",
+      search: "搜索姓名或邮箱",
+      loading: "正在读取员工目录…",
+      searchError: "员工目录加载失败。",
+      retry: "重试",
+      empty: "没有找到可添加的员工。",
+      limit: "最多显示 50 位员工，可按姓名或邮箱缩小范围。",
+      emailLabel: "员工邮箱",
+      emailHint: "请填写员工在本系统注册的邮箱。",
+      role: "共享空间角色",
+      add: "添加成员",
+      added: "已添加 {name}",
+      conflict: "该员工已是成员，或账号状态已变化，请刷新后重试。",
+      notFound: "找不到此邮箱对应的可添加员工，请核对后重试。",
+      saveError: "添加成员失败，请重试。",
+      currentMembers: "已添加的账号成员",
+      noMembers: "暂无按账号添加的成员。",
+    },
     title: '共享空间',
     subtitle: '创建或加入共享空间，让多个空间互相协作，共享知识库与智能体',
     createOrg: '创建共享空间',

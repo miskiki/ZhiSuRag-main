@@ -1,3 +1,4 @@
+import { MCP_VISIBLE } from '@/config/featureVisibility'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -104,6 +105,7 @@ export const useEditorResourcesStore = defineStore('editorResources', () => {
   }
 
   async function ensureMcpServices(force = false): Promise<void> {
+    if (!MCP_VISIBLE) return
     return runOnce('mcpServices', force, async () => {
       const list = await listMCPServices()
       mcpServices.value = Array.isArray(list) ? list : []

@@ -1,3 +1,4 @@
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { listKnowledgeBases, getKnowledgeBaseById } from '@/api/knowledge-base'
@@ -168,6 +169,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   }
 
   async function ensureWebSearchProviders(force = false): Promise<void> {
+    if (!WEB_SEARCH_VISIBLE) return
     return runOnce('webSearchProviders', force, async () => {
       const response = await listWebSearchProviders()
       const providers = (response as any)?.data

@@ -16,7 +16,7 @@ import (
 
 // AgentQA performs agent-based question answering with conversation history and streaming support
 // customAgent is optional - if provided, uses custom agent configuration instead of tenant defaults
-// summaryModelID is optional - if provided, overrides the model from customAgent config
+// A request model override is optional and does not replace a built-in agent's configured model.
 func (s *sessionService) AgentQA(
 	ctx context.Context,
 	req *types.QARequest,

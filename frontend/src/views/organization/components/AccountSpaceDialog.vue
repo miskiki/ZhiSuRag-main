@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { del, get, post, put } from '@/utils/request'
+import AccountSpaceMemberPicker from './AccountSpaceMemberPicker.vue'
 
 interface Space { id: string; name: string; description: string; role: string; status: string; searchable: boolean }
 interface Person { user_id: string; tenant_id: number; name: string; email: string; role: string; message: string; workspace_role?: string }
 interface People { members: Person[]; requests: Person[]; owner_id: string; owner_tenant_id: number }
 const props = defineProps<{ open: boolean; spaceId: string; legacySpaceName?: string }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
+const { t } = useI18n()
 const api = '/api/v1/enterprise/account-spaces'
 const spaces = ref<Space[]>([])
 const people = ref<People>()
@@ -20,11 +23,6 @@ const busy = ref(false)
 const error = ref('')
 const query = ref('')
 const application = ref('')
-const employeeQuery = ref('')
-const employeeScope = ref('company')
-const employees = ref<Person[]>([])
-const employeeId = ref('')
-const role = ref('viewer')
 const draft = reactive({ name: '', description: '', searchable: true })
 const decisions = reactive<Record<string, string>>({})
 const roles = { viewer: '查看使用', editor: '编辑维护', admin: '空间管理员' }
@@ -53,20 +51,8 @@ async function select(id: string) {
   editing.value = false
   selection.value = id
   people.value = undefined
-  employeeId.value = ''
-  employees.value = []
   if (selected.value?.role !== 'admin') return
   people.value = await get<People>(`${endpoint(id)}/members`)
-}
-
-async function searchEmployees() {
-  await run(async () => {
-    employeeId.value = ''
-    const result = await get<{ data: Person[] }>(`${endpoint(selection.value)}/employees`, {
-      params: { q: employeeQuery.value, scope: employeeScope.value },
-    })
-    employees.value = result.data
-  })
 }
 
 function editSettings(space: Space) {
@@ -117,16 +103,19 @@ async function apply() {
   })
 }
 
-async function saveMember(member?: Person, nextRole = role.value) {
+async function saveMember(member: Person, nextRole: string) {
   await run(async () => {
-    const target = member ? { user_id: member.user_id, tenant_id: member.tenant_id } : { employee_id: employeeId.value }
-    await put(`${endpoint(selection.value)}/members`, { ...target, role: nextRole })
-    if (!member) {
-      employees.value = employees.value.filter(person => person.user_id !== employeeId.value)
-      employeeId.value = ''
-    }
+    await put(`${endpoint(selection.value)}/members`, { user_id: member.user_id, tenant_id: member.tenant_id, role: nextRole })
     emit('changed')
     await load()
+  })
+}
+
+async function onMemberAdded(id: string) {
+  emit('changed')
+  await run(async () => {
+    const result = await get<People>(`${endpoint(id)}/members`)
+    if (id === selection.value) people.value = result
   })
 }
 
@@ -149,11 +138,25 @@ async function review(person: Person, approve: boolean) {
 </script>
 
 <template>
-  <t-dialog :visible="open" attach="body" width="min(680px, calc(100vw - 32px))"
-    :z-index="legacySpaceName ? 2700 : undefined" :header="legacySpaceName ? `邀请员工 · ${legacySpaceName}` : '按账号协作'"
+  <t-dialog :visible="open" attach="body"
+    :width="legacySpaceName ? 'min(580px, calc(100vw - 32px))' : 'min(680px, calc(100vw - 32px))'"
+    :dialog-class-name="legacySpaceName ? 'account-space-invite-dialog' : undefined"
+    :z-index="legacySpaceName ? 2700 : undefined"
+    :placement="legacySpaceName ? 'center' : undefined"
     :footer="false" @update:visible="(value: boolean) => { if (!value) emit('close') }">
-    <div class="account-space-panel">
+    <template #header>
+      <div v-if="legacySpaceName" class="account-space-invite-heading">
+        <span class="account-space-invite-heading__icon" aria-hidden="true"><t-icon name="user-add" size="20px" /></span>
+        <div>
+          <h2>{{ t('organization.accountInvite.title') }}</h2>
+          <p>{{ legacySpaceName }}</p>
+        </div>
+      </div>
+      <span v-else>按账号协作</span>
+    </template>
+    <div class="account-space-panel" :class="{ 'account-space-panel--invite': legacySpaceName }">
       <t-alert v-if="error" theme="error" :message="error" />
+      <t-loading v-if="busy && !people && legacySpaceName" size="small" />
       <div v-if="!legacySpaceName" class="account-space-row">
         <t-input v-model="query" placeholder="搜索可申请的空间" :disabled="busy" @enter="run(() => load())" />
         <t-button variant="outline" :disabled="busy" @click="run(() => load())">搜索</t-button>
@@ -191,32 +194,29 @@ async function review(person: Person, approve: boolean) {
               <t-button variant="outline" :disabled="busy" @click="editing = false">取消</t-button>
             </div>
           </div>
-          <h3>成员</h3>
-          <p>空间角色、资源共享权限和员工所在工作空间的权限共同决定资源操作。工作空间为只读时，授予编辑维护也只能读取共享资源。上传、修改和下载以资源页面可用的操作为准。</p>
-          <p v-if="legacySpaceName">这里按员工账号添加成员。已存在的空间级授权继续有效。</p>
-          <div class="account-space-row">
-            <t-input v-model="employeeQuery" placeholder="搜索员工姓名或邮箱" @enter="searchEmployees" />
-            <t-select v-model="employeeScope" :options="[{ value: 'department', label: '本部门' }, { value: 'company', label: '全公司' }]" />
-            <t-button variant="outline" :disabled="busy" @click="searchEmployees">搜索员工</t-button>
-          </div>
-          <div class="account-space-row">
-            <t-select v-model="employeeId" placeholder="选择员工" :disabled="busy"
-              :options="employees.map(person => ({ value: person.user_id, label: `${person.name} · ${person.email}` }))" />
-            <t-select v-model="role" :options="memberRoles" />
-            <t-button :disabled="busy || !employeeId" @click="saveMember()">添加</t-button>
-          </div>
-          <div v-for="member in people.members" :key="personKey(member)" class="account-space-row">
-            <span>{{ member.name }} · {{ member.email }}<small v-if="member.workspace_role === 'viewer'">（资源只读）</small></span>
-            <span v-if="isOwner(member)">创建者</span>
-            <template v-else>
-              <t-select :model-value="member.role" :disabled="busy"
-                :options="memberRoles"
-                @change="(value: unknown) => saveMember(member, String(value))" />
-              <t-popconfirm content="移除此员工的空间权限？" @confirm="remove(member)">
-                <t-button theme="danger" variant="outline" :disabled="busy">移除</t-button>
-              </t-popconfirm>
-            </template>
-          </div>
+          <AccountSpaceMemberPicker :key="selection" :endpoint="endpoint(selection)" :roles="memberRoles"
+            :disabled="busy" @added="onMemberAdded(selection)" />
+          <section v-if="!legacySpaceName || people.members.length" class="account-space-member-list">
+            <h3>{{ t('organization.accountInvite.currentMembers') }}</h3>
+            <p v-if="!legacySpaceName" class="account-space-note">空间角色、资源共享权限和员工所在工作空间的权限共同决定资源操作。工作空间为只读时，授予编辑维护也只能读取共享资源。上传、修改和下载以资源页面可用的操作为准。</p>
+            <p v-if="people.members.length === 0" class="account-space-note">{{ t('organization.accountInvite.noMembers') }}</p>
+            <div v-for="member in people.members" :key="personKey(member)" class="account-space-member">
+              <div class="account-space-member__identity">
+                <strong>{{ member.name || member.email }}</strong>
+                <span v-if="member.name">{{ member.email }}</span>
+                <small v-if="member.workspace_role === 'viewer'">（资源只读）</small>
+              </div>
+              <span v-if="isOwner(member)">{{ $t('organization.owner') }}</span>
+              <div v-else class="account-space-member__actions">
+                <t-select :model-value="member.role" :disabled="busy" size="small" :options="memberRoles"
+                  :aria-label="t('organization.accountInvite.role')"
+                  @change="(value: unknown) => saveMember(member, String(value))" />
+                <t-popconfirm content="移除此员工的空间权限？" @confirm="remove(member)">
+                  <t-button theme="danger" variant="text" size="small" :disabled="busy">移除</t-button>
+                </t-popconfirm>
+              </div>
+            </div>
+          </section>
           <h3 v-if="!legacySpaceName">加入申请</h3>
           <p v-if="!legacySpaceName && !people.requests.length">暂无待审批申请</p>
           <div v-for="request in legacySpaceName ? [] : people.requests" :key="personKey(request)" class="account-space-panel">
@@ -244,4 +244,43 @@ async function review(person: Person, approve: boolean) {
 .account-space-row > :first-child { flex: 1; min-width: 130px; }
 .account-space-row :deep(.t-select__wrap) { width: 128px; }
 .account-space-panel h3, .account-space-panel p { margin: 0; overflow-wrap: anywhere; }
+.account-space-panel--invite { gap: 18px; max-height: min(66vh, 520px); }
+.account-space-invite-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.account-space-invite-heading__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--td-brand-color);
+  background: color-mix(in srgb, var(--td-brand-color-light) 68%, var(--td-bg-color-container));
+}
+.account-space-invite-heading h2 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 650; }
+.account-space-invite-heading p { margin: 3px 0 0; line-height: 1.4; overflow-wrap: anywhere; }
+.account-space-invite-heading p, .account-space-note { font-size: 12px; color: var(--td-text-color-secondary); }
+.account-space-member-list { display: grid; gap: 8px; }
+.account-space-member-list h3 { font-size: 13px; font-weight: 600; padding-top: 5px; }
+.account-space-member {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--td-component-stroke);
+}
+.account-space-member__identity { display: grid; flex: 1 1 144px; min-width: 0; overflow-wrap: anywhere; }
+.account-space-member__identity strong { font-size: 13px; }
+.account-space-member__identity span, .account-space-member__identity small { font-size: 12px; color: var(--td-text-color-secondary); }
+.account-space-member__actions { display: flex; gap: 4px; align-items: center; }
+.account-space-member__actions :deep(.t-select__wrap) { width: 112px; }
+:global(.account-space-invite-dialog .t-dialog__header-content) { min-width: 0; }
+:global(.account-space-invite-dialog .t-dialog__body) { padding-top: 12px; }
+@media (max-width: 420px) {
+  :global(.t-dialog.account-space-invite-dialog) { padding-inline: 18px; }
+}
 </style>

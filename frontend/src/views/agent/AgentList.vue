@@ -267,7 +267,7 @@
                         <t-icon name="folder" size="16px" />
                       </div>
                     </t-tooltip>
-                    <t-tooltip v-if="agent.config?.mcp_services?.length || agent.config?.mcp_selection_mode === 'all'"
+                    <t-tooltip v-if="MCP_VISIBLE && (agent.config?.mcp_services?.length || agent.config?.mcp_selection_mode === 'all')"
                       :content="$t('agent.features.mcp')" placement="top">
                       <div class="feature-badge mcp">
                         <t-icon name="extension" size="16px" />
@@ -447,7 +447,7 @@
                         <t-icon name="folder" size="16px" />
                       </div>
                     </t-tooltip>
-                    <t-tooltip v-if="agent.config?.mcp_services?.length || agent.config?.mcp_selection_mode === 'all'"
+                    <t-tooltip v-if="MCP_VISIBLE && (agent.config?.mcp_services?.length || agent.config?.mcp_selection_mode === 'all')"
                       :content="$t('agent.features.mcp')" placement="top">
                       <div class="feature-badge mcp">
                         <t-icon name="extension" size="16px" />
@@ -590,7 +590,7 @@
                       <div class="feature-badge knowledge"><t-icon name="folder" size="16px" /></div>
                     </t-tooltip>
                     <t-tooltip
-                      v-if="shared.agent?.config?.mcp_services?.length || shared.agent?.config?.mcp_selection_mode === 'all'"
+                      v-if="MCP_VISIBLE && (shared.agent?.config?.mcp_services?.length || shared.agent?.config?.mcp_selection_mode === 'all')"
                       :content="$t('agent.features.mcp')" placement="top">
                       <div class="feature-badge mcp"><t-icon name="extension" size="16px" /></div>
                     </t-tooltip>
@@ -748,12 +748,12 @@
                 <span class="shared-detail-value">{{ currentSharedAgent.agent.config.rerank_model_id ?
                   $t('agent.shareScope.modelConfigured') : $t('agent.shareScope.modelNotSet') }}</span>
               </div>
-              <div class="shared-detail-row">
+              <div v-if="WEB_SEARCH_VISIBLE" class="shared-detail-row">
                 <span class="shared-detail-label">{{ $t('agent.shareScope.webSearch') }}</span>
                 <span class="shared-detail-value">{{ currentSharedAgent.agent.config.web_search_enabled ?
                   $t('agent.shareScope.enabled') : $t('agent.shareScope.disabled') }}</span>
               </div>
-              <div class="shared-detail-row">
+              <div v-if="MCP_VISIBLE" class="shared-detail-row">
                 <span class="shared-detail-label">{{ $t('agent.shareScope.mcp') }}</span>
                 <span class="shared-detail-value">{{ sharedAgentMcpScopeText }}</span>
               </div>
@@ -781,6 +781,7 @@
 </template>
 
 <script setup lang="ts">
+import { MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { agentUsage } from '@/api/agent'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

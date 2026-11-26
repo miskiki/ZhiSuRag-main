@@ -1,4 +1,5 @@
 import type { TenantAPIKeyCapability } from '@/api/tenant'
+import { isVisibleApiCapability } from './featureVisibility'
 
 export type ApiKeyCapabilityOption = {
   value: TenantAPIKeyCapability
@@ -35,7 +36,7 @@ export const KB_SCOPED_API_KEY_CAPABILITIES = new Set<TenantAPIKeyCapability>([
   'retrieve', 'chat', 'ingest', 'manage_kbs', 'manage_agents', 'manage_datasources',
 ])
 
-export const TENANT_API_KEY_CAPABILITY_GROUPS: ApiKeyCapabilityGroup[] = [
+const tenantCapabilityGroups: ApiKeyCapabilityGroup[] = [
   {
     key: 'knowledge',
     labelKey: 'integrations.api.apiKeyCapabilityGroupKnowledge',
@@ -79,6 +80,11 @@ export const TENANT_API_KEY_CAPABILITY_GROUPS: ApiKeyCapabilityGroup[] = [
     ],
   },
 ]
+
+export const TENANT_API_KEY_CAPABILITY_GROUPS = tenantCapabilityGroups.map(group => ({
+  ...group,
+  capabilities: group.capabilities.filter(item => isVisibleApiCapability(item.value)),
+}))
 
 export const SYSTEM_API_KEY_CAPABILITY_GROUP: ApiKeyCapabilityGroup = {
   key: 'system',

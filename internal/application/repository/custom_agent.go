@@ -7,6 +7,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ErrCustomAgentNotFound is returned when a custom agent is not found
@@ -49,6 +50,29 @@ func (r *customAgentRepository) ListAgentsByTenantID(ctx context.Context, tenant
 		return nil, err
 	}
 	return agents, nil
+}
+
+func (r *customAgentRepository) ListPlatformBuiltinConfigs(ctx context.Context, id string) ([]*types.CustomAgent, error) {
+	var agents []*types.CustomAgent
+	query := r.db.WithContext(ctx).Model(&types.CustomAgent{}).Where("is_builtin = ?", true).
+		Where(`tenant_id = 0 OR EXISTS (
+			SELECT 1 FROM users u WHERE u.tenant_id = custom_agents.tenant_id
+			AND u.is_system_admin AND u.is_active AND u.deleted_at IS NULL)`)
+	if id != "" {
+		query = query.Where("id = ?", id)
+	}
+	err := query.Order("CASE WHEN tenant_id = 0 THEN 0 ELSE 1 END, updated_at DESC, tenant_id ASC").Find(&agents).Error
+	return agents, err
+}
+
+func (r *customAgentRepository) SavePlatformBuiltinConfig(ctx context.Context, platform, workspace *types.CustomAgent) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		values := []*types.CustomAgent{platform, workspace}
+		return tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "id"}, {Name: "tenant_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"config", "updated_at", "deleted_at"}),
+		}).Create(&values).Error
+	})
 }
 
 // UpdateAgent updates an agent

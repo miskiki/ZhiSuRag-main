@@ -77,3 +77,8 @@ test('canonical settings query skips a redundant replace', () => {
     false,
   )
 })
+
+test('retired workspace access preview links open general settings', () => {
+  assert.equal(normalizeSettingsSection('workspace-access-preview'), 'general')
+  assert.equal(normalizeSettingsSection('members'), 'members')
+})

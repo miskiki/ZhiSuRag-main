@@ -36,6 +36,7 @@ const (
 // customAgentService implements the CustomAgentService interface
 type customAgentService struct {
 	repo           interfaces.CustomAgentRepository
+	modelRepo      interfaces.ModelRepository
 	chunkRepo      interfaces.ChunkRepository
 	kbService      interfaces.KnowledgeBaseService
 	kbShareService interfaces.KBShareService
@@ -47,6 +48,7 @@ type customAgentService struct {
 // NewCustomAgentService creates a new custom agent service
 func NewCustomAgentService(
 	repo interfaces.CustomAgentRepository,
+	modelRepo interfaces.ModelRepository,
 	chunkRepo interfaces.ChunkRepository,
 	kbService interfaces.KnowledgeBaseService,
 	kbShareService interfaces.KBShareService,
@@ -56,6 +58,7 @@ func NewCustomAgentService(
 ) interfaces.CustomAgentService {
 	return &customAgentService{
 		repo:           repo,
+		modelRepo:      modelRepo,
 		chunkRepo:      chunkRepo,
 		kbService:      kbService,
 		kbShareService: kbShareService,
@@ -141,6 +144,9 @@ func (s *customAgentService) GetAgentByID(ctx context.Context, id string) (*type
 
 	// Check if it's a built-in agent using the registry
 	if types.IsBuiltinAgentID(id) {
+		if s.supportsPlatformBuiltinAgents() {
+			return s.getPlatformBuiltinAgent(ctx, id, tenantID)
+		}
 		// Try to get from database first (for customized config)
 		agent, err := s.repo.GetAgentByID(ctx, id, tenantID)
 		if err == nil {
@@ -184,6 +190,20 @@ func (s *customAgentService) GetAgentByIDAndTenant(ctx context.Context, id strin
 		}
 		return nil, err
 	}
+	if types.IsBuiltinAgentID(id) && s.supportsPlatformBuiltinAgents() {
+		defaults, err := s.loadPlatformBuiltinDefaults(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		resolved := defaults.resolve(ctx, id, tenantID, agent)
+		if caller, ok := types.TenantIDFromContext(ctx); ok && caller != tenantID {
+			agent.EnsureDefaults()
+			resolved.Config.KBSelectionMode = capSharedBuiltinScope(resolved.Config.KBSelectionMode, agent.Config.KBSelectionMode)
+			resolved.Config.MCPSelectionMode = capSharedBuiltinScope(resolved.Config.MCPSelectionMode, agent.Config.MCPSelectionMode)
+			resolved.Config.SkillsSelectionMode = capSharedBuiltinScope(resolved.Config.SkillsSelectionMode, agent.Config.SkillsSelectionMode)
+		}
+		return resolved, nil
+	}
 	agent.EnsureDefaults()
 	return agent, nil
 }
@@ -205,11 +225,18 @@ func (s *customAgentService) ListAgents(ctx context.Context) ([]*types.CustomAge
 	}
 
 	// Track which built-in agents exist in database
-	builtinInDB := make(map[string]bool)
+	builtinInDB := make(map[string]*types.CustomAgent)
 	for _, agent := range allAgents {
 		agent.EnsureDefaults()
 		if types.IsBuiltinAgentID(agent.ID) {
-			builtinInDB[agent.ID] = true
+			builtinInDB[agent.ID] = agent
+		}
+	}
+	var platform *platformBuiltinDefaults
+	if s.supportsPlatformBuiltinAgents() {
+		platform, err = s.loadPlatformBuiltinDefaults(ctx, "")
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -219,20 +246,16 @@ func (s *customAgentService) ListAgents(ctx context.Context) ([]*types.CustomAge
 
 	// Add built-in agents in order
 	for _, builtinID := range builtinIDs {
-		if builtinInDB[builtinID] {
-			// Use customized config from database
-			for _, agent := range allAgents {
-				if agent.ID == builtinID {
-					types.ApplyBuiltinAgentLocalization(ctx, agent)
-					result = append(result, agent)
-					break
-				}
-			}
-		} else {
-			// Use default built-in agent (i18n-aware)
-			if agent := types.GetBuiltinAgentWithContext(ctx, builtinID, tenantID); agent != nil {
+		local := builtinInDB[builtinID]
+		if platform != nil {
+			if agent := platform.resolve(ctx, builtinID, tenantID, local); agent != nil {
 				result = append(result, agent)
 			}
+		} else if local != nil {
+			types.ApplyBuiltinAgentLocalization(ctx, local)
+			result = append(result, local)
+		} else if agent := types.GetBuiltinAgentWithContext(ctx, builtinID, tenantID); agent != nil {
+			result = append(result, agent)
 		}
 	}
 
@@ -261,7 +284,10 @@ func (s *customAgentService) UpdateAgent(ctx context.Context, agent *types.Custo
 
 	// Handle built-in agents specially using registry
 	if types.IsBuiltinAgentID(agent.ID) {
-		return s.updateBuiltinAgent(ctx, agent, tenantID)
+		if !s.supportsPlatformBuiltinAgents() {
+			return nil, errors.New("platform built-in agent configuration unavailable")
+		}
+		return s.savePlatformBuiltinAgent(ctx, agent, tenantID)
 	}
 
 	// Get existing agent
@@ -307,73 +333,6 @@ func (s *customAgentService) UpdateAgent(ctx context.Context, agent *types.Custo
 
 	logger.Infof(ctx, "Custom agent updated successfully, ID: %s", agent.ID)
 	return existingAgent, nil
-}
-
-// updateBuiltinAgent updates a built-in agent's configuration (but not basic info)
-func (s *customAgentService) updateBuiltinAgent(ctx context.Context, agent *types.CustomAgent, tenantID uint64) (*types.CustomAgent, error) {
-	// Get the default built-in agent from registry (i18n-aware)
-	defaultAgent := types.GetBuiltinAgentWithContext(ctx, agent.ID, tenantID)
-	if defaultAgent == nil {
-		return nil, ErrAgentNotFound
-	}
-
-	// Try to get existing customized config from database
-	existingAgent, err := s.repo.GetAgentByID(ctx, agent.ID, tenantID)
-	if err != nil && !errors.Is(err, repository.ErrCustomAgentNotFound) {
-		return nil, err
-	}
-
-	if existingAgent != nil {
-		// Update existing record - only update config, keep basic info unchanged
-		existingAgent.Config = agent.Config
-		existingAgent.UpdatedAt = time.Now()
-		existingAgent.EnsureDefaults()
-		if err := existingAgent.Config.QuestionSuggestions.Validate(); err != nil {
-			return nil, err
-		}
-
-		logger.Infof(ctx, "Updating built-in agent config, ID: %s", agent.ID)
-
-		if err := s.repo.UpdateAgent(ctx, existingAgent); err != nil {
-			logger.ErrorWithFields(ctx, err, map[string]interface{}{
-				"agent_id": agent.ID,
-			})
-			return nil, err
-		}
-
-		logger.Infof(ctx, "Built-in agent config updated successfully, ID: %s", agent.ID)
-		return existingAgent, nil
-	}
-
-	// Create new record for built-in agent with customized config
-	newAgent := &types.CustomAgent{
-		ID:          defaultAgent.ID,
-		Name:        defaultAgent.Name,
-		Description: defaultAgent.Description,
-		Avatar:      defaultAgent.Avatar,
-		IsBuiltin:   true,
-		TenantID:    tenantID,
-		Config:      agent.Config,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-	}
-	newAgent.EnsureDefaults()
-	if err := newAgent.Config.QuestionSuggestions.Validate(); err != nil {
-		return nil, err
-	}
-
-	logger.Infof(ctx, "Creating built-in agent config record, ID: %s, tenant ID: %d", agent.ID, tenantID)
-
-	if err := s.repo.CreateAgent(ctx, newAgent); err != nil {
-		logger.ErrorWithFields(ctx, err, map[string]interface{}{
-			"agent_id":  agent.ID,
-			"tenant_id": tenantID,
-		})
-		return nil, err
-	}
-
-	logger.Infof(ctx, "Built-in agent config record created successfully, ID: %s", agent.ID)
-	return newAgent, nil
 }
 
 // DeleteAgent deletes an agent

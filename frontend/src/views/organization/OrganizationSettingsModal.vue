@@ -407,9 +407,10 @@
                             </div>
                           </template>
                         </t-popup>
-                        <t-button v-if="isAdmin && enterpriseEnabled" theme="primary" variant="outline" shape="square" size="small"
-                          class="members-list-add-btn" title="邀请员工" aria-label="邀请员工" @click="employeeInviteOpen = true">
+                        <t-button v-if="isAdmin && enterpriseEnabled" theme="primary" variant="outline" size="small"
+                          @click="employeeInviteOpen = true">
                           <template #icon><t-icon name="user-add" /></template>
+                          {{ $t('organization.accountInvite.title') }}
                         </t-button>
                         <t-popup v-if="isAdmin && !enterpriseEnabled" v-model="addMemberPopupVisible" trigger="click" placement="bottom-end"
                           destroy-on-close overlay-class-name="org-add-member-popup-overlay">
@@ -827,6 +828,7 @@
 </template>
 
 <script setup lang="ts">
+import { MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -1190,8 +1192,8 @@ const sharedAgentColumns = computed(() => {
     { colKey: 'shared_by', title: t('organization.sharedResources.columns.sharedBy'), width: 108, ellipsis: true },
     { colKey: 'created_at', title: t('organization.sharedResources.columns.sharedAt'), width: 118 },
     { colKey: 'scope_kb', title: t('agent.shareScope.knowledgeBase'), width: 120, ellipsis: true },
-    { colKey: 'scope_web_search', title: t('agent.shareScope.webSearch'), width: 88, ellipsis: true },
-    { colKey: 'scope_mcp', title: t('agent.shareScope.mcp'), width: 108, ellipsis: true },
+    ...(WEB_SEARCH_VISIBLE ? [{ colKey: 'scope_web_search', title: t('agent.shareScope.webSearch'), width: 88, ellipsis: true }] : []),
+    ...(MCP_VISIBLE ? [{ colKey: 'scope_mcp', title: t('agent.shareScope.mcp'), width: 108, ellipsis: true }] : []),
     { colKey: 'permission', title: t('organization.sharedResources.columns.permission'), width: 80 },
   ]
   if (isAdmin.value) {

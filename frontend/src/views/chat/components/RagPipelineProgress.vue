@@ -262,6 +262,7 @@ import { getAttachmentParsingSummaryHtml } from '@/utils/attachmentParsingDispla
 import { RAG_RETRIEVAL_TOOL_NAMES, RAG_TIMELINE_TOOL_NAMES } from '@/utils/rag-pipeline-history'
 import { useChatReferencesDrawer } from '@/composables/useChatReferencesDrawer'
 import { buildReferenceSections } from '@/utils/referenceSources'
+import { isVisibleReference, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import {
   createRagWaitController,
   getRagPipelineWaitKind,
@@ -335,11 +336,10 @@ const hasAnswer = computed(() => {
   })
 })
 
-const hasReferences = computed(
-  () => (props.session?.knowledge_references?.length ?? 0) > 0,
-)
+const visibleReferences = computed(() => (props.session?.knowledge_references ?? []).filter(isVisibleReference))
+const hasReferences = computed(() => visibleReferences.value.length > 0)
 
-const referenceSections = computed(() => buildReferenceSections(props.session?.knowledge_references))
+const referenceSections = computed(() => buildReferenceSections(visibleReferences.value))
 
 const steps = computed(() => {
   const stream = props.session?.agentEventStream
@@ -353,19 +353,28 @@ const steps = computed(() => {
         RAG_TIMELINE_TOOL_NAMES.has(event.tool_name)
       )
     })
-    .map((event) => {
+    .flatMap((event) => {
       const toolName = String(event.tool_name)
       const pending = event.pending === true
-      const toolData =
+      let toolData =
         event.tool_data && typeof event.tool_data === 'object'
           ? (event.tool_data as Record<string, unknown>)
           : null
 
       const isSearchTool = RAG_RETRIEVAL_TOOL_NAMES.has(toolName)
       const isAttachmentTool = toolName === 'attachment_parsing' || toolName === 'image_analysis'
-      const searchSource = isSearchTool
-        ? getRetrievalSearchSource(event.arguments, toolData)
+      let args = event.arguments
+      let searchSource = isSearchTool
+        ? getRetrievalSearchSource(args, toolData)
         : undefined
+      if (!WEB_SEARCH_VISIBLE && searchSource === 'web') return []
+      if (!WEB_SEARCH_VISIBLE && searchSource === 'mixed') {
+        searchSource = 'knowledge'
+        args = { search_source: 'knowledge' }
+        if (toolData) {
+          toolData = { ...toolData, search_source: 'knowledge', web_count: 0, count: toolData.doc_count }
+        }
+      }
       let summaryHtml = ''
       if (!pending && isSearchTool && toolData) {
         summaryHtml = getKnowledgeSearchSummaryHtml(t, toolData)
@@ -374,7 +383,7 @@ const steps = computed(() => {
       }
       const canOpenReferences = !pending && isSearchTool && hasReferences.value
 
-      return {
+      return [{
         id: String(event.tool_call_id || `${toolName}-${event.timestamp || 0}`),
         toolName,
         pending,
@@ -383,12 +392,12 @@ const steps = computed(() => {
           tool_name: toolName,
           pending,
           success: event.success as boolean | undefined,
-          arguments: event.arguments,
+          arguments: args,
           tool_data: toolData,
         }),
         summaryHtml,
         canOpenReferences,
-      }
+      }]
     })
 })
 
@@ -517,7 +526,7 @@ const referenceSummaryText = computed(() => {
 })
 
 function toggleReferencesDrawer() {
-  const refs = props.session?.knowledge_references
+  const refs = visibleReferences.value
   if (!referencesDrawer || !refs?.length) return
   referencesDrawer.toggle({
     references: refs,

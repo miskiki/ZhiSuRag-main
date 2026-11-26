@@ -1,3 +1,4 @@
+import { isVisibleMention, MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { getFreshAccessToken } from '@/utils/request'
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { ref, onUnmounted } from 'vue';
@@ -106,14 +107,14 @@ export function useStream() {
       }
       // Include web_search_enabled if provided
       if (params.web_search_enabled !== undefined) {
-        postBody.web_search_enabled = params.web_search_enabled;
+        postBody.web_search_enabled = WEB_SEARCH_VISIBLE && params.web_search_enabled;
       }
       // Include summary_model_id if provided (for non-Agent mode)
       if (params.summary_model_id) {
         postBody.summary_model_id = params.summary_model_id;
       }
       // Include mcp_service_ids if provided (for Agent mode)
-      if (params.mcp_service_ids !== undefined && params.mcp_service_ids.length > 0) {
+      if (MCP_VISIBLE && params.mcp_service_ids !== undefined && params.mcp_service_ids.length > 0) {
         postBody.mcp_service_ids = params.mcp_service_ids;
       }
       if (params.skill_names !== undefined && params.skill_names.length > 0) {
@@ -124,7 +125,7 @@ export function useStream() {
       }
       // Include mentioned_items if provided (for displaying @mentions in chat)
       if (params.mentioned_items !== undefined && params.mentioned_items.length > 0) {
-        postBody.mentioned_items = params.mentioned_items;
+        postBody.mentioned_items = params.mentioned_items.filter(isVisibleMention);
       }
       // Include images if provided (base64 data URIs for multimodal chat)
       if (params.images !== undefined && params.images.length > 0) {

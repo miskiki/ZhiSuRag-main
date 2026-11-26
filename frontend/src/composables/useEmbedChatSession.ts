@@ -1,3 +1,4 @@
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import {
   ref,
   reactive,
@@ -312,7 +313,7 @@ export function useEmbedChatSession(options: {
       knowledge_ids: [],
       agent_enabled: agentEnabled,
       agent_id: options.agentId,
-      web_search_enabled: (options.allowWebSearch ?? false) && visitorWebSearchEnabled,
+      web_search_enabled: WEB_SEARCH_VISIBLE && (options.allowWebSearch ?? false) && visitorWebSearchEnabled,
       summary_model_id: '',
       mcp_service_ids: [],
       mentioned_items: [],

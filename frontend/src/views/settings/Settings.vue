@@ -114,7 +114,7 @@
                   </div>
 
                   <!-- 网络搜索配置 -->
-                  <div v-if="currentSection === 'websearch'" class="section">
+                  <div v-if="WEB_SEARCH_VISIBLE && currentSection === 'websearch'" class="section">
                     <WebSearchSettings />
                   </div>
 
@@ -168,7 +168,7 @@
                     <RuntimeQueues />
                   </div>
 
-                  <div v-if="currentSection === 'platform-api-keys'" class="section">
+                  <div v-if="currentSection === 'platform-api-keys' && isVisibleSettingsService(currentSection)" class="section">
                     <PlatformAPIKeys />
                   </div>
 
@@ -196,13 +196,6 @@
                   <div v-if="currentSection === 'members'" class="section">
                     <TenantMembers />
                   </div>
-                  <div v-if="currentSection === 'workspace-access-preview' && canSeeSection(currentSection)" class="section">
-                    <EnterpriseWorkspaceAccess
-                      :key="authStore.currentTenantId"
-                      :workspace-id="Number(authStore.currentTenantId)"
-                    />
-                  </div>
-
                   <div v-if="['organization-structure', 'organization-people'].includes(currentSection) && enterpriseEnabled" class="section">
                     <OrganizationPeople :key="currentSection" :structure="currentSection === 'organization-structure'" />
                   </div>
@@ -216,7 +209,7 @@
                   </div>
 
                   <!-- MCP 服务 -->
-                  <div v-if="currentSection === 'mcp'" class="section">
+                  <div v-if="MCP_VISIBLE && currentSection === 'mcp'" class="section">
                     <McpSettings />
                   </div>
                 </template>
@@ -230,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+import { isVisibleSettingsService, MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { enterpriseEnabled } from '@/config/enterprise'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -255,7 +249,6 @@ import StorageEngineSettings from './StorageBackendSettings.vue'
 import SandboxSettings from './SandboxSettings.vue'
 import WeKnoraCloudSettings from './WeKnoraCloudSettings.vue'
 import TenantMembers from './TenantMembers.vue'
-import EnterpriseWorkspaceAccess from './EnterpriseWorkspaceAccess.vue'
 import OrganizationPeople from './OrganizationPeople.vue'
 import OrganizationHistory from './OrganizationHistory.vue'
 import SystemSettings from '@/views/system/SystemSettings.vue'
@@ -381,9 +374,9 @@ const HIDDEN_SETTING_SECTIONS = new Set<string>([
 ])
 
 const canSeeSection = (key: string): boolean => {
+  if (!isVisibleSettingsService(key)) return false
   if (key === 'account-management') return authStore.isSystemAdmin || authStore.user?.is_account_admin === true
   if (key === 'organization-structure' || key === 'organization-people' || key === 'organization-audit') return enterpriseEnabled
-  if (key === 'workspace-access-preview') return enterpriseEnabled && authStore.isSystemAdmin && !!authStore.currentTenantId
   if (HIDDEN_SETTING_SECTIONS.has(key)) return false
   if (key === 'memory') return authStore.isSystemAdmin
   // Personal account sections do not depend on workspace membership. Keeping
@@ -447,7 +440,6 @@ const navItems = computed(() => {
     { key: 'sessions', icon: 'laptop', label: t('sessionSettings.title') },
     { key: 'tenant', icon: 'user-circle', label: t('settings.tenantInfo') },
     { key: 'members', icon: 'usergroup', label: t('tenantMember.title') },
-    { key: 'workspace-access-preview', icon: 'secured', label: '授权预览' },
     { key: 'organization-structure', icon: 'tree-list', label: '组织管理' },
     { key: 'organization-people', icon: 'usergroup', label: '成员协作' },
     { key: 'organization-audit', icon: 'history', label: '变更记录' },
@@ -484,7 +476,7 @@ const navGroups = computed<NavGroup[]>(() => {
     {
       key: 'workspace',
       label: t('settings.navGroups.workspace'),
-      items: pickItems(['tenant', 'members', 'workspace-access-preview', 'chathistory', 'memory']),
+      items: pickItems(['tenant', 'members', 'chathistory', 'memory']),
     },
     {
       key: 'models_runtime',

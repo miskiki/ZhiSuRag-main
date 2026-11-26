@@ -114,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { computed, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -235,7 +236,7 @@ const readStoredWebSearchEnabled = () => {
 const webSearchEnabled = ref(readStoredWebSearchEnabled())
 
 const showWebSearchToggle = computed(
-  () => props.allowWebSearch === true && props.agentWebSearchEnabled === true,
+  () => WEB_SEARCH_VISIBLE && props.allowWebSearch === true && props.agentWebSearchEnabled === true,
 )
 const showFileUploadToggle = computed(
   () => props.allowFileUpload === true && props.agentImageUploadEnabled === true,
@@ -281,7 +282,7 @@ const {
   token: props.token,
   agentId: props.agentId,
   kbIds: props.kbIds,
-  allowWebSearch: props.allowWebSearch,
+  allowWebSearch: WEB_SEARCH_VISIBLE && props.allowWebSearch,
   allowFileUpload: props.allowFileUpload,
   hostContext: hostContextRef,
   onMessagesChange: (has) => emit('messages-state', has),

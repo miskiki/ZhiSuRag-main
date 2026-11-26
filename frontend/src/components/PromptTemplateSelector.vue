@@ -47,7 +47,7 @@
                     <t-icon name="folder" size="12px" />
                     {{ $t('promptTemplate.withKnowledgeBase') }}
                   </span>
-                  <span v-if="template.has_web_search" class="template-tag web-tag">
+                  <span v-if="WEB_SEARCH_VISIBLE && template.has_web_search" class="template-tag web-tag">
                     <t-icon name="internet" size="12px" />
                     {{ $t('promptTemplate.withWebSearch') }}
                   </span>
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getPromptTemplates, type PromptTemplate, type PromptTemplatesConfig } from '@/api/system';

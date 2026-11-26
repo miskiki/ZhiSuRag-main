@@ -519,6 +519,7 @@
 </template>
 
 <script setup lang="ts">
+import { isVisibleAgentEvent, isVisibleReference } from '@/config/featureVisibility'
 import { ref, computed, watch, onMounted, onBeforeUnmount, onUpdated, nextTick } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { marked } from 'marked';
@@ -938,7 +939,7 @@ const {
   cancelClose: cancelCitationClose,
   scheduleClose: scheduleCitationClose,
 } = useChatCitationPopover(rootElement, {
-  getKnowledgeReferences: () => props.session?.knowledge_references,
+  getKnowledgeReferences: () => props.session?.knowledge_references?.filter(isVisibleReference),
   embedChannelId: () => (props.embeddedMode ? props.embedChannelId : undefined),
   embedToken: () => (props.embeddedMode ? props.embedToken : undefined),
   sessionId: () => props.sessionId,
@@ -952,14 +953,14 @@ const getReferencesForDrawer = (
   const messageReferences = refsOverride?.length
     ? refsOverride
     : props.session?.knowledge_references;
-  if (messageReferences?.length) return messageReferences;
+  if (messageReferences?.length) return messageReferences.filter(isVisibleReference);
 
   // Agent answers can already contain citation tags before the aggregated
   // knowledge_references event is emitted (and some restored conversations do
   // not have that aggregate at all). The completed retrieval tool events still
   // carry the same source data, so use them to keep citation clicks in the
   // references drawer instead of falling through to KB-page navigation.
-  return (props.session?.agentEventStream || []).flatMap((event) =>
+  return eventStream.value.flatMap((event) =>
     getToolReferenceItems(event),
   );
 };
@@ -1292,7 +1293,7 @@ const openToolReferences = (event: any): boolean => {
 configureMarkedForChatMarkdown();
 
 // Event stream
-const eventStream = computed(() => props.session?.agentEventStream || []);
+const eventStream = computed(() => (props.session?.agentEventStream || []).filter(isVisibleAgentEvent));
 
 // Expanded events tracking (for tool calls and thinking events)
 const expandedEvents = ref<Set<string>>(new Set());

@@ -1,3 +1,4 @@
+import { isVisibleSettingsService } from './featureVisibility'
 import { INTEGRATION_TABS, type IntegrationTab } from './integrations'
 
 export const INTEGRATION_SECTION_PREFIX = 'integration-'
@@ -35,6 +36,7 @@ function isBareIntegrationTab(section: string): section is IntegrationTab {
  * `api`, and bare tab names remain aliases.
  */
 export function normalizeSettingsSection(section: string, tab?: string | null): string {
+  if (section === 'workspace-access-preview' || !isVisibleSettingsService(section)) return 'general'
   if (section === 'integrations') {
     return integrationSectionKey(integrationTabFromSection(tab || 'im'))
   }

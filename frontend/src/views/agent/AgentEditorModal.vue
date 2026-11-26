@@ -590,7 +590,7 @@
                       </div>
                       <div class="setting-control">
                         <ModelSelector model-type="KnowledgeQA" :selected-model-id="formData.config.model_id"
-                          :all-models="allModels"
+                          :all-models="selectableModels"
                           @update:selected-model-id="(val: string) => formData.config.model_id = val"
                           @add-model="handleAddModel('llm')" :placeholder="$t('agent.editor.modelPlaceholder')" />
                       </div>
@@ -666,7 +666,7 @@
                       </div>
                       <div class="setting-control">
                         <ModelSelector model-type="Rerank" :selected-model-id="formData.config.rerank_model_id"
-                          :all-models="allModels"
+                          :all-models="selectableModels"
                           :clearable="!needsRerankModel"
                           @update:selected-model-id="(val: string) => formData.config.rerank_model_id = val"
                           @add-model="handleAddModel('rerank')"
@@ -684,7 +684,7 @@
                       </div>
                       <div class="setting-control">
                         <ModelSelector model-type="KnowledgeQA"
-                          :selected-model-id="formData.config.query_understand_model_id" :all-models="allModels"
+                          :selected-model-id="formData.config.query_understand_model_id" :all-models="selectableModels"
                           clearable
                           @update:selected-model-id="(val: string) => formData.config.query_understand_model_id = val"
                           @add-model="handleAddModel('llm')"
@@ -746,7 +746,7 @@
                       </div>
                       <div class="setting-control">
                         <ModelSelector model-type="VLLM" :selected-model-id="formData.config.vlm_model_id"
-                          :all-models="allModels"
+                          :all-models="selectableModels"
                           @update:selected-model-id="(val: string) => formData.config.vlm_model_id = val"
                           @add-model="handleAddModel('vllm')"
                           :placeholder="$t('agentEditor.imageUpload.vlmModelPlaceholder')" />
@@ -823,7 +823,7 @@
                       </div>
                       <div class="setting-control">
                         <ModelSelector model-type="ASR" :selected-model-id="formData.config.asr_model_id"
-                          :all-models="allModels"
+                          :all-models="selectableModels"
                           clearable
                           @update:selected-model-id="(val: string) => formData.config.asr_model_id = val"
                           @add-model="handleAddModel('asr')"
@@ -1041,7 +1041,7 @@
                         <div class="setting-control">
                           <ModelSelector model-type="KnowledgeQA"
                             :selected-model-id="formData.config.question_suggestions.follow_ups.model_id"
-                            :all-models="allModels"
+                            :all-models="selectableModels"
                             clearable
                             @update:selected-model-id="(val: string) => formData.config.question_suggestions.follow_ups.model_id = val"
                             @add-model="handleAddModel('summary')" />
@@ -1209,7 +1209,7 @@
                 </div>
 
                 <!-- MCP 服务配置（仅 Agent 模式） -->
-                <div v-show="currentSection === 'mcp' && isAgentMode" class="section">
+                <div v-if="MCP_VISIBLE && isAgentMode" v-show="currentSection === 'mcp'" class="section">
                   <div class="section-header">
                     <h2>{{ $t('agentEditor.mcp.label') }}</h2>
                     <p class="section-description">{{ $t('agentEditor.mcp.desc') }}</p>
@@ -1456,7 +1456,7 @@
                 </div>
 
                 <!-- 网络搜索配置 -->
-                <div v-show="currentSection === 'websearch'" class="section">
+                <div v-if="WEB_SEARCH_VISIBLE" v-show="currentSection === 'websearch'" class="section">
                   <div class="section-header">
                     <h2>{{ $t('agent.editor.webSearchConfig') }}</h2>
                     <p class="section-description">{{ $t('agent.editor.webSearchConfigDesc') }}</p>
@@ -1707,6 +1707,7 @@
 </template>
 
 <script setup lang="ts">
+import { isVisibleSettingsService, isVisibleTool, MCP_VISIBLE, WEB_SEARCH_VISIBLE } from '@/config/featureVisibility'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import AgentCreateContextualGuide from '@/components/AgentCreateContextualGuide.vue';
@@ -1817,7 +1818,8 @@ const AGENT_EDITOR_SECTION_ALIASES: Record<string, string> = {
 
 function resolveEditorSection(section?: string | null): string {
   const key = section || 'basic';
-  return AGENT_EDITOR_SECTION_ALIASES[key] || key;
+  const resolved = AGENT_EDITOR_SECTION_ALIASES[key] || key;
+  return isVisibleSettingsService(resolved) ? resolved : 'basic';
 }
 
 const currentSection = ref(resolveEditorSection(props.initialSection));
@@ -2174,7 +2176,7 @@ const missKindToReason = (kind: RequirementMissKind): string | undefined => {
 const availableTools = computed(() => {
   const scope = scopeCapabilities.value;
   const hasAnyKb = hasKnowledgeBase.value;
-  return allTools.value.map(tool => {
+  return allTools.value.filter(tool => isVisibleTool(tool.value)).map(tool => {
     const { ok, missKind } = evaluateToolRequirement(tool.value, scope, hasAnyKb);
     return {
       ...tool,
@@ -2218,7 +2220,7 @@ const effectiveTools = computed(() => {
       items.push({ value: tool.value, label: tool.label, active: true });
     }
   }
-  if (formData.value.config.web_search_enabled) {
+  if (WEB_SEARCH_VISIBLE && formData.value.config.web_search_enabled) {
     items.push({ value: 'web_search', label: t('agentEditor.tools.webSearch'), active: true });
     items.push({ value: 'web_fetch', label: t('agentEditor.tools.webFetch'), active: true });
   }
@@ -2337,12 +2339,12 @@ const navItems = computed(() => {
   if (hasKnowledgeBase.value) {
     items.push({ key: 'retrieval', icon: 'search', label: t('agent.editor.retrievalStrategy') });
   }
-  items.push({ key: 'websearch', icon: 'internet', label: t('agent.editor.webSearchConfig') });
+  if (WEB_SEARCH_VISIBLE) items.push({ key: 'websearch', icon: 'internet', label: t('agent.editor.webSearchConfig') });
   items.push({ key: 'multimodal', icon: 'attach', label: t('agentEditor.imageUpload.navLabel') });
   // Agent 模式能力
   if (isAgentMode.value) {
     items.push({ key: 'tools', icon: 'tools', label: t('agent.editor.toolsConfig') });
-    items.push({ key: 'mcp', icon: 'server', label: t('agentEditor.mcp.label') });
+    if (MCP_VISIBLE) items.push({ key: 'mcp', icon: 'server', label: t('agentEditor.mcp.label') });
     items.push({ key: 'skills', icon: 'lightbulb', label: t('agent.editor.skillsConfig') });
   }
   // 发布（仅编辑模式）
@@ -2994,6 +2996,10 @@ const thinkingEnabled = computed({
 const isBuiltinAgent = computed(() => {
   return formData.value.is_builtin === true;
 });
+const selectableModels = computed(() => isBuiltinAgent.value
+  ? allModels.value.filter(model => model.is_builtin && model.status === 'active')
+  : allModels.value
+);
 
 // 系统提示词的 placeholder
 const systemPromptPlaceholder = computed(() => {
