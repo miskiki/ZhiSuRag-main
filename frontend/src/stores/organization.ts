@@ -43,7 +43,7 @@ import {
   reviewJoinRequest as reviewJoinRequestApi,
   requestRoleUpgrade as requestRoleUpgradeApi
 } from '@/api/organization'
-import { createVersionedRequestCoordinator } from './versionedRequest'
+import { createRequestRevision, createVersionedRequestCoordinator } from './versionedRequest'
 import {
   applyOrganizationResourceDelta,
   upsertById,
@@ -72,6 +72,7 @@ export const useOrganizationStore = defineStore('organization', () => {
   let sharedKbLoadedAt = 0
   let sharedAgentsLoadedAt = 0
   let searchableOrganizationsQuery = ''
+  const searchableOrganizationsRevision = createRequestRevision()
   const searchableOrganizationCache = new Map<
     string,
     { data: SearchableOrganizationItem[]; loadedAt: number }
@@ -522,6 +523,7 @@ export const useOrganizationStore = defineStore('organization', () => {
   }
 
   function invalidateSearchableOrganizations(organizationId?: string) {
+    searchableOrganizationsRevision.invalidate()
     searchableOrganizationCache.clear()
     if (organizationId) {
       searchableOrganizations.value = searchableOrganizations.value.filter(
@@ -553,6 +555,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     options?: { force?: boolean; limit?: number }
   ) {
     const normalizedQuery = query.trim()
+    const revision = searchableOrganizationsRevision.capture()
     searchableOrganizationsQuery = normalizedQuery
     const cached = searchableOrganizationCache.get(normalizedQuery)
     if (
@@ -565,6 +568,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     }
 
     const response = await searchSearchableOrganizations(normalizedQuery, options?.limit ?? 20)
+    if (!searchableOrganizationsRevision.isCurrent(revision)) return []
     if (response.success && response.data) {
       const data = response.data.data.filter(organization => !organization.is_already_member)
       searchableOrganizationCache.set(normalizedQuery, { data, loadedAt: Date.now() })
@@ -798,6 +802,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     sharedAgentsLoadedAt = 0
     organizationsLoadedAt = 0
     searchableOrganizationsQuery = ''
+    searchableOrganizationsRevision.invalidate()
     searchableOrganizationCache.clear()
     organizationsRequest.invalidate()
     sharedKnowledgeBasesRequest.invalidate()

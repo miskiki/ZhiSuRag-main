@@ -4,10 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/application/repository"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 // stubModelRepoForSharing covers the repository calls used by
@@ -181,4 +184,64 @@ func TestUpdateModel_PartialInputPreservesSharing(t *testing.T) {
 	require.NotNil(t, repo.saved)
 	assert.True(t, repo.saved.IsBuiltin)
 	assert.Equal(t, uint64(10000), repo.saved.TenantID)
+}
+
+func TestSharedModelChangesAreVisibleAcrossSystemAdmins(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&types.Model{}))
+
+	const firstAdminTenant, secondAdminTenant uint64 = 71, 72
+	shared := &types.Model{
+		ID: "shared-chat", TenantID: firstAdminTenant, Name: "Shared chat",
+		Type: types.ModelTypeKnowledgeQA, Source: types.ModelSourceRemote,
+		IsBuiltin: true, Status: types.ModelStatusActive,
+	}
+	private := &types.Model{
+		ID: "private-chat", TenantID: firstAdminTenant, Name: "Private chat",
+		Type: types.ModelTypeKnowledgeQA, Source: types.ModelSourceRemote,
+		Status: types.ModelStatusActive,
+	}
+	require.NoError(t, db.Create(shared).Error)
+	require.NoError(t, db.Create(private).Error)
+
+	service := NewModelService(repository.NewModelRepository(db), nil, nil, nil, nil, nil)
+	secondAdmin := context.WithValue(context.Background(), types.TenantIDContextKey, secondAdminTenant)
+	secondAdmin = context.WithValue(secondAdmin, types.SystemAdminContextKey, true)
+	visibleToSecondAdmin, err := service.ListModels(secondAdmin)
+	require.NoError(t, err)
+	require.Len(t, visibleToSecondAdmin, 1)
+	assert.Equal(t, "shared-chat", visibleToSecondAdmin[0].ID)
+
+	updated := *shared
+	updated.Name = "Updated shared chat"
+	updated.Parameters.BaseURL = "https://models.intranet.example/v2"
+	require.NoError(t, service.UpdateModel(secondAdmin, &updated))
+
+	firstAdmin := context.WithValue(context.Background(), types.TenantIDContextKey, firstAdminTenant)
+	firstAdmin = context.WithValue(firstAdmin, types.SystemAdminContextKey, true)
+	visibleToFirstAdmin, err := service.ListModels(firstAdmin)
+	require.NoError(t, err)
+	require.Len(t, visibleToFirstAdmin, 2)
+	var updatedSharedForFirst *types.Model
+	var privateForFirst *types.Model
+	for _, model := range visibleToFirstAdmin {
+		switch model.ID {
+		case "shared-chat":
+			updatedSharedForFirst = model
+		case "private-chat":
+			privateForFirst = model
+		}
+	}
+	require.NotNil(t, updatedSharedForFirst)
+	require.NotNil(t, privateForFirst)
+	assert.Equal(t, "Updated shared chat", updatedSharedForFirst.Name)
+	assert.Equal(t, "https://models.intranet.example/v2", updatedSharedForFirst.Parameters.BaseURL)
+
+	updatedInSecondTenant, err := service.ListModels(secondAdmin)
+	require.NoError(t, err)
+	require.Len(t, updatedInSecondTenant, 1)
+	assert.Equal(t, "shared-chat", updatedInSecondTenant[0].ID)
+	assert.Equal(t, "Updated shared chat", updatedInSecondTenant[0].Name)
+	assert.Equal(t, "https://models.intranet.example/v2", updatedInSecondTenant[0].Parameters.BaseURL)
 }

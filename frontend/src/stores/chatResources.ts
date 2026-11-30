@@ -7,6 +7,7 @@ import { listModels, type ModelConfig } from '@/api/model'
 import { listWebSearchProviders, type WebSearchProviderEntity } from '@/api/web-search-provider'
 import { isNamedSandboxBackend, listSandboxConfigs, type SandboxConfigRecord } from '@/api/system'
 import { useOrganizationStore } from '@/stores/organization'
+import { createRequestRevision } from './versionedRequest'
 
 /** 空间级资源缓存 TTL */
 const CACHE_TTL_MS = 60_000
@@ -24,6 +25,14 @@ function isKbModelReady(kb: any): boolean {
 }
 
 export const useChatResourcesStore = defineStore('chatResources', () => {
+  const requestRevisions: Record<ResourceKey, ReturnType<typeof createRequestRevision>> = {
+    knowledgeBases: createRequestRevision(),
+    agents: createRequestRevision(),
+    models: createRequestRevision(),
+    webSearchProviders: createRequestRevision(),
+    sandboxConfigs: createRequestRevision(),
+  }
+
   const rawKnowledgeBases = ref<any[]>([])
   const agents = ref<CustomAgent[]>([])
   const disabledOwnAgentIds = ref<string[]>([])
@@ -55,12 +64,18 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     return !!at && Date.now() - at < CACHE_TTL_MS
   }
 
-  async function runOnce(key: ResourceKey, force: boolean, loader: () => Promise<void>): Promise<void> {
+  async function runOnce(
+    key: ResourceKey,
+    force: boolean,
+    loader: (isCurrent: () => boolean) => Promise<void>,
+  ): Promise<void> {
     if (!force && isFresh(key)) return
     const existing = inflight.get(key)
     if (existing) return existing
-    const p = loader().finally(() => {
-      inflight.delete(key)
+    const revision = requestRevisions[key].capture()
+    let p: Promise<void>
+    p = loader(() => requestRevisions[key].isCurrent(revision)).finally(() => {
+      if (inflight.get(key) === p) inflight.delete(key)
     })
     inflight.set(key, p)
     return p
@@ -76,7 +91,10 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     const creator = params?.creator ?? 'all'
     // 带 creator 过滤的列表是列表页专用、不进缓存，直接透传请求。
     if (creator !== 'all') {
+      const scope = requestRevisions.knowledgeBases
+      const revision = scope.capture()
       const res: any = await listKnowledgeBases({ creator })
+      if (!scope.isCurrent(revision)) return []
       return res?.data && Array.isArray(res.data) ? res.data : []
     }
 
@@ -86,20 +104,25 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     if (!force && kbAllInflight) return kbAllInflight
 
     const gen = ++kbAllGen
-    kbAllInflight = (async () => {
+    const scope = requestRevisions.knowledgeBases
+    const revision = scope.capture()
+    let request!: Promise<any[]>
+    request = (async () => {
       try {
         const res: any = await listKnowledgeBases()
+        if (gen !== kbAllGen || !scope.isCurrent(revision)) return []
         const data = res?.data && Array.isArray(res.data) ? res.data : []
         rawKnowledgeBases.value = data
         loadedAt.value.knowledgeBases = Date.now()
         const orgStore = useOrganizationStore()
         await orgStore.fetchSharedKnowledgeBases({ force })
-        return data
+        return gen === kbAllGen && scope.isCurrent(revision) ? data : []
       } finally {
-        if (kbAllGen === gen) kbAllInflight = null
+        if (kbAllInflight === request) kbAllInflight = null
       }
     })()
-    return kbAllInflight
+    kbAllInflight = request
+    return request
   }
 
   async function ensureKnowledgeBases(force = false): Promise<void> {
@@ -118,10 +141,13 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
 
     // 带 creator 过滤的列表不进缓存，但仍需刷新共享智能体（与全量路径保持一致）。
     if (creator !== 'all') {
+      const scope = requestRevisions.agents
+      const revision = scope.capture()
       const [agentsRes] = await Promise.all([
         listAgents({ creator }),
         orgStore.fetchSharedAgents({ force }),
       ])
+      if (!scope.isCurrent(revision)) return { data: [], disabled_own_agent_ids: [] }
       const res = agentsRes as { data?: CustomAgent[]; disabled_own_agent_ids?: string[] }
       return { data: res.data || [], disabled_own_agent_ids: res.disabled_own_agent_ids || [] }
     }
@@ -132,23 +158,32 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     if (!force && agentsAllInflight) return agentsAllInflight
 
     const gen = ++agentsAllGen
-    agentsAllInflight = (async () => {
+    const scope = requestRevisions.agents
+    const revision = scope.capture()
+    let request!: Promise<{ data: CustomAgent[]; disabled_own_agent_ids: string[] }>
+    request = (async () => {
       try {
         const [agentsRes] = await Promise.all([
           listAgents(),
           orgStore.fetchSharedAgents({ force }),
         ])
+        if (gen !== agentsAllGen || !scope.isCurrent(revision)) {
+          return { data: [], disabled_own_agent_ids: [] }
+        }
         const res = agentsRes as { data?: CustomAgent[]; disabled_own_agent_ids?: string[] }
         const data = res.data || []
         agents.value = data
         disabledOwnAgentIds.value = res.disabled_own_agent_ids || []
         loadedAt.value.agents = Date.now()
-        return { data, disabled_own_agent_ids: res.disabled_own_agent_ids || [] }
+        return gen === agentsAllGen && scope.isCurrent(revision)
+          ? { data, disabled_own_agent_ids: res.disabled_own_agent_ids || [] }
+          : { data: [], disabled_own_agent_ids: [] }
       } finally {
-        if (agentsAllGen === gen) agentsAllInflight = null
+        if (agentsAllInflight === request) agentsAllInflight = null
       }
     })()
-    return agentsAllInflight
+    agentsAllInflight = request
+    return request
   }
 
   async function ensureAgents(force = false): Promise<void> {
@@ -156,8 +191,9 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   }
 
   async function ensureModels(force = false): Promise<void> {
-    return runOnce('models', force, async () => {
+    return runOnce('models', force, async (isCurrent) => {
       const models = await listModels()
+      if (!isCurrent()) return
       allModels.value = Array.isArray(models) ? models : []
       loadedAt.value.models = Date.now()
     })
@@ -170,8 +206,9 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
 
   async function ensureWebSearchProviders(force = false): Promise<void> {
     if (!WEB_SEARCH_VISIBLE) return
-    return runOnce('webSearchProviders', force, async () => {
+    return runOnce('webSearchProviders', force, async (isCurrent) => {
       const response = await listWebSearchProviders()
+      if (!isCurrent()) return
       const providers = (response as any)?.data
       webSearchProviders.value = Array.isArray(providers) ? providers : []
       loadedAt.value.webSearchProviders = Date.now()
@@ -190,14 +227,16 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
    * （技能可用性拿不到 ⇒ 技能配置分组直接消失）。
    */
   async function ensureSandboxConfigs(force = false): Promise<void> {
-    return runOnce('sandboxConfigs', force, async () => {
+    return runOnce('sandboxConfigs', force, async (isCurrent) => {
+      let rows: SandboxConfigRecord[] = []
       try {
         const res = await listSandboxConfigs()
-        const rows = Array.isArray(res?.data) ? res.data : []
-        sandboxConfigs.value = rows.filter((cfg) => isNamedSandboxBackend(cfg.sandbox_type))
+        rows = Array.isArray(res?.data) ? res.data : []
       } catch {
-        sandboxConfigs.value = []
+        rows = []
       }
+      if (!isCurrent()) return
+      sandboxConfigs.value = rows.filter((cfg) => isNamedSandboxBackend(cfg.sandbox_type))
       loadedAt.value.sandboxConfigs = Date.now()
     })
   }
@@ -216,6 +255,8 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
 
   async function ensureAgentKnowledgeBases(agentId: string, sourceTenantId?: string, force = false): Promise<any[]> {
     const cacheKey = `${agentId}:${sourceTenantId || 'current'}`
+    const scope = requestRevisions.knowledgeBases
+    const revision = scope.capture()
     const cached = agentKbCache.get(cacheKey)
     if (!force && cached && Date.now() - cached.at < CACHE_TTL_MS) {
       return cached.data
@@ -223,17 +264,19 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     const existing = agentKbInflight.get(cacheKey)
     if (existing) return existing
 
-    const p = (async () => {
+    let p!: Promise<any[]>
+    p = (async () => {
       try {
         const res: any = await listKnowledgeBases({
           agent_id: agentId,
           agent_source_tenant_id: sourceTenantId,
         })
         const list = res?.data && Array.isArray(res.data) ? res.data : []
+        if (!scope.isCurrent(revision)) return []
         agentKbCache.set(cacheKey, { at: Date.now(), data: list })
         return list
       } finally {
-        agentKbInflight.delete(cacheKey)
+        if (agentKbInflight.get(cacheKey) === p) agentKbInflight.delete(cacheKey)
       }
     })()
     agentKbInflight.set(cacheKey, p)
@@ -243,6 +286,8 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   /** 单个知识库详情（侧栏 + 详情页共用，去重并发请求） */
   async function fetchKnowledgeBaseById(kbId: string, force = false): Promise<any | null> {
     if (!kbId) return null
+    const scope = requestRevisions.knowledgeBases
+    const revision = scope.capture()
     const cached = kbDetailCache.get(kbId)
     if (!force && cached && Date.now() - cached.at < CACHE_TTL_MS) {
       return cached.data
@@ -250,10 +295,12 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     const existing = kbDetailInflight.get(kbId)
     if (existing) return existing
 
-    const p = (async () => {
+    let p!: Promise<any | null>
+    p = (async () => {
       try {
         const res: any = await getKnowledgeBaseById(kbId)
         const data = res?.data ?? null
+        if (!scope.isCurrent(revision)) return null
         if (data) {
           kbDetailCache.set(kbId, { at: Date.now(), data })
         }
@@ -261,7 +308,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
       } catch {
         return null
       } finally {
-        kbDetailInflight.delete(kbId)
+        if (kbDetailInflight.get(kbId) === p) kbDetailInflight.delete(kbId)
       }
     })()
     kbDetailInflight.set(kbId, p)
@@ -280,6 +327,9 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
 
   function invalidate(...keys: ResourceKey[]) {
     if (keys.length === 0) {
+      Object.values(requestRevisions).forEach((scope) => scope.invalidate())
+      kbAllGen += 1
+      agentsAllGen += 1
       loadedAt.value = {}
       rawKnowledgeBases.value = []
       agents.value = []
@@ -288,7 +338,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
       webSearchProviders.value = []
       sandboxConfigs.value = []
       agentKbCache.clear()
-      // 同时丢弃所有 inflight 句柄，否则失效后仍在飞行的请求会把旧数据写回缓存。
+      // 版本号阻止旧请求回写；清空句柄后新账号可以立即发起自己的请求。
       inflight.clear()
       agentKbInflight.clear()
       kbAllInflight = null
@@ -297,16 +347,19 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
       return
     }
     keys.forEach((k) => {
+      requestRevisions[k].invalidate()
       delete loadedAt.value[k]
       inflight.delete(k)
     })
     if (keys.includes('knowledgeBases')) {
+      kbAllGen += 1
       agentKbCache.clear()
       agentKbInflight.clear()
       kbAllInflight = null
       invalidateKnowledgeBaseDetail()
     }
     if (keys.includes('agents')) {
+      agentsAllGen += 1
       agentsAllInflight = null
     }
   }

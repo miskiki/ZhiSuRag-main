@@ -12,8 +12,9 @@ import { BUILTIN_QUICK_ANSWER_ID } from '@/api/agent'
 import { useChatResourcesStore } from '@/stores/chatResources'
 import { useEditorResourcesStore } from '@/stores/editorResources'
 import { useOrganizationStore } from '@/stores/organization'
+import { onTenantScopeChange, onUserIdentityChange } from './userIdentity'
 
-/** 登出时丢弃 Pinia 内的空间级资源缓存，避免 SPA 重登复用上一账号数据。 */
+/** 身份切换或登出时丢弃 Pinia 内的空间级缓存，避免复用上一账号的数据。 */
 function clearSessionResourceCaches() {
   useChatResourcesStore().invalidate()
   useEditorResourcesStore().invalidate()
@@ -192,9 +193,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = userData
     // 保存到localStorage
     localStorage.setItem('zhishu_user', JSON.stringify(userData))
-    if (previousId !== userData.id) {
+    onUserIdentityChange(previousId, userData.id, () => {
+      clearSessionResourceCaches()
       reloadUserPreferences()
-    }
+    })
   }
 
   const setTenant = (tenantData: TenantInfo | null) => {
@@ -267,7 +269,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   const setSelectedTenant = (tenantId: number | null, tenantName: string | null = null) => {
     const previousTenantId = selectedTenantId.value
-    const tenantChanged = previousTenantId !== tenantId
     selectedTenantId.value = tenantId
     selectedTenantName.value = tenantName
     if (tenantId !== null) {
@@ -279,9 +280,10 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.removeItem('zhishu_selected_tenant_id')
       localStorage.removeItem('zhishu_selected_tenant_name')
     }
-    if (tenantChanged) {
+    onTenantScopeChange(previousTenantId, tenantId, () => {
       clearTenantScopedClientState()
-    }
+      clearSessionResourceCaches()
+    })
   }
 
   const setAllTenants = (tenants: TenantInfoFromAPI[]) => {

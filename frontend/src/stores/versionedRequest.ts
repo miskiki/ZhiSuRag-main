@@ -4,6 +4,24 @@ export interface VersionedRequestCoordinator<T> {
   hasInFlightRequest: () => boolean
 }
 
+export interface RequestRevision {
+  capture: () => number
+  isCurrent: (revision: number) => boolean
+  invalidate: () => void
+}
+
+/** Prevent an in-flight response from applying after its cached scope expires. */
+export function createRequestRevision(): RequestRevision {
+  let revision = 0
+  return {
+    capture: () => revision,
+    isCurrent: (requestRevision) => requestRevision === revision,
+    invalidate: () => {
+      revision += 1
+    },
+  }
+}
+
 /**
  * Coordinates cached reads that also need a reliable "force refresh" mode.
  *
