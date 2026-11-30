@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -153,5 +154,96 @@ func TestNewOpenAIRerankerRejectsInvalidTruncatePromptTokens(t *testing.T) {
 		if err == nil {
 			t.Errorf("NewOpenAIReranker accepted invalid truncate_prompt_tokens %q", raw)
 		}
+	}
+}
+
+func TestOpenAIRerankerUsesQwenJudgeCompletionForQwen3Reranker(t *testing.T) {
+	withRerankSSRFWhitelist(t, "127.0.0.1")
+
+	var lastRequest map[string]interface{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/completions" {
+			t.Errorf("request path = %q, want /v1/completions", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-test" {
+			t.Errorf("Authorization = %q, want Bearer sk-test", got)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&lastRequest); err != nil {
+			t.Errorf("decode completion request: %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"model": "Qwen3-Reranker-4B",
+			"choices": [
+				{"index": 1, "text": "no", "logprobs": {"content": [{"top_logprobs": [{"token": "no", "logprob": -0.2}]}]}},
+				{"index": 0, "text": "yes", "logprobs": {"content": [{"top_logprobs": [{"token": "yes", "logprob": -0.1}, {"token": "no", "logprob": -5.0}]}]}}
+			]
+		}`))
+	}))
+	defer server.Close()
+
+	reranker, err := NewOpenAIReranker(&RerankerConfig{
+		BaseURL:   server.URL + "/v1",
+		ModelName: "qwen3-reranker",
+		APIKey:    "sk-test",
+	})
+	if err != nil {
+		t.Fatalf("NewOpenAIReranker: %v", err)
+	}
+
+	query := "吉林平台的需求调研完成进度和涉及处室有哪些？"
+	documents := []string{"项目需求调研确认进度为80%，涉及9个处室。", "《水浒传》的主要人物包括宋江。"}
+	results, err := reranker.Rerank(t.Context(), query, documents)
+	if err != nil {
+		t.Fatalf("Rerank: %v", err)
+	}
+
+	if got := lastRequest["model"]; got != "qwen3-reranker" {
+		t.Errorf("model = %v, want qwen3-reranker", got)
+	}
+	if got := lastRequest["temperature"]; got != float64(0) {
+		t.Errorf("temperature = %v, want 0", got)
+	}
+	if got := lastRequest["max_tokens"]; got != float64(1) {
+		t.Errorf("max_tokens = %v, want 1", got)
+	}
+	if got := lastRequest["n_probs"]; got != float64(20) {
+		t.Errorf("n_probs = %v, want 20", got)
+	}
+	prompts, ok := lastRequest["prompt"].([]interface{})
+	if !ok || len(prompts) != len(documents) {
+		t.Fatalf("prompt = %T (%v), want %d prompt strings", lastRequest["prompt"], lastRequest["prompt"], len(documents))
+	}
+	prompt, ok := prompts[0].(string)
+	if !ok {
+		t.Fatalf("first prompt has type %T, want string", prompts[0])
+	}
+	for _, fragment := range []string{
+		"Judge whether the Document meets the requirements",
+		"<Instruct>: Given a web search query, retrieve relevant passages that answer the query",
+		"<Query>: " + query,
+		"<Document>: " + documents[0],
+		"<think>",
+	} {
+		if !strings.Contains(prompt, fragment) {
+			t.Errorf("first Qwen judge prompt missing %q", fragment)
+		}
+	}
+
+	if len(results) != 2 {
+		t.Fatalf("got %d results, want 2", len(results))
+	}
+	if results[0].Index != 0 || results[0].RelevanceScore < 0.99 {
+		t.Errorf("top result = {index: %d, score: %v}, want relevant document index 0 with score >= 0.99",
+			results[0].Index, results[0].RelevanceScore)
+	}
+	if results[1].Index != 1 || results[1].RelevanceScore >= 0.01 {
+		t.Errorf("second result = {index: %d, score: %v}, want irrelevant document index 1 with score < 0.01",
+			results[1].Index, results[1].RelevanceScore)
 	}
 }
