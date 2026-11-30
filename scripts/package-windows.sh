@@ -78,9 +78,11 @@ STUB_OBJ="${STUB_OBJ:-$(mktemp -d)/emutls_stub.o}"
 gcc -O2 -c "${SCRIPT_DIR}/windows/emutls_stub.c" -o "${STUB_OBJ}"
 EXTLD="-extldflags $(cygpath -m "${STUB_OBJ}")"
 
-# ── 版本资源（图标/版本号/manifest）──
-# wails 自身的 winres 步骤在本仓库不会填充字符串表，改用 go-winres 预生成
-# .syso（wails build 链接它）。未安装 go-winres 时跳过（exe 缺版本信息但不影响功能）。
+# ── 版本资源（图标/版本号）──
+# manifest 由 Wails 从 build/windows/wails.exe.manifest 单独嵌入；winres.json
+# 不应再生成第二份 RT_MANIFEST，否则 Windows 资源链接器会报告 manifest 冲突。
+# Wails 自身的 winres 步骤不会填充字符串表，因此用 go-winres 预生成图标和版本信息。
+# 未安装 go-winres 时跳过（exe 缺版本信息但不影响功能）。
 if command -v go-winres >/dev/null 2>&1; then
     (cd "${DESKTOP_DIR}" && go-winres make --in winres.json --out wails_windows)
 else

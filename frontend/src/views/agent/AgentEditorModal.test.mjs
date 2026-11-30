@@ -109,7 +109,7 @@ test('retrieval retention is offered to agents that actually have a knowledge ba
   assert.match(guard, /isAgentMode && hasKnowledgeBase/)
 })
 
-test('skills and sandbox share one editor section', () => {
+test('skills and sandbox share one editor section and skill modes follow availability', () => {
   const navItems = source.match(/const navItems = computed\(\(\) => \{([\s\S]*?)^\}\);/m)?.[1]
   assert.ok(navItems, 'expected to find the nav items computed')
   assert.match(navItems, /key: 'skills'/)
@@ -122,7 +122,11 @@ test('skills and sandbox share one editor section', () => {
   assert.doesNotMatch(source, /currentSection === 'sandbox' && isAgentMode/)
   assert.match(source, /sandbox: 'skills'/)
   assert.match(source, /formData\.config\.sandbox_config_id/)
-  assert.match(source, /:disabled="!hasSandboxSelected"/)
+  assert.match(source, /<t-select v-model="formData\.config\.sandbox_config_id"/)
+  assert.match(source, /<t-radio-button value="all" :disabled="!skillsAvailable"/)
+  assert.match(source, /<t-radio-button value="selected" :disabled="!skillsAvailable"/)
+  assert.match(source, /<t-radio-button value="none"/)
+  assert.match(source, /!hasSandboxSelected && skillOptions\.length === 0/)
   assert.match(source, /name="help-circle"/)
   assert.doesNotMatch(source, /skill-info-box/)
 })

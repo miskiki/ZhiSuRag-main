@@ -33,7 +33,11 @@ test('wiki drawer navigation and citation fallbacks open in a new tab', () => {
 test('agent citations recover drawer references from retrieval tool events', () => {
   assert.match(
     agentStream,
-    /const getReferencesForDrawer = \([\s\S]*?props\.session\?\.knowledge_references[\s\S]*?props\.session\?\.agentEventStream[\s\S]*?getToolReferenceItems\(event\)/,
+    /const getReferencesForDrawer = \([\s\S]*?props\.session\?\.knowledge_references[\s\S]*?return eventStream\.value\.flatMap\(\(event\) =>\s*getToolReferenceItems\(event\),\s*\);/,
+  )
+  assert.match(
+    agentStream,
+    /const eventStream = computed\(\(\) => \(props\.session\?\.agentEventStream \|\| \[\]\)\.filter\(isVisibleAgentEvent\)\)/,
   )
   assert.match(
     agentStream,
