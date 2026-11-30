@@ -17,13 +17,19 @@ import (
 
 // PluginRerank implements reranking functionality for chat pipeline
 type PluginRerank struct {
-	modelService interfaces.ModelService // Service to access rerank models
+	modelService         interfaces.ModelService // Service to access rerank models
+	knowledgeBaseService interfaces.KnowledgeBaseService
 }
 
 // NewPluginRerank creates a new rerank plugin instance
-func NewPluginRerank(eventManager *EventManager, modelService interfaces.ModelService) *PluginRerank {
+func NewPluginRerank(
+	eventManager *EventManager,
+	modelService interfaces.ModelService,
+	knowledgeBaseService interfaces.KnowledgeBaseService,
+) *PluginRerank {
 	res := &PluginRerank{
-		modelService: modelService,
+		modelService:         modelService,
+		knowledgeBaseService: knowledgeBaseService,
 	}
 	eventManager.Register(res)
 	return res
@@ -145,7 +151,7 @@ func (p *PluginRerank) OnEvent(ctx context.Context,
 		rawRerankResp = append([]rerank.RankResult(nil), rerankResp...)
 
 		// If no results and threshold is high enough, try with lower threshold
-		if len(rerankResp) == 0 && originalThreshold > 0.3 {
+		if len(rerankResp) == 0 && originalThreshold > 0.3 && !chatManage.EnableQueryExpansion {
 			thresholdDegraded = true
 			degradedThreshold := originalThreshold * 0.7
 			if degradedThreshold < 0.3 {
@@ -177,6 +183,85 @@ func (p *PluginRerank) OnEvent(ctx context.Context,
 			}
 			rawRerankResp = append([]rerank.RankResult(nil), rerankResp...)
 		}
+
+		// If the configured reranker rejected every first-pass candidate, try one
+		// bounded hybrid recall inside the same targets and rerank the union with
+		// the same model and original threshold.
+		if len(rerankResp) == 0 && chatManage.EnableQueryExpansion && p.knowledgeBaseService != nil {
+			recoveryQueries := buildRecoveryQueries(ctx, chatManage)
+			if len(recoveryQueries) > 0 {
+				recoveryTopK := max(1, max(chatManage.EmbeddingTopK*2, chatManage.RerankTopK*2))
+				recoveryResults := searchExpandedQueries(
+					ctx,
+					p.knowledgeBaseService,
+					chatManage,
+					recoveryQueries,
+					recoveryTopK,
+					chatManage.KeywordThreshold*0.8,
+					recoveryTopK,
+				)
+				recoveryResults = removeDuplicateResults(recoveryResults)
+				if len(recoveryResults) > recoveryTopK {
+					recoveryResults = recoveryResults[:recoveryTopK]
+				}
+				uniqueInitialCandidates := removeDuplicateResults(candidatesToRerank)
+				combinedCandidates := make([]*types.SearchResult, 0, len(candidatesToRerank)+len(recoveryResults))
+				combinedCandidates = append(combinedCandidates, uniqueInitialCandidates...)
+				combinedCandidates = append(combinedCandidates, recoveryResults...)
+				combinedCandidates = removeDuplicateResults(combinedCandidates)
+
+				if len(combinedCandidates) > len(uniqueInitialCandidates) {
+					combinedPassages := make([]string, 0, len(combinedCandidates))
+					passageCandidates := make([]*types.SearchResult, 0, len(combinedCandidates))
+					for _, candidate := range combinedCandidates {
+						passage := getEnrichedPassage(ctx, candidate)
+						if strings.TrimSpace(passage) == "" {
+							continue
+						}
+						passageCandidates = append(passageCandidates, candidate)
+						combinedPassages = append(combinedPassages, passage)
+					}
+
+					pipelineInfo(ctx, "Rerank", "recovery_start", map[string]interface{}{
+						"queries":              len(recoveryQueries),
+						"recovered_candidates": len(recoveryResults),
+						"combined_candidates":  len(passageCandidates),
+						"threshold":            originalThreshold,
+					})
+					chatManage.RerankThreshold = originalThreshold
+					var recoveryErr error
+					rerankResp, recoveryErr = p.rerank(
+						ctx,
+						chatManage,
+						rerankModel,
+						chatManage.RewriteQuery,
+						combinedPassages,
+						passageCandidates,
+					)
+					if recoveryErr != nil {
+						spanErr = recoveryErr
+						pipelineWarn(ctx, "Rerank", "recovery_rerank_error", map[string]interface{}{
+							"error":      recoveryErr.Error(),
+							"candidates": len(passageCandidates),
+						})
+						spanOutput = map[string]interface{}{
+							"stage":                "recovery_rerank_error",
+							"candidate_count":      len(passageCandidates),
+							"recovery_query_count": len(recoveryQueries),
+							"threshold":            originalThreshold,
+							"error":                recoveryErr.Error(),
+						}
+						return ErrSearchNothing
+					}
+					candidatesToRerank = passageCandidates
+					passages = combinedPassages
+					rawRerankResp = append([]rerank.RankResult(nil), rerankResp...)
+					pipelineInfo(ctx, "Rerank", "recovery_done", map[string]interface{}{
+						"result_count": len(rerankResp),
+					})
+				}
+			}
+		}
 	}
 
 	pipelineInfo(ctx, "Rerank", "model_response", map[string]interface{}{
@@ -185,8 +270,8 @@ func (p *PluginRerank) OnEvent(ctx context.Context,
 
 	logRerankInputScoreSample(ctx, chatManage.SearchResult)
 
-	for i := range chatManage.SearchResult {
-		chatManage.SearchResult[i].Metadata = ensureMetadata(chatManage.SearchResult[i].Metadata)
+	for _, candidate := range candidatesToRerank {
+		candidate.Metadata = ensureMetadata(candidate.Metadata)
 	}
 	reranked := make([]*types.SearchResult, 0, len(rerankResp))
 

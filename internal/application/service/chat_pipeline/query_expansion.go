@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
 
 // runQueryExpansion performs query expansion when initial recall is low.
@@ -28,85 +29,188 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 	})
 	expTopK := max(chatManage.EmbeddingTopK*2, chatManage.RerankTopK*2)
 	expKwTh := chatManage.KeywordThreshold * 0.8
+	return searchExpandedQueries(ctx, p.knowledgeBaseService, chatManage, expansions, expTopK, expKwTh, 0)
+}
 
-	// Concurrent expansion retrieval across queries and search targets
-	expResults := make([]*types.SearchResult, 0, expTopK*len(expansions))
-	var muExp sync.Mutex
-	var wgExp sync.WaitGroup
-	jobs := len(expansions) * len(chatManage.SearchTargets)
-	capSem := 16
-	if jobs < capSem {
-		capSem = jobs
+const maxRecoveryQueryVariants = 2
+
+// buildRecoveryQueries generates a small set of queries for the single
+// rerank-recovery pass. The already-reranked rewrite is excluded; the original
+// user query and local keyword/phrase variants provide complementary wording.
+func buildRecoveryQueries(ctx context.Context, chatManage *types.ChatManage) []string {
+	if chatManage == nil || strings.TrimSpace(chatManage.RewriteQuery) == "" {
+		return nil
 	}
-	if capSem <= 0 {
-		capSem = 1
+
+	queries := make([]string, 0, maxRecoveryQueryVariants)
+	seen := map[string]struct{}{strings.ToLower(strings.TrimSpace(chatManage.RewriteQuery)): {}}
+	add := func(query string) {
+		query = strings.TrimSpace(query)
+		if query == "" {
+			return
+		}
+		key := strings.ToLower(query)
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		queries = append(queries, query)
 	}
-	sem := make(chan struct{}, capSem)
-	pipelineInfo(ctx, "Search", "expansion_concurrency", map[string]interface{}{
-		"jobs": jobs,
-		"cap":  capSem,
-	})
-	for _, q := range expansions {
-		for _, target := range chatManage.SearchTargets {
-			if target == nil || target.KnowledgeBaseID == "" {
-				continue
-			}
-			wgExp.Add(1)
-			go func(q string, t *types.SearchTarget) {
-				defer wgExp.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				vectorThreshold, keywordThreshold := t.RecallThresholds(
-					chatManage.VectorThreshold,
-					expKwTh,
-				)
-				paramsExp := types.SearchParams{
-					QueryText:             q,
-					VectorThreshold:       vectorThreshold,
-					KeywordThreshold:      keywordThreshold,
-					MatchCount:            expTopK,
-					TagIDs:                t.TagIDs,
-					ScopeTagIDs:           t.ScopeTagIDs,
-					DisableVectorMatch:    false,
-					DisableKeywordsMatch:  false,
-					SkipContextEnrichment: true, // Pipeline handles context assembly in merge stage
-				}
-				// Apply knowledge ID filter if this is a partial KB search
-				if t.Type == types.SearchTargetTypeKnowledge {
-					paramsExp.KnowledgeIDs = t.KnowledgeIDs
-				}
-				res, err := p.knowledgeBaseService.HybridSearch(ctx, t.KnowledgeBaseID, paramsExp)
-				if err != nil {
-					pipelineWarn(ctx, "Search", "expansion_error", map[string]interface{}{
-						"kb_id": t.KnowledgeBaseID,
-						"error": err.Error(),
-					})
-					return
-				}
-				if len(res) > 0 {
-					for _, r := range res {
-						r.KnowledgeBaseID = t.KnowledgeBaseID
-					}
-					pipelineInfo(ctx, "Search", "expansion_hits", map[string]interface{}{
-						"kb_id": t.KnowledgeBaseID,
-						"query": q,
-						"hits":  len(res),
-					})
-					muExp.Lock()
-					expResults = append(expResults, res...)
-					muExp.Unlock()
-				}
-			}(q, target)
+
+	add(chatManage.Query)
+	localVariants := (&PluginSearch{}).expandQueries(ctx, chatManage)
+	for _, query := range localVariants {
+		add(query)
+		if len(queries) == maxRecoveryQueryVariants {
+			break
 		}
 	}
-	wgExp.Wait()
+	return queries
+}
 
-	if len(expResults) > 0 {
+// searchExpandedQueries runs bounded hybrid searches while preserving each
+// target's knowledge, tag, and effective recall-threshold scope.
+func searchExpandedQueries(
+	ctx context.Context,
+	knowledgeBaseService interfaces.KnowledgeBaseService,
+	chatManage *types.ChatManage,
+	queries []string,
+	matchCount int,
+	keywordThreshold float64,
+	maxTotalResults int,
+) []*types.SearchResult {
+	if knowledgeBaseService == nil || chatManage == nil || matchCount <= 0 || len(queries) == 0 {
+		return nil
+	}
+
+	// Concurrent expansion retrieval across queries and search targets. Results
+	// are stored by job position so candidate order stays stable after joining.
+	type searchJob struct {
+		query      string
+		target     *types.SearchTarget
+		matchCount int
+	}
+	jobs := make([]searchJob, 0, len(queries)*len(chatManage.SearchTargets))
+	validTargetCount := 0
+	for _, target := range chatManage.SearchTargets {
+		if target != nil && target.KnowledgeBaseID != "" {
+			validTargetCount++
+		}
+	}
+	for _, query := range queries {
+		for _, target := range chatManage.SearchTargets {
+			if target != nil && target.KnowledgeBaseID != "" {
+				jobs = append(jobs, searchJob{query: query, target: target, matchCount: matchCount})
+			}
+		}
+	}
+	if len(jobs) == 0 {
+		return nil
+	}
+	if maxTotalResults > 0 && validTargetCount > maxTotalResults {
+		pipelineWarn(ctx, "Search", "expansion_budget_insufficient", map[string]interface{}{
+			"target_count": validTargetCount,
+			"result_limit": maxTotalResults,
+		})
+		return nil
+	}
+	if maxTotalResults > 0 && len(jobs) > maxTotalResults {
+		// Jobs are ordered by query then target, so the first variant still
+		// reaches every target before the budget is spent on another variant.
+		jobs = jobs[:maxTotalResults]
+	}
+	if maxTotalResults > 0 {
+		remainingBudget := maxTotalResults
+		for i := range jobs {
+			jobsLeft := len(jobs) - i
+			jobBudget := remainingBudget / jobsLeft
+			if remainingBudget%jobsLeft > 0 {
+				jobBudget++
+			}
+			jobs[i].matchCount = jobBudget
+			remainingBudget -= jobBudget
+		}
+	}
+
+	resultsByJob := make([][]*types.SearchResult, len(jobs))
+	var wg sync.WaitGroup
+	capSem := min(16, len(jobs))
+	sem := make(chan struct{}, capSem)
+	pipelineInfo(ctx, "Search", "expansion_concurrency", map[string]interface{}{
+		"jobs":              len(jobs),
+		"cap":               capSem,
+		"max_total_results": maxTotalResults,
+	})
+	for i, job := range jobs {
+		wg.Add(1)
+		go func(i int, job searchJob) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			vectorThreshold, effectiveKeywordThreshold := job.target.RecallThresholds(
+				chatManage.VectorThreshold,
+				keywordThreshold,
+			)
+			params := types.SearchParams{
+				QueryText:             job.query,
+				VectorThreshold:       vectorThreshold,
+				KeywordThreshold:      effectiveKeywordThreshold,
+				MatchCount:            job.matchCount,
+				TagIDs:                job.target.TagIDs,
+				ScopeTagIDs:           job.target.ScopeTagIDs,
+				DisableVectorMatch:    false,
+				DisableKeywordsMatch:  false,
+				SkipContextEnrichment: true,
+			}
+			if job.target.Type == types.SearchTargetTypeKnowledge {
+				params.KnowledgeIDs = job.target.KnowledgeIDs
+			}
+			results, err := knowledgeBaseService.HybridSearch(ctx, job.target.KnowledgeBaseID, params)
+			if err != nil {
+				pipelineWarn(ctx, "Search", "expansion_error", map[string]interface{}{
+					"kb_id": job.target.KnowledgeBaseID,
+					"error": err.Error(),
+				})
+				return
+			}
+			for _, result := range results {
+				if result != nil {
+					result.KnowledgeBaseID = job.target.KnowledgeBaseID
+				}
+			}
+			if len(results) > 0 {
+				pipelineInfo(ctx, "Search", "expansion_hits", map[string]interface{}{
+					"kb_id": job.target.KnowledgeBaseID,
+					"query": job.query,
+					"hits":  len(results),
+				})
+			}
+			for _, result := range results {
+				if result != nil {
+					resultsByJob[i] = append(resultsByJob[i], result)
+				}
+			}
+		}(i, job)
+	}
+	wg.Wait()
+
+	var expandedResults []*types.SearchResult
+	for _, results := range resultsByJob {
+		expandedResults = append(expandedResults, results...)
+		if maxTotalResults > 0 && len(expandedResults) >= maxTotalResults {
+			if len(expandedResults) > maxTotalResults {
+				expandedResults = expandedResults[:maxTotalResults]
+			}
+			break
+		}
+	}
+	if len(expandedResults) > 0 {
 		pipelineInfo(ctx, "Search", "expansion_done", map[string]interface{}{
-			"added": len(expResults),
+			"added": len(expandedResults),
 		})
 	}
-	return expResults
+	return expandedResults
 }
 
 // expandQueries generates query variants locally without LLM to improve keyword recall.
