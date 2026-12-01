@@ -48,3 +48,8 @@ test('non-system administrators can submit a graph choice with basic metadata', 
   assert.match(source, /await updateKnowledgeBase\(kbId, \{\s*\.\.\.basic,\s*graph_enabled:/)
   assert.match(source, /const canManageDataSources = computed\(\(\) => authStore\.hasRole\('admin'\)\)/)
 })
+
+test('checks graph availability when the editor opens for every role', () => {
+  const opening = source.match(/watch\(\(\) => props\.visible, async \(newVal\) => \{\s*if \(newVal\) \{([\s\S]*?)if \(canManageTechnicalSettings\.value\)/)?.[1]
+  assert.match(opening || '', /editorResources\.ensureSystemInfo\(\)/)
+})

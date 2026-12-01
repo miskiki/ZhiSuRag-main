@@ -1586,7 +1586,6 @@ const handleClose = () => {
   emit('update:visible', false)
   setTimeout(() => {
     resetState()
-    void editorResources.ensureSystemInfo().catch(() => {})
   }, 300)
 }
 
@@ -1599,6 +1598,7 @@ watch(() => props.visible, async (newVal) => {
   if (newVal) {
     // 打开弹窗时，先重置状态
     resetState()
+    void editorResources.ensureSystemInfo().catch(() => {})
     
     // 检查是否有初始 section，如果有则跳转
     const initialSection = uiStore.kbEditorInitialSection
