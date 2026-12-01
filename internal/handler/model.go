@@ -91,6 +91,7 @@ func (h *ModelHandler) CreateModel(c *gin.Context) {
 		tenantID, secutils.SanitizeForLog(req.Name), secutils.SanitizeForLog(string(req.Type)))
 
 	// SSRF validation for model BaseURL
+	req.Parameters.BaseURL = normalizeModelEndpoint(req.Parameters.BaseURL, req.Parameters.Provider)
 	if req.Parameters.BaseURL != "" {
 		if err := secutils.ValidateURLForSSRF(req.Parameters.BaseURL); err != nil {
 			logger.Warnf(ctx, "SSRF validation failed for model BaseURL: %v", err)
@@ -629,6 +630,7 @@ func (h *ModelHandler) UpdateModel(c *gin.Context) {
 	model.Description = req.Description
 
 	// SSRF validation for updated model BaseURL
+	req.Parameters.BaseURL = normalizeModelEndpoint(req.Parameters.BaseURL, req.Parameters.Provider)
 	if req.Parameters.BaseURL != "" {
 		if err := secutils.ValidateURLForSSRF(req.Parameters.BaseURL); err != nil {
 			logger.Warnf(ctx, "SSRF validation failed for model BaseURL: %v", err)

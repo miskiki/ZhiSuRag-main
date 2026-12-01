@@ -576,6 +576,12 @@ func (h *InitializationHandler) getKnowledgeBaseForInitialization(ctx context.Co
 }
 
 func (h *InitializationHandler) validateInitializationConfigs(ctx context.Context, req *InitializationRequest) error {
+	req.LLM.BaseURL = normalizeModelEndpoint(req.LLM.BaseURL, "")
+	req.Embedding.BaseURL = normalizeModelEndpoint(req.Embedding.BaseURL, "")
+	req.Rerank.BaseURL = normalizeModelEndpoint(req.Rerank.BaseURL, "")
+	if req.Multimodal.VLM != nil {
+		req.Multimodal.VLM.BaseURL = normalizeModelEndpoint(req.Multimodal.VLM.BaseURL, req.Multimodal.VLM.InterfaceType)
+	}
 	// SSRF validation for all user-supplied BaseURLs
 	urlsToCheck := []struct {
 		label string
@@ -1765,6 +1771,7 @@ func (h *InitializationHandler) CheckRemoteModel(c *gin.Context) {
 	}
 	h.fillSecretsFromStoredModel(ctx, &req)
 
+	req.BaseURL = normalizeModelEndpoint(req.BaseURL, req.Provider)
 	if req.ModelName == "" || req.BaseURL == "" {
 		logger.Error(ctx, "Model name and base URL are required")
 		c.Error(errors.NewBadRequestError("模型名称和Base URL不能为空"))
@@ -1825,6 +1832,7 @@ func (h *InitializationHandler) TestEmbeddingModel(c *gin.Context) {
 		req.Source = string(types.ModelSourceRemote)
 	}
 
+	req.BaseURL = normalizeModelEndpoint(req.BaseURL, req.Provider)
 	if req.BaseURL != "" {
 		if err := utils.ValidateURLForSSRF(req.BaseURL); err != nil {
 			logger.Warnf(ctx, "SSRF validation failed for embedding BaseURL: %v", err)
@@ -1990,6 +1998,7 @@ func (h *InitializationHandler) CheckRerankModel(c *gin.Context) {
 	}
 	h.fillSecretsFromStoredModel(ctx, &req)
 
+	req.BaseURL = normalizeModelEndpoint(req.BaseURL, req.Provider)
 	if req.ModelName == "" || req.BaseURL == "" {
 		logger.Error(ctx, "Model name and base URL are required")
 		c.Error(errors.NewBadRequestError("模型名称和Base URL不能为空"))
@@ -2052,6 +2061,7 @@ func (h *InitializationHandler) CheckASRModel(c *gin.Context) {
 	}
 	h.fillSecretsFromStoredModel(ctx, &req)
 
+	req.BaseURL = normalizeModelEndpoint(req.BaseURL, req.Provider)
 	if req.ModelName == "" || req.BaseURL == "" {
 		logger.Error(ctx, "Model name and base URL are required for ASR check")
 		c.Error(errors.NewBadRequestError("模型名称和Base URL不能为空"))
@@ -2187,6 +2197,7 @@ func (h *InitializationHandler) TestMultimodalFunction(c *gin.Context) {
 
 	req.StorageType = strings.ToLower(req.StorageType)
 
+	req.VLMBaseURL = normalizeModelEndpoint(req.VLMBaseURL, req.VLMInterfaceType)
 	if req.VLMModel == "" || req.VLMBaseURL == "" {
 		logger.Error(ctx, "VLM model name and base URL are required")
 		c.Error(errors.NewBadRequestError("VLM模型名称和Base URL不能为空"))

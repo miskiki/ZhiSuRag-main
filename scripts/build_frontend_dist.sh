@@ -12,6 +12,7 @@ if [ -z "${VITE_FRONTEND_COMMIT:-}" ]; then
 fi
 
 export VITE_IS_DOCKER="${VITE_IS_DOCKER:-true}"
+export VITE_ENTERPRISE_ENABLED="${VITE_ENTERPRISE_ENABLED:-${ZHISHU_ENTERPRISE_ENABLED:-true}}"
 
 cd "$PROJECT_ROOT/frontend"
 npm ci

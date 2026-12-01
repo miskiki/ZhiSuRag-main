@@ -2568,7 +2568,7 @@
       displayNameLabel: '표시 이름 (선택)',
       displayNamePlaceholder: '예: 고객지원 QA 모델',
       displayNameDesc: 'UI 표시용으로만 사용되며 실제 호출은 위의 모델 이름을 사용합니다.',
-      baseUrlPlaceholder: '예: https://api.openai.com/v1',
+      baseUrlPlaceholder: '예: 127.0.0.1:8081 또는 https://api.openai.com/v1',
       baseUrlPlaceholderVllm: '예: http://localhost:11434/v1',
       baseUrlPlaceholderAsr: '예: https://api.openai.com/v1',
       apiKeyOptional: 'API 키 (선택)',

@@ -4416,7 +4416,7 @@
       displayNameLabel: 'Display name (optional)',
       displayNamePlaceholder: 'e.g. Support QA model',
       displayNameDesc: 'Used only in the UI. Runtime calls still use the model name above.',
-      baseUrlPlaceholder: 'e.g. https://api.openai.com/v1',
+      baseUrlPlaceholder: 'e.g. 127.0.0.1:8081 or https://api.openai.com/v1',
       baseUrlPlaceholderVllm: 'e.g. http://localhost:11434/v1',
       baseUrlPlaceholderAsr: 'e.g. https://api.openai.com/v1',
       apiKeyOptional: 'API Key (optional)',

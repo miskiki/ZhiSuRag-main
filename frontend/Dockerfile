@@ -23,7 +23,7 @@ WORKDIR /app
 
 ARG NPM_REGISTRY=
 ARG VITE_FRONTEND_COMMIT=unknown
-ARG VITE_ENTERPRISE_ENABLED=false
+ARG VITE_ENTERPRISE_ENABLED=true
 
 COPY package.json package-lock.json ./
 # 本地 file: 依赖（xlsx 的离线 tgz）必须先于 npm ci 进镜像，

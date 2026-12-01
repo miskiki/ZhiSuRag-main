@@ -2568,7 +2568,7 @@
       displayNameLabel: 'Отображаемое имя (опционально)',
       displayNamePlaceholder: 'например: модель поддержки',
       displayNameDesc: 'Используется только в интерфейсе. Для вызовов по-прежнему используется имя модели выше.',
-      baseUrlPlaceholder: 'например: https://api.openai.com/v1',
+      baseUrlPlaceholder: 'например: 127.0.0.1:8081 или https://api.openai.com/v1',
       baseUrlPlaceholderVllm: 'например: http://localhost:11434/v1',
       baseUrlPlaceholderAsr: 'например: https://api.openai.com/v1',
       apiKeyOptional: 'API Key (опционально)',

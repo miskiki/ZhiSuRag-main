@@ -917,6 +917,16 @@ const formData = ref<ModelFormData>({
   lkeapRegion: 'ap-guangzhou',
 })
 
+function parseModelBaseUrl(value: string) {
+  const input = value.trim()
+  const shorthand = /^(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|\[[0-9a-f:.]+\]):[0-9]+(?:\/|[?#]|$)/i.test(input)
+  const url = new URL(shorthand ? `http://${input}` : input)
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+    throw new TypeError('Expected an HTTP(S) model URL')
+  }
+  return url
+}
+
 const rules = computed(() => ({
   modelName: [
     { required: true, message: t('model.editor.validation.modelNameRequired') },
@@ -946,7 +956,7 @@ const rules = computed(() => ({
         }
         // 简单的 URL 格式校验
         try {
-          new URL(val.trim())
+          parseModelBaseUrl(val)
           return { result: true }
         } catch {
           return { result: false, message: t('model.editor.validation.baseUrlInvalid') }
@@ -1553,7 +1563,7 @@ const handleConfirm = async () => {
 
       // 校验 Base URL 格式
       try {
-        new URL(formData.value.baseUrl.trim())
+        parseModelBaseUrl(formData.value.baseUrl)
       } catch {
         MessagePlugin.warning(t('model.editor.validation.baseUrlInvalid'))
         return

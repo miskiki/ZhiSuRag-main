@@ -2570,7 +2570,7 @@
       displayNameLabel: '显示名称（可选）',
       displayNamePlaceholder: '例如：客服问答模型',
       displayNameDesc: '仅用于界面展示，实际调用仍使用上面的模型名称。',
-      baseUrlPlaceholder: '例如：https://api.openai.com/v1',
+      baseUrlPlaceholder: '例如：127.0.0.1:8081 或 https://api.openai.com/v1',
       baseUrlPlaceholderVllm: '例如：http://localhost:11434/v1',
       baseUrlPlaceholderAsr: '例如：https://api.openai.com/v1',
       apiKeyOptional: 'API Key（可选）',

@@ -5,11 +5,17 @@
 ## 从发布标签构建
 
 1. 检出发布标签，将 `.env.example` 复制为 `.env`，配置数据库和文件存储。将 `ZHISHU_VERSION` 设为发布标签，并将 `ZHISHU_COMMIT_ID` 设为 `git rev-parse HEAD` 的结果。
-2. 在仓库根目录执行 `bash scripts/build_frontend_dist.sh`。企业环境在 `.env` 中设置 `ZHISHU_ENTERPRISE_ENABLED=true`，并用 `VITE_ENTERPRISE_ENABLED=true bash scripts/build_frontend_dist.sh` 构建前端。
+2. 在仓库根目录执行 `bash scripts/build_frontend_dist.sh`。Compose 默认启用企业组织功能。如需关闭，在 `.env` 中设置 `ZHISHU_ENTERPRISE_ENABLED=false`，并用 `VITE_ENTERPRISE_ENABLED=false bash scripts/build_frontend_dist.sh` 构建独立的前端静态包。
 3. 执行 `docker compose -p zhishu build app frontend`。先执行 `docker compose -p zhishu up -d --wait postgres redis docreader app`，待后端健康后执行 `docker compose -p zhishu up -d --no-deps --wait frontend`。更新或回滚时也按此顺序启动，避免 Nginx 在后端服务地址可解析之前启动。
 4. 使用本机覆盖配置的 Windows 部署，可用 `start_zhishu.bat` 和 `stop_zhishu.bat` 管理这五个服务。脚本读取本机的 `docker-compose.override.yml`；如无额外覆盖，可创建内容为 `services: {}` 的文件。两条脚本均支持 `--check` 预演。
 
 Windows 发布若将前端文件挂载到 Nginx，请把 `website-docs` 的 `npm run build` 输出（`.vitepress/dist`）复制到同一个前端发布目录的 `docs/` 下，并使用仓库的 `frontend/nginx.conf` 模板。切换后核对 `/docs/`、一个无 `.html` 后缀的文档链接和 `/docs/favicon.svg`，再验证不存在的文档路径返回 404。
+
+## 连接本机或局域网模型
+
+在「模型配置」中，可直接填写 `127.0.0.1:8081` 或 `192.168.1.5:8081`。通用和 OpenAI 提供商的简写默认补上 `http://` 和 `/v1`。有自定义路径或 HTTPS 时请填写完整 URL。Compose 会在测试连接和保存时把回环地址转换为宿主机网关。模型服务须监听容器可达的地址。
+
+如目标受私网访问限制，在部署时按需将 `host.docker.internal` 或指定的局域网 IP 加入现有 SSRF 白名单。同一部署中的模型复用该配置。
 
 ## 启用报告任务
 
