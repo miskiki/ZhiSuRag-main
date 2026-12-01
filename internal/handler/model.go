@@ -593,33 +593,6 @@ func (h *ModelHandler) UpdateModel(c *gin.Context) {
 		return
 	}
 
-	// Sharing is a dedicated operation so a partial edit can never flip it.
-	// Applied before the field update: if un-sharing is refused because other
-	// workspaces still use the model, nothing else is persisted either.
-	if req.IsBuiltin != nil && *req.IsBuiltin != model.IsBuiltin {
-		sharingService, ok := h.service.(interfaces.ModelSharingService)
-		if !ok {
-			logger.Error(ctx, "model service does not support sharing updates")
-			c.Error(errors.NewInternalServerError("model sharing is unavailable"))
-			return
-		}
-		shared, shareErr := sharingService.SetModelSharing(ctx, id, *req.IsBuiltin)
-		if shareErr != nil {
-			if shareErr == service.ErrModelNotFound {
-				c.Error(errors.NewNotFoundError("Model not found"))
-				return
-			}
-			if appErr, ok := errors.IsAppError(shareErr); ok {
-				c.Error(appErr)
-				return
-			}
-			logger.ErrorWithFields(ctx, shareErr, nil)
-			c.Error(errors.NewInternalServerError(shareErr.Error()))
-			return
-		}
-		model.IsBuiltin = shared.IsBuiltin
-	}
-
 	// Update model fields if they are provided in the request
 	if req.Name != "" {
 		model.Name = req.Name
@@ -676,7 +649,21 @@ func (h *ModelHandler) UpdateModel(c *gin.Context) {
 	}
 
 	logger.Infof(ctx, "Updating model, ID: %s, Name: %s", id, model.Name)
-	if err := h.service.UpdateModel(ctx, model); err != nil {
+	if req.IsBuiltin != nil {
+		sharingService, ok := h.service.(interfaces.ModelSharingService)
+		if !ok {
+			c.Error(errors.NewInternalServerError("model sharing is unavailable"))
+			return
+		}
+		err = sharingService.UpdateModelWithSharing(ctx, model, *req.IsBuiltin, req.IsDefault)
+	} else {
+		err = h.service.UpdateModel(ctx, model)
+	}
+	if err != nil {
+		if err == service.ErrModelNotFound {
+			c.Error(errors.NewNotFoundError("Model not found"))
+			return
+		}
 		if appErr, ok := errors.IsAppError(err); ok {
 			c.Error(appErr)
 			return

@@ -271,6 +271,19 @@ func (s *modelService) ListModels(ctx context.Context) ([]*types.Model, error) {
 
 // UpdateModel updates an existing model in the repository
 func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) error {
+	return s.updateModel(ctx, model, nil, nil)
+}
+
+func (s *modelService) UpdateModelWithSharing(
+	ctx context.Context, model *types.Model, shared bool, defaultSelection *bool,
+) error {
+	if !types.IsSystemAdminFromContext(ctx) {
+		return apperrors.NewForbiddenError("only system administrators can change model sharing")
+	}
+	return s.updateModel(ctx, model, &shared, defaultSelection)
+}
+
+func (s *modelService) updateModel(ctx context.Context, model *types.Model, shared, defaultSelection *bool) error {
 	logger.Info(ctx, "Start updating model")
 	logger.Infof(ctx, "Updating model ID: %s, name: %s", model.ID, model.Name)
 
@@ -293,8 +306,7 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 	}
 
 	// Never let a caller retarget the row to another workspace, and keep
-	// omitted type/source from blanking a working configuration. Sharing is
-	// changed through SetModelSharing only, so a partial update cannot flip it.
+	// omitted type/source from blanking a working configuration.
 	model.TenantID = existingModel.TenantID
 	model.IsBuiltin = existingModel.IsBuiltin
 	if model.Type == "" {
@@ -303,7 +315,24 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 	if model.Source == "" {
 		model.Source = existingModel.Source
 	}
-	if existingBuiltin {
+	if shared != nil {
+		if defaultSelection != nil {
+			model.IsDefault = *defaultSelection
+		}
+		if *shared != existingBuiltin {
+			if !*shared {
+				if err := s.validateModelUnsharing(ctx, existingModel); err != nil {
+					return err
+				}
+			} else if defaultSelection == nil && types.IsPlatformDefaultModelType(model.Type) {
+				// Sharing a workspace default only promotes it to platform
+				// default when the administrator explicitly requests that.
+				model.IsDefault = false
+			}
+			model.IsBuiltin = *shared
+		}
+	}
+	if existingBuiltin || model.IsBuiltin {
 		// A UI edit is an explicit runtime override. Clear YAML ownership so
 		// the startup reconciler does not silently replace the saved values.
 		model.ManagedBy = ""
@@ -327,58 +356,19 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 	return nil
 }
 
-// SetModelSharing toggles the platform-wide is_builtin flag, which is what
-// makes a model visible to (and usable from) every workspace. Kept separate
-// from UpdateModel so a partial update can never flip sharing by accident.
-// Un-sharing is refused while other workspaces still bind the model, because
-// their agents/KBs would start failing with "model not found".
-func (s *modelService) SetModelSharing(
-	ctx context.Context, id string, shared bool,
-) (*types.Model, error) {
-	if !types.IsSystemAdminFromContext(ctx) {
-		return nil, apperrors.NewForbiddenError(
-			"only system administrators can change model sharing")
+func (s *modelService) validateModelUnsharing(ctx context.Context, existing *types.Model) error {
+	if existing.IsDefault && types.IsPlatformDefaultModelType(existing.Type) {
+		return apperrors.NewBadRequestError("change the platform default before unsharing this model")
 	}
-
-	tenantID := types.MustTenantIDFromContext(ctx)
-	existing, err := s.repo.GetByID(ctx, tenantID, id)
+	kbCount, agentCount, err := s.repo.CountReferences(ctx, existing.ID, existing.TenantID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if existing == nil {
-		return nil, ErrModelNotFound
+	if kbCount > 0 || agentCount > 0 {
+		return apperrors.NewBadRequestError(
+			"model is still used by other workspaces; stop sharing is not allowed")
 	}
-	if existing.IsBuiltin == shared {
-		return existing, nil
-	}
-	if !shared {
-		if existing.IsDefault && types.IsPlatformDefaultModelType(existing.Type) {
-			return nil, apperrors.NewBadRequestError("change the platform default before unsharing this model")
-		}
-		kbCount, agentCount, countErr := s.repo.CountReferences(ctx, id, existing.TenantID)
-		if countErr != nil {
-			return nil, countErr
-		}
-		if kbCount > 0 || agentCount > 0 {
-			return nil, apperrors.NewBadRequestError(
-				"model is still used by other workspaces; stop sharing is not allowed")
-		}
-	}
-
-	existing.IsBuiltin = shared
-	if shared {
-		// A runtime-created shared model is not YAML-owned; never let the
-		// startup reconciler claim it.
-		existing.ManagedBy = ""
-		if types.IsPlatformDefaultModelType(existing.Type) {
-			existing.IsDefault = false
-		}
-	}
-	if err := s.repo.Update(ctx, existing); err != nil {
-		return nil, err
-	}
-	logger.Infof(ctx, "Model sharing updated: id=%s shared=%v", id, shared)
-	return existing, nil
+	return nil
 }
 
 // UpdateModelCredentials writes one or more credential fields on the model's

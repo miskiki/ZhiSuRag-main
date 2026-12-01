@@ -1,13 +1,65 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/middleware"
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/types/interfaces"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+type modelSharingUpdateStub struct {
+	interfaces.ModelService
+	updateCalls int
+	updated     types.Model
+}
+
+func (s *modelSharingUpdateStub) GetModelByID(context.Context, string) (*types.Model, error) {
+	return &types.Model{ID: "m1", Name: "before"}, nil
+}
+
+func (s *modelSharingUpdateStub) UpdateModelWithSharing(
+	_ context.Context, model *types.Model, shared bool, defaultSelection *bool,
+) error {
+	s.updateCalls++
+	model.IsBuiltin = shared
+	if defaultSelection != nil {
+		model.IsDefault = *defaultSelection
+	}
+	s.updated = *model
+	return nil
+}
+
+func TestUpdateModelWithSharingValidatesBeforeSaving(t *testing.T) {
+	service := &modelSharingUpdateStub{}
+	router := gin.New()
+	router.Use(middleware.ErrorHandler())
+	router.PUT("/models/:id", NewModelHandler(service).UpdateModel)
+
+	update := func(body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPut, "/models/m1", strings.NewReader(body)))
+		return recorder
+	}
+	rejected := update(`{"name":"rejected","is_builtin":true,"is_default":true,"parameters":{"base_url":"file:///invalid"}}`)
+	require.Equal(t, http.StatusBadRequest, rejected.Code, rejected.Body.String())
+	require.Zero(t, service.updateCalls)
+
+	accepted := update(`{"name":"saved","is_builtin":true,"is_default":true}`)
+	require.Equal(t, http.StatusOK, accepted.Code, accepted.Body.String())
+	require.Equal(t, 1, service.updateCalls)
+	assert.Equal(t, "saved", service.updated.Name)
+	assert.True(t, service.updated.IsBuiltin)
+	assert.True(t, service.updated.IsDefault)
+}
 
 func TestModelUpdateRequestDisplayNamePresence(t *testing.T) {
 	var omitted UpdateModelRequest

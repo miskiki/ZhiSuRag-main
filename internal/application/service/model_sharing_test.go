@@ -14,7 +14,7 @@ import (
 )
 
 // stubModelRepoForSharing covers the repository calls used by
-// SetModelSharing / CreateModel / UpdateModel around sharing + defaults.
+// model creation and updates involving sharing and defaults.
 type stubModelRepoForSharing struct {
 	model        *types.Model
 	list         []*types.Model
@@ -71,17 +71,17 @@ func sharingTestService(repo *stubModelRepoForSharing) interfacesModelSharing {
 // interfacesModelSharing keeps the assertions readable without importing the
 // interfaces package under a name that shadows the local test types.
 type interfacesModelSharing interface {
-	SetModelSharing(ctx context.Context, id string, shared bool) (*types.Model, error)
+	UpdateModelWithSharing(ctx context.Context, model *types.Model, shared bool, defaultSelection *bool) error
 	CreateModel(ctx context.Context, model *types.Model) error
 	UpdateModel(ctx context.Context, model *types.Model) error
 }
 
-func TestSetModelSharing_RequiresSystemAdmin(t *testing.T) {
+func TestUpdateModelSharing_RequiresSystemAdmin(t *testing.T) {
 	stored := &types.Model{ID: "m1", TenantID: 7}
 	repo := &stubModelRepoForSharing{model: stored}
 	svc := sharingTestService(repo)
 
-	_, err := svc.SetModelSharing(builtinModelContext(false), stored.ID, true)
+	err := svc.UpdateModelWithSharing(builtinModelContext(false), &types.Model{ID: stored.ID}, true, nil)
 	require.Error(t, err)
 	appErr, ok := apperrors.IsAppError(err)
 	require.True(t, ok)
@@ -89,27 +89,28 @@ func TestSetModelSharing_RequiresSystemAdmin(t *testing.T) {
 	assert.Nil(t, repo.saved)
 }
 
-func TestSetModelSharing_AdminCanShare(t *testing.T) {
+func TestUpdateModelSharing_AdminCanShare(t *testing.T) {
 	stored := &types.Model{
-		ID: "m1", TenantID: 7, ManagedBy: types.BuiltinModelManagedBy,
+		ID: "m1", TenantID: 7, ManagedBy: types.BuiltinModelManagedBy, Type: types.ModelTypeKnowledgeQA, IsDefault: true,
 	}
 	repo := &stubModelRepoForSharing{model: stored}
 	svc := sharingTestService(repo)
 
-	got, err := svc.SetModelSharing(builtinModelContext(true), stored.ID, true)
-	require.NoError(t, err)
+	got := *stored
+	require.NoError(t, svc.UpdateModelWithSharing(builtinModelContext(true), &got, true, nil))
 	assert.True(t, got.IsBuiltin)
+	assert.False(t, got.IsDefault, "workspace defaults must be opted into explicitly as platform defaults")
 	assert.Empty(t, got.ManagedBy, "runtime-created shared model must not be YAML-owned")
 	require.NotNil(t, repo.saved)
 	assert.True(t, repo.saved.IsBuiltin)
 }
 
-func TestSetModelSharing_UnshareRefusedWhileReferenced(t *testing.T) {
+func TestUpdateModelSharing_UnshareRefusedWhileReferenced(t *testing.T) {
 	stored := &types.Model{ID: "m1", TenantID: 7, IsBuiltin: true}
 	repo := &stubModelRepoForSharing{model: stored, refsKB: 1}
 	svc := sharingTestService(repo)
 
-	_, err := svc.SetModelSharing(builtinModelContext(true), stored.ID, false)
+	err := svc.UpdateModelWithSharing(builtinModelContext(true), &types.Model{ID: stored.ID}, false, nil)
 	require.Error(t, err)
 	appErr, ok := apperrors.IsAppError(err)
 	require.True(t, ok)
@@ -117,13 +118,13 @@ func TestSetModelSharing_UnshareRefusedWhileReferenced(t *testing.T) {
 	assert.Nil(t, repo.saved)
 }
 
-func TestSetModelSharing_UnshareWithoutReferences(t *testing.T) {
+func TestUpdateModelSharing_UnshareWithoutReferences(t *testing.T) {
 	stored := &types.Model{ID: "m1", TenantID: 7, IsBuiltin: true}
 	repo := &stubModelRepoForSharing{model: stored}
 	svc := sharingTestService(repo)
 
-	got, err := svc.SetModelSharing(builtinModelContext(true), stored.ID, false)
-	require.NoError(t, err)
+	got := *stored
+	require.NoError(t, svc.UpdateModelWithSharing(builtinModelContext(true), &got, false, nil))
 	assert.False(t, got.IsBuiltin)
 	require.NotNil(t, repo.saved)
 	assert.False(t, repo.saved.IsBuiltin)

@@ -401,7 +401,7 @@
         <div class="form-item">
           <label class="form-label">{{ $t('model.editor.shareAllSpacesLabel') }}</label>
           <div class="vision-toggle">
-            <t-switch v-model="formData.isBuiltin" />
+            <t-switch :value="formData.isBuiltin" @change="changeModelSharing" />
             <span class="form-desc form-desc--inline">{{ $t('model.editor.shareAllSpacesDesc') }}</span>
           </div>
           <p v-if="isEdit && props.modelData?.isBuiltin" class="form-desc">
@@ -896,6 +896,14 @@ const goToWeKnoraCloudSettings = async () => {
 }
 
 const isGlobalDefaultScope = computed(() => formData.value.isBuiltin && ['chat', 'embedding', 'rerank'].includes(activeModelType.value))
+
+const changeModelSharing = (shared: boolean) => {
+  const wasGlobalScope = isGlobalDefaultScope.value
+  formData.value.isBuiltin = shared
+  if (wasGlobalScope !== isGlobalDefaultScope.value) {
+    formData.value.isDefault = shared === props.modelData?.isBuiltin && !!props.modelData?.isDefault
+  }
+}
 
 const formData = ref<ModelFormData>({
   id: '',

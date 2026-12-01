@@ -2563,7 +2563,7 @@
       shareAllSpacesLockedHint: '取消共享前请确认没有其他空间正在使用该模型；仍被引用时系统会拒绝取消。',
       setDefaultLabel: '设为默认模型',
       setGlobalDefaultLabel: '设为全局默认模型',
-      setGlobalDefaultDesc: '所有工作空间使用此类型的全局默认时都会选用该模型。',
+      setGlobalDefaultDesc: '各工作空间和智能体跟随此类型的全局默认时，会使用此模型。',
       setDefaultDesc: '新建智能体或知识库时优先预选该模型；同一空间同一类型只保留一个默认。',
       sourceLabel: '模型来源',
       sourceLocal: 'Ollama',

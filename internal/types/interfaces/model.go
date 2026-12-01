@@ -46,14 +46,9 @@ type ModelService interface {
 	GetASRModel(ctx context.Context, modelId string) (asr.ASR, error)
 }
 
-// ModelSharingService is the optional capability handlers use to toggle the
-// platform-wide is_builtin flag. Kept separate from ModelService so existing
-// test doubles do not need to implement it.
+// ModelSharingService saves sharing and model fields in the same update.
 type ModelSharingService interface {
-	// SetModelSharing toggles the platform-wide is_builtin flag. System
-	// administrators only; un-sharing is refused while other workspaces
-	// still reference the model.
-	SetModelSharing(ctx context.Context, id string, shared bool) (*types.Model, error)
+	UpdateModelWithSharing(ctx context.Context, model *types.Model, shared bool, defaultSelection *bool) error
 }
 
 // ModelRepository defines the model repository interface

@@ -196,7 +196,7 @@ const canOpenWorkspaceSettings = computed(() =>
 const canManageModels = computed(() =>
   // v2.12 平台统一配置收口：模型页对非系统管理员整体隐藏，
   // 快捷入口同步只服务系统管理员（与 canSeeSection 对齐）。
-  authStore.canAccessAllTenants || authStore.isSystemAdmin,
+  authStore.isSystemAdmin,
 )
 
 const menuRef = ref<HTMLElement>()
