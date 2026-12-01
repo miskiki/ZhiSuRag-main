@@ -523,13 +523,18 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	// Update the knowledge base properties
 	kb.Name = name
 	kb.Description = description
-	if config != nil && config.GraphOnly != nil {
+	graphUpdate := config != nil && (config.GraphOnly != nil || config.GraphEnabled != nil)
+	if graphUpdate {
 		kb.EnsureDefaults()
-		kb.IndexingStrategy.GraphEnabled = config.GraphOnly.Enabled
+		if config.GraphEnabled != nil {
+			kb.SetGraphEnabled(*config.GraphEnabled)
+		} else {
+			kb.IndexingStrategy.GraphEnabled = config.GraphOnly.Enabled
+			kb.ExtractConfig = config.GraphOnly
+		}
 		if !kb.IndexingStrategy.HasAnyIndexing() {
 			return nil, apperrors.NewBadRequestError("至少保留一种知识库索引方式")
 		}
-		kb.ExtractConfig = config.GraphOnly
 	} else if config != nil {
 		kb.ChunkingConfig = config.ChunkingConfig
 		kb.ImageProcessingConfig = config.ImageProcessingConfig
@@ -566,7 +571,7 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	kb.EnsureDefaults()
 
 	var columns []string
-	if config == nil || config.GraphOnly != nil {
+	if config == nil || graphUpdate {
 		columns = []string{"name", "description", "updated_at"}
 		if config != nil {
 			columns = append(columns, "extract_config", "indexing_strategy")

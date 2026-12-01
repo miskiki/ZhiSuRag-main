@@ -22,6 +22,7 @@ import (
 	secutils "github.com/Tencent/WeKnora/internal/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/hibiken/asynq"
+	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
 )
 
 // KnowledgeBaseHandler defines the HTTP handler for knowledge base operations
@@ -34,7 +35,8 @@ type KnowledgeBaseHandler struct {
 	vectorStoreService interfaces.VectorStoreService // enriches KB responses with bound store display
 	// userService 仅在 list 类接口里用于批量回填 creator_name；
 	// 真正的鉴权由 RBAC 中间件 + Lookup 完成，这里不参与决策。
-	userService interfaces.UserService
+	userService    interfaces.UserService
+	graphAvailable bool
 }
 
 // NewKnowledgeBaseHandler creates a new knowledge base handler instance
@@ -46,6 +48,7 @@ func NewKnowledgeBaseHandler(
 	asynqClient interfaces.TaskEnqueuer,
 	vectorStoreService interfaces.VectorStoreService,
 	userService interfaces.UserService,
+	graphDriver neo4j.Driver,
 ) *KnowledgeBaseHandler {
 	return &KnowledgeBaseHandler{
 		service:            service,
@@ -55,6 +58,7 @@ func NewKnowledgeBaseHandler(
 		asynqClient:        asynqClient,
 		vectorStoreService: vectorStoreService,
 		userService:        userService,
+		graphAvailable:     graphDriver != nil,
 	}
 }
 
@@ -356,9 +360,16 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 
 	// Parse request body
 	var req types.KnowledgeBase
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var preference struct {
+		GraphEnabled *bool `json:"graph_enabled"`
+	}
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		logger.Error(ctx, "Failed to parse request parameters", err)
 		c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
+		return
+	}
+	if err := c.ShouldBindBodyWithJSON(&preference); err != nil {
+		c.Error(apperrors.NewBadRequestError("Invalid graph selection"))
 		return
 	}
 	if !types.IsSystemAdminFromContext(ctx) {
@@ -367,7 +378,19 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 			return
 		}
 	}
-	if err := validateExtractConfig(req.ExtractConfig); err != nil {
+	if preference.GraphEnabled != nil {
+		if err := h.validateGraphPreference(req.Type, *preference.GraphEnabled); err != nil {
+			c.Error(err)
+			return
+		}
+		req.EnsureDefaults()
+		req.SetGraphEnabled(*preference.GraphEnabled)
+		if !req.IndexingStrategy.HasAnyIndexing() {
+			c.Error(apperrors.NewBadRequestError("至少保留一种知识库索引方式"))
+			return
+		}
+	}
+	if err := validateExtractConfig(req.ExtractConfig); err != nil && types.IsSystemAdminFromContext(ctx) {
 		logger.Error(ctx, "Invalid extract configuration", err)
 		c.Error(err)
 		return
@@ -836,10 +859,11 @@ func (h *KnowledgeBaseHandler) TogglePinKnowledgeBase(c *gin.Context) {
 
 // UpdateKnowledgeBaseRequest defines the request body structure for updating a knowledge base
 type UpdateKnowledgeBaseRequest struct {
-	Name        string                     `json:"name"        binding:"required"`
-	Description string                     `json:"description"`
-	Config      *types.KnowledgeBaseConfig `json:"config"`
-	GraphConfig *types.ExtractConfig       `json:"graph_config"`
+	Name         string                     `json:"name"        binding:"required"`
+	Description  string                     `json:"description"`
+	Config       *types.KnowledgeBaseConfig `json:"config"`
+	GraphConfig  *types.ExtractConfig       `json:"graph_config"`
+	GraphEnabled *bool                      `json:"graph_enabled"`
 }
 
 // UpdateKnowledgeBase godoc
@@ -883,7 +907,17 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewForbiddenError("只有系统管理员可以修改知识库技术配置"))
 		return
 	}
-	if req.GraphConfig != nil {
+	if req.GraphEnabled != nil {
+		if req.Config != nil || req.GraphConfig != nil {
+			c.Error(apperrors.NewBadRequestError("知识图谱开关不能与技术配置同时提交"))
+			return
+		}
+		if err := h.validateGraphPreference(existing.Type, *req.GraphEnabled); err != nil {
+			c.Error(err)
+			return
+		}
+		req.Config = &types.KnowledgeBaseConfig{GraphEnabled: req.GraphEnabled}
+	} else if req.GraphConfig != nil {
 		if req.Config != nil || existing.Type != types.KnowledgeBaseTypeDocument {
 			c.Error(apperrors.NewBadRequestError("知识图谱配置仅支持单独保存到文档知识库"))
 			return
@@ -933,6 +967,16 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 		"success": true,
 		"data":    buildKBResponse(kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
 	})
+}
+
+func (h *KnowledgeBaseHandler) validateGraphPreference(kind string, enabled bool) error {
+	if kind != "" && kind != types.KnowledgeBaseTypeDocument {
+		return apperrors.NewBadRequestError("知识图谱仅适用于文档知识库")
+	}
+	if enabled && !h.graphAvailable {
+		return apperrors.NewBadRequestError("平台尚未配置知识图谱数据库")
+	}
+	return nil
 }
 
 // DeleteKnowledgeBase godoc
@@ -1295,6 +1339,9 @@ func validateExtractConfig(config *types.ExtractConfig) error {
 	if !config.Enabled {
 		config.Enabled = false
 		return nil
+	}
+	if config.Text == "" && len(config.Tags) == 0 && len(config.Nodes) == 0 && len(config.Relations) == 0 {
+		return nil // A simple enable uses the built-in extraction examples.
 	}
 	// Validate text field
 	if config.Text == "" {

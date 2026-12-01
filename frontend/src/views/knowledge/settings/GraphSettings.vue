@@ -26,7 +26,7 @@
 
     <div v-if="isGraphDatabaseEnabled" class="settings-group">
       <!-- 启用实体关系提取 -->
-      <div class="setting-row">
+      <div v-if="!hideEnableSwitch" class="setting-row">
         <div class="setting-info">
           <label>{{ t('graphSettings.enableLabel') }}</label>
           <p class="desc">{{ t('graphSettings.enableDescription') }}</p>
@@ -346,6 +346,7 @@ interface Props {
   modelId: string
   allModels?: any[]
   embedded?: boolean
+  hideEnableSwitch?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {

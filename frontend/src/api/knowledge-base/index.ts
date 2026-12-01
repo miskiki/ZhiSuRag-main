@@ -85,6 +85,7 @@ export function createKnowledgeBase(data: {
   name: string;
   description?: string;
   type?: 'document' | 'faq';
+  graph_enabled?: boolean;
   chunking_config?: any;
   embedding_model_id?: string;
   summary_model_id?: string;
@@ -140,6 +141,7 @@ export function getKnowledgeBaseById(id: string, options?: { agent_id?: string; 
 export function updateKnowledgeBase(id: string, data: {
   name: string;
   description?: string;
+  graph_enabled?: boolean;
   graph_config?: Record<string, unknown>;
   config?: {
     chunking_config?: any;

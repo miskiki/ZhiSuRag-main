@@ -350,6 +350,12 @@ func (s *ChunkExtractService) Handle(ctx context.Context, t *asynq.Task) error {
 			},
 		},
 	}
+	if extractCfg.Text == "" || len(extractCfg.Nodes) == 0 {
+		template.Examples = s.template.Examples
+	}
+	if len(template.Tags) == 0 {
+		template.Tags = s.template.Tags
+	}
 	extractor := chatpipeline.NewExtractor(chatModel, template)
 	graph, err := extractor.Extract(ctx, chunk.Content)
 	if err != nil {

@@ -37,10 +37,15 @@ type stubKBCreateService struct {
 	interfaces.KnowledgeBaseService
 	createErr       error
 	defaultsApplied bool
+	defaultGraph    bool
+	created         *types.KnowledgeBase
 }
 
-func (s *stubKBCreateService) ApplyManagedCreationDefaults(_ context.Context, _ *types.KnowledgeBase) error {
+func (s *stubKBCreateService) ApplyManagedCreationDefaults(_ context.Context, kb *types.KnowledgeBase) error {
 	s.defaultsApplied = true
+	kb.IndexingStrategy = types.DefaultIndexingStrategy()
+	kb.ExtractConfig = &types.ExtractConfig{CustomInstructions: "platform rules"}
+	kb.SetGraphEnabled(s.defaultGraph)
 	return nil
 }
 
@@ -50,6 +55,7 @@ func (s *stubKBCreateService) CreateKnowledgeBase(_ context.Context, kb *types.K
 	}
 	kb.ID = "kb-new"
 	kb.TenantID = 1
+	s.created = kb
 	return kb, nil
 }
 
@@ -57,7 +63,7 @@ func newCreateKBRouter(svc interfaces.KnowledgeBaseService) *gin.Engine {
 	return newCreateKBRouterForRole(svc, types.TenantRoleViewer, false)
 }
 
-func newCreateKBRouterForRole(svc interfaces.KnowledgeBaseService, role types.TenantRole, systemAdmin bool) *gin.Engine {
+func newCreateKBRouterForRole(svc interfaces.KnowledgeBaseService, role types.TenantRole, systemAdmin bool, graphAvailable ...bool) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(middleware.ErrorHandler())
@@ -69,9 +75,38 @@ func newCreateKBRouterForRole(svc interfaces.KnowledgeBaseService, role types.Te
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
-	h := &KnowledgeBaseHandler{service: svc}
+	h := &KnowledgeBaseHandler{service: svc, graphAvailable: len(graphAvailable) > 0 && graphAvailable[0]}
 	r.POST("/knowledge-bases", h.CreateKnowledgeBase)
 	return r
+}
+
+func TestCreateKB_ContributorGraphSelectionOverridesOnlyTheDefaultSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		name, body             string
+		available, wantEnabled bool
+		wantStatus             int
+	}{
+		{"inherit", `{"name":"kb"}`, true, true, http.StatusCreated},
+		{"disable", `{"name":"kb","graph_enabled":false}`, true, false, http.StatusCreated},
+		{"enable", `{"name":"kb","graph_enabled":true,"extract_config":{"custom_instructions":"client"}}`, true, true, http.StatusCreated},
+		{"unavailable", `{"name":"kb","graph_enabled":true}`, false, false, http.StatusBadRequest},
+		{"FAQ", `{"name":"kb","type":"faq","graph_enabled":true}`, true, false, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &stubKBCreateService{defaultGraph: tc.name != "enable"}
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/knowledge-bases", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			newCreateKBRouterForRole(svc, types.TenantRoleContributor, false, tc.available).ServeHTTP(w, req)
+			if w.Code != tc.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, w.Code, w.Body.String())
+			}
+			if tc.wantStatus == http.StatusCreated && (svc.created == nil || svc.created.IsGraphEnabled() != tc.wantEnabled ||
+				svc.created.ExtractConfig.CustomInstructions != "platform rules") {
+				t.Fatalf("unexpected knowledge base: %+v", svc.created)
+			}
+		})
+	}
 }
 
 func TestCreateKB_AppliesManagedDefaultsToEveryNonSystemAdmin(t *testing.T) {
@@ -162,6 +197,17 @@ func TestUpdateKB_NonSystemAdminCannotChangeTechnicalSettings(t *testing.T) {
 				t.Fatal("technical configuration must not reach the update service")
 			}
 		})
+	}
+}
+
+func TestUpdateKB_ContributorCanDisableGraphWithoutEditingTechnicalSettings(t *testing.T) {
+	svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: 1, Name: "kb", Type: types.KnowledgeBaseTypeDocument}}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/knowledge-bases/kb-1", strings.NewReader(`{"name":"kb","graph_enabled":false}`))
+	req.Header.Set("Content-Type", "application/json")
+	newUpdateKBRouter(svc, types.TenantRoleContributor, false).ServeHTTP(w, req)
+	if w.Code != http.StatusOK || svc.updatedConfig == nil || svc.updatedConfig.GraphEnabled == nil || *svc.updatedConfig.GraphEnabled || svc.updatedConfig.GraphOnly != nil {
+		t.Fatalf("expected only a graph switch: code=%d config=%+v body=%s", w.Code, svc.updatedConfig, w.Body.String())
 	}
 }
 

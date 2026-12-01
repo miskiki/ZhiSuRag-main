@@ -145,12 +145,14 @@ func TestGraphOnlyUpdatePreservesProcessingSettings(t *testing.T) {
 		IndexingStrategy: types.IndexingStrategy{WikiEnabled: true},
 		WikiConfig:       &types.WikiConfig{SynthesisModelID: "wiki-chat"},
 		ChunkingConfig:   types.ChunkingConfig{ChunkSize: 1200},
+		ExtractConfig:    &types.ExtractConfig{CustomInstructions: "administrator rules"},
 	}
 	repo.rows[template.ID] = template
 	service := &knowledgeBaseService{repo: repo}
 
+	enabled := true
 	updated, err := service.UpdateKnowledgeBase(context.Background(), template.ID, "Renamed", "", &types.KnowledgeBaseConfig{
-		GraphOnly: &types.ExtractConfig{Enabled: true},
+		GraphEnabled: &enabled,
 	})
 	require.NoError(t, err)
 	require.True(t, updated.IndexingStrategy.GraphEnabled)
@@ -158,4 +160,5 @@ func TestGraphOnlyUpdatePreservesProcessingSettings(t *testing.T) {
 	require.Equal(t, "wiki-chat", updated.WikiConfig.SynthesisModelID)
 	require.Equal(t, 1200, updated.ChunkingConfig.ChunkSize)
 	require.Equal(t, "admin-chat", updated.SummaryModelID)
+	require.Equal(t, "administrator rules", updated.ExtractConfig.CustomInstructions)
 }

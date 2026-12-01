@@ -1807,6 +1807,9 @@
   },
 
   knowledgeBaseDefaults: {
+    usePlatformDefault: 'Use defaults', graphOn: 'Enable', graphOff: 'Disable',
+    graphDefaultNote: 'New document knowledge bases use this setting by default. Users can choose separately. Graph database: {engine}.',
+    graphExistingDocuments: 'Existing documents must be reprocessed to build their graph after this is enabled.', retry: 'Reload',
     title: 'Knowledge Base Defaults', description: 'System administrators jointly manage technical defaults for document and FAQ knowledge bases. Changes apply to newly created knowledge bases only.',
     resourceNote: 'Vector store and storage backend instances belong to a workspace. New knowledge bases use the active workspace defaults; this page controls models and processing options.',
     document: 'Document', faq: 'FAQ', models: 'Models', summaryModel: 'Summary and QA model', embeddingModel: 'Embedding model',

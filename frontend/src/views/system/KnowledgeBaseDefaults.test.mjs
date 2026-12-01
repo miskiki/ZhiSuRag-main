@@ -9,7 +9,15 @@ const settingsPageSource = readFileSync(new URL('../settings/Settings.vue', impo
 test('platform defaults use the audited system setting and only offer active shared models', () => {
   assert.match(defaultsSource, /knowledgebase\.default_template/)
   assert.match(defaultsSource, /model\.is_builtin && model\.status === 'active'/)
-  assert.match(defaultsSource, /updateSystemSetting\(SETTING_KEY, JSON\.stringify\(defaults\.value\)\)/)
+  assert.match(defaultsSource, /const payload = JSON\.stringify\(defaults\.value\)/)
+  assert.match(defaultsSource, /updateSystemSetting\(SETTING_KEY, payload\)/)
+})
+
+test('uses the existing typed parser controls and one default graph switch', () => {
+  assert.match(defaultsSource, /<KBParserSettings/)
+  assert.doesNotMatch(defaultsSource, /parserRulesText/)
+  assert.match(defaultsSource, /v-model="graphEnabled"/)
+  assert.match(defaultsSource, /extract_config\.enabled = enabled/)
 })
 
 test('workspace resource instances remain controlled by workspace defaults', () => {

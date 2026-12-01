@@ -175,7 +175,29 @@
                         />
                       </div>
 
-                      <!-- Wiki 合成模型移至模型配置页 -->
+                      <div v-if="!isFAQ" class="form-item">
+                        <label class="form-label">{{ $t('knowledgeEditor.sidebar.graph') }}</label>
+                        <p class="form-tip">{{ $t(graphAvailable ? 'graphSettings.enableDescription' : 'graphSettings.disabledWarning') }}</p>
+                        <p v-if="graphAvailable && editorMode === 'edit' && hasFiles" class="form-tip">
+                          {{ $t('knowledgeBaseDefaults.graphExistingDocuments') }}
+                        </p>
+                        <t-select
+                          v-if="editorMode === 'create' && !canManageTechnicalSettings"
+                          v-model="graphPreference"
+                          :aria-label="$t('knowledgeEditor.sidebar.graph')"
+                        >
+                          <t-option value="default" :label="$t('knowledgeBaseDefaults.usePlatformDefault')" />
+                          <t-option value="enabled" :disabled="!graphAvailable" :label="$t('knowledgeBaseDefaults.graphOn')" />
+                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')" />
+                        </t-select>
+                        <t-switch
+                          v-else
+                          :value="formData.indexingStrategy.graphEnabled"
+                          :disabled="!graphAvailable && !formData.indexingStrategy.graphEnabled"
+                          :aria-label="$t('knowledgeEditor.sidebar.graph')"
+                          @change="setGraphEnabled"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -389,17 +411,6 @@
                   </div>
                 </div>
 
-                <!-- 知识图谱 -->
-                <div v-if="canManageTechnicalSettings && !isFAQ && currentSection === 'graph'" class="section">
-                  <GraphSettings
-                    v-if="formData"
-                    :graph-extract="formData.nodeExtractConfig"
-                    :model-id="formData.modelConfig.llmModelId"
-                    :all-models="allModels"
-                    @update:graphExtract="handleNodeExtractUpdate"
-                  />
-                </div>
-
                 <!-- 高级设置 -->
                 <div v-if="canManageTechnicalSettings && !isFAQ" v-show="currentSection === 'advanced'" class="section">
                   <KBAdvancedSettings
@@ -413,6 +424,13 @@
                     @update:question-generation="handleQuestionGenerationUpdate"
                     @update:auto-tag="(value) => { if (formData) formData.autoTagConfig = value }"
                     @update:table-metadata-instructions="(value: string) => { if (formData) formData.chunkingConfig.tableMetadataInstructions = value }"
+                  />
+                  <GraphSettings
+                    v-if="currentSection === 'advanced' && formData?.indexingStrategy.graphEnabled"
+                    :graph-extract="formData.nodeExtractConfig"
+                    :model-id="formData.modelConfig.llmModelId"
+                    hide-enable-switch
+                    @update:graphExtract="handleNodeExtractUpdate"
                   />
                 </div>
 
@@ -525,7 +543,12 @@ const copyKbId = async () => {
 const currentSection = ref<string>('basic')
 const canManageTechnicalSettings = computed(() => authStore.isSystemAdmin)
 const canManageDataSources = computed(() => authStore.hasRole('admin'))
-const graphDirty = ref(false)
+const graphPreference = ref<'default' | 'enabled' | 'disabled'>('default')
+const graphChanged = ref(false)
+const graphAvailable = computed(() => {
+  const engine = editorResources.systemInfo?.graph_database_engine
+  return !!engine && engine !== 'Not Enabled'
+})
 
 const onKbEditorFocusSection = (event: Event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section
@@ -617,7 +640,6 @@ const navItems = computed(() => {
       { key: 'asr', icon: 'sound', label: t('knowledgeEditor.sidebar.asr') },
       { key: 'storage', icon: 'cloud', label: t('knowledgeEditor.sidebar.storage') },
       { key: 'chunking', icon: 'file-copy', label: t('knowledgeEditor.sidebar.chunking') },
-      { key: 'graph', icon: 'chart-bubble', label: t('knowledgeEditor.sidebar.graph') },
       { key: 'advanced', icon: 'setting', label: t('knowledgeEditor.sidebar.advanced') }
     )
     if (editorMode.value === 'edit' && activeKbId.value) {
@@ -650,7 +672,7 @@ const navGroups = computed(() => {
     {
       key: 'processing',
       label: t('knowledgeEditor.navGroups.processing'),
-      items: pickItems(['parser', 'chunking', 'multimodal', 'asr', 'graph', 'advanced']),
+      items: pickItems(['parser', 'chunking', 'multimodal', 'asr', 'advanced']),
     },
     {
       key: 'data',
@@ -1121,9 +1143,15 @@ const handleQuestionGenerationUpdate = (config: any) => {
 
 const handleNodeExtractUpdate = (config: any) => {
   if (formData.value) {
-    graphDirty.value = true
     formData.value.nodeExtractConfig = { ...config }
   }
+}
+
+const setGraphEnabled = (enabled: boolean) => {
+  if (!formData.value) return
+  formData.value.indexingStrategy.graphEnabled = enabled
+  formData.value.nodeExtractConfig.enabled = enabled
+  graphChanged.value = true
 }
 
 // 验证表单
@@ -1360,13 +1388,16 @@ const doSubmit = async () => {
       throw new Error(t('knowledgeEditor.messages.buildDataFailed'))
     }
     const basic = { name: data.name, description: data.description }
-    const graph = !isFAQ.value && graphDirty.value ? data.extract_config : undefined
 
     if (editorMode.value === 'create') {
       // 创建模式：一次性创建知识库及所有配置
       const result: any = await createKnowledgeBase(canManageTechnicalSettings.value
         ? data
-        : { ...basic, type: data.type })
+        : {
+            ...basic,
+            type: data.type,
+            graph_enabled: isFAQ.value || graphPreference.value === 'default' ? undefined : graphPreference.value === 'enabled',
+          })
       if (!result.success || !result.data?.id) {
         throw new Error(result.message || t('knowledgeEditor.messages.createFailed'))
       }
@@ -1384,7 +1415,10 @@ const doSubmit = async () => {
         throw new Error(t('knowledgeEditor.messages.missingId'))
       }
       if (!canManageTechnicalSettings.value) {
-        await updateKnowledgeBase(kbId, basic)
+        await updateKnowledgeBase(kbId, {
+          ...basic,
+          graph_enabled: !isFAQ.value && graphChanged.value ? formData.value.indexingStrategy.graphEnabled : undefined,
+        })
         MessagePlugin.success(t('knowledgeEditor.messages.updateSuccess'))
         emit('success', kbId)
         handleClose()
@@ -1531,7 +1565,8 @@ const doSubmit = async () => {
 
 // 重置所有状态
 const resetState = () => {
-  graphDirty.value = false
+  graphPreference.value = 'default'
+  graphChanged.value = false
   savedKbId.value = null
   currentSection.value = 'basic'
   formData.value = null
@@ -1551,6 +1586,7 @@ const handleClose = () => {
   emit('update:visible', false)
   setTimeout(() => {
     resetState()
+    void editorResources.ensureSystemInfo().catch(() => {})
   }, 300)
 }
 

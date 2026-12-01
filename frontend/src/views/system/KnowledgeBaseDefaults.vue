@@ -1,23 +1,27 @@
 <template>
   <div class="kb-defaults">
-    <header class="kb-defaults__header">
-      <div>
-        <h2>{{ t('knowledgeBaseDefaults.title') }}</h2>
-        <p>{{ t('knowledgeBaseDefaults.description') }}</p>
-      </div>
-      <t-button theme="primary" :loading="saving" :disabled="loading || !loaded" @click="save">
-        {{ saving ? t('knowledgeBaseDefaults.saving') : t('knowledgeBaseDefaults.save') }}
-      </t-button>
+    <header class="section-header">
+      <h2>{{ t('knowledgeBaseDefaults.title') }}</h2>
+      <p class="section-description">{{ t('knowledgeBaseDefaults.description') }}</p>
     </header>
 
-    <t-alert theme="info" :message="t('knowledgeBaseDefaults.resourceNote')" />
     <t-alert v-if="error" theme="error" :message="error" />
 
-    <div v-if="loading" class="kb-defaults__loading">{{ t('knowledgeBaseDefaults.loading') }}</div>
-    <t-tabs v-else v-model="activeType" class="kb-defaults__tabs">
-      <t-tab-panel value="document" :label="t('knowledgeBaseDefaults.document')">
-        <div class="kb-defaults__panel">
-          <section>
+    <div v-if="loading" class="kb-defaults__loading"><t-loading :text="t('knowledgeBaseDefaults.loading')" /></div>
+    <t-button v-else-if="!loaded" variant="outline" @click="load">{{ t('knowledgeBaseDefaults.retry') }}</t-button>
+    <template v-else>
+      <div class="kb-defaults__toolbar">
+        <t-radio-group v-model="activeType" :aria-label="t('knowledgeBaseDefaults.title')">
+          <t-radio-button value="document">{{ t('knowledgeBaseDefaults.document') }}</t-radio-button>
+          <t-radio-button value="faq">{{ t('knowledgeBaseDefaults.faq') }}</t-radio-button>
+        </t-radio-group>
+      </div>
+      <template v-if="activeType === 'document'">
+        <t-tabs v-model="activeSection" class="kb-defaults__tabs">
+          <t-tab-panel v-for="tab in documentSections" :key="tab" :value="tab" :label="t(`knowledgeBaseDefaults.${tab}`)" />
+        </t-tabs>
+        <div class="settings-group">
+          <section v-if="activeSection === 'models'">
             <h3>{{ t('knowledgeBaseDefaults.models') }}</h3>
             <div class="kb-defaults__grid">
               <label>{{ t('knowledgeBaseDefaults.summaryModel') }}
@@ -33,19 +37,34 @@
                 </t-select>
               </label>
             </div>
+            <p class="settings-note"><t-icon name="info-circle" />{{ t('knowledgeBaseDefaults.resourceNote') }}</p>
           </section>
 
-          <section>
+          <section v-else-if="activeSection === 'indexing'">
             <h3>{{ t('knowledgeBaseDefaults.indexing') }}</h3>
             <div class="kb-defaults__switches">
               <label><span>{{ t('knowledgeBaseDefaults.vectorIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.vector_enabled" /></label>
               <label><span>{{ t('knowledgeBaseDefaults.keywordIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.keyword_enabled" /></label>
               <label><span>{{ t('knowledgeBaseDefaults.wikiIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.wiki_enabled" /></label>
-              <label><span>{{ t('knowledgeBaseDefaults.graphIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.graph_enabled" /></label>
+              <label><span>{{ t('knowledgeBaseDefaults.graphIndex') }}</span>
+                <t-switch v-model="graphEnabled" :disabled="!graphAvailable && !graphEnabled" />
+              </label>
             </div>
+            <p class="settings-note">
+              <t-icon name="info-circle" />
+              {{ graphAvailable ? t('knowledgeBaseDefaults.graphDefaultNote', { engine: graphEngine }) : t('graphSettings.disabledWarning') }}
+            </p>
+            <GraphSettings
+              v-if="graphEnabled && graphAvailable"
+              :graph-extract="graphExtract"
+              :model-id="defaults.document.summary_model_id"
+              embedded
+              hide-enable-switch
+              @update:graph-extract="updateGraphExtract"
+            />
           </section>
 
-          <section>
+          <section v-else-if="activeSection === 'chunking'">
             <h3>{{ t('knowledgeBaseDefaults.chunking') }}</h3>
             <div class="kb-defaults__grid">
               <label>{{ t('knowledgeBaseDefaults.chunkSize') }}
@@ -68,14 +87,17 @@
               </label>
             </div>
             <label class="kb-defaults__check"><t-checkbox v-model="defaults.document.chunking_config.enable_parent_child" />{{ t('knowledgeBaseDefaults.parentChild') }}</label>
-            <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.parserRules') }}
-              <t-textarea v-model="parserRulesText" :autosize="{ minRows: 3, maxRows: 8 }" placeholder='[{"file_types":["pdf"],"engine":"builtin"}]' />
-            </label>
+            <KBParserSettings
+              :parser-engine-rules="defaults.document.chunking_config.parser_engine_rules"
+              :use-unset-default="true"
+              embedded
+              @update:parser-engine-rules="defaults.document.chunking_config.parser_engine_rules = $event"
+            />
           </section>
 
-          <section>
+          <section v-else-if="activeSection === 'multimodal'">
             <h3>{{ t('knowledgeBaseDefaults.multimodal') }}</h3>
-            <label>{{ t('knowledgeBaseDefaults.imageProcessingModel') }}
+            <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.imageProcessingModel') }}
               <t-select v-model="defaults.document.image_processing_config.model_id" clearable :placeholder="t('knowledgeBaseDefaults.useWorkspaceDefault')">
                 <t-option value="" :label="t('knowledgeBaseDefaults.useWorkspaceDefault')" />
                 <t-option v-for="model in modelsOf('VLLM')" :key="model.id" :value="model.id" :label="modelLabel(model)" />
@@ -108,7 +130,7 @@
             </div>
           </section>
 
-          <section>
+          <section v-else>
             <h3>{{ t('knowledgeBaseDefaults.advanced') }}</h3>
             <div class="kb-defaults__grid">
               <label>{{ t('knowledgeBaseDefaults.wikiModel') }}
@@ -124,15 +146,8 @@
             <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.wikiInstructions') }}
               <t-textarea v-model="defaults.document.wiki_config.content_instructions" :autosize="{ minRows: 2, maxRows: 6 }" />
             </label>
-            <label class="kb-defaults__check"><t-checkbox v-model="defaults.document.extract_config.enabled" />{{ t('knowledgeBaseDefaults.enableGraphExtraction') }}</label>
-            <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.graphPrompt') }}
-              <t-textarea v-model="defaults.document.extract_config.text" :autosize="{ minRows: 2, maxRows: 6 }" />
-            </label>
-            <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.graphInstructions') }}
-              <t-textarea v-model="defaults.document.extract_config.custom_instructions" :autosize="{ minRows: 2, maxRows: 6 }" />
-            </label>
             <label class="kb-defaults__check"><t-checkbox v-model="defaults.document.question_generation_config.enabled" />{{ t('knowledgeBaseDefaults.questionGeneration') }}</label>
-            <label>{{ t('knowledgeBaseDefaults.questionCount') }}
+            <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.questionCount') }}
               <t-input-number v-model="defaults.document.question_generation_config.question_count" :min="1" :max="10" />
             </label>
             <label class="kb-defaults__field">{{ t('knowledgeBaseDefaults.questionInstructions') }}
@@ -155,10 +170,9 @@
             </label>
           </section>
         </div>
-      </t-tab-panel>
+      </template>
 
-      <t-tab-panel value="faq" :label="t('knowledgeBaseDefaults.faq')">
-        <div class="kb-defaults__panel">
+      <div v-else class="settings-group">
           <section>
             <h3>{{ t('knowledgeBaseDefaults.models') }}</h3>
             <div class="kb-defaults__grid">
@@ -193,18 +207,26 @@
               </label>
             </div>
           </section>
-        </div>
-      </t-tab-panel>
-    </t-tabs>
+      </div>
+      <footer class="kb-defaults__actions">
+        <t-button theme="primary" :loading="saving" :disabled="!dirty" @click="save">
+          {{ t('knowledgeBaseDefaults.save') }}
+        </t-button>
+      </footer>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { listModels, type ModelConfig } from '@/api/model'
 import { getSystemSetting, updateSystemSetting } from '@/api/system'
 import { useI18n } from 'vue-i18n'
+import type { Node, Relation } from '@/api/initialization'
+import { useEditorResourcesStore } from '@/stores/editorResources'
+import GraphSettings from '../knowledge/settings/GraphSettings.vue'
+import KBParserSettings, { type ParserEngineRule } from '../knowledge/settings/KBParserSettings.vue'
 
 const SETTING_KEY = 'knowledgebase.default_template'
 const { t } = useI18n()
@@ -213,21 +235,26 @@ const saving = ref(false)
 const loaded = ref(false)
 const error = ref('')
 const activeType = ref('document')
+const documentSections = ['models', 'indexing', 'chunking', 'multimodal', 'advanced'] as const
+const activeSection = ref<(typeof documentSections)[number]>('models')
 const models = ref<ModelConfig[]>([])
-const parserRulesText = ref('[]')
+const editorResources = useEditorResourcesStore()
+const graphEngine = computed(() => editorResources.systemInfo?.graph_database_engine || '')
+const graphAvailable = computed(() => !!graphEngine.value && graphEngine.value !== 'Not Enabled')
+const snapshot = ref('')
 
 const createDocumentDefaults = () => ({
   summary_model_id: '',
   embedding_model_id: '',
   chunking_config: {
     chunk_size: 512, chunk_overlap: 80, enable_parent_child: true,
-    parser_engine_rules: [] as unknown[], strategy: 'legacy', token_limit: 0,
+    parser_engine_rules: [] as ParserEngineRule[], strategy: 'legacy', token_limit: 0,
     table_metadata_instructions: '',
   },
   image_processing_config: { model_id: '' },
   vlm_config: { enabled: false, model_id: '', description_language: '', custom_instructions: '' },
   asr_config: { enabled: false, model_id: '', language: '' },
-  extract_config: { enabled: false, text: '', tags: [] as string[], nodes: [] as unknown[], relations: [] as unknown[], custom_instructions: '' },
+  extract_config: { enabled: false, text: '', tags: [] as string[], nodes: [] as Node[], relations: [] as Relation[], custom_instructions: '' },
   question_generation_config: { enabled: false, question_count: 3, custom_instructions: '' },
   auto_tag_config: { enabled: false, model_id: '', max_tags: 3, skip_if_tagged: true },
   wiki_config: { synthesis_model_id: '', max_pages_per_ingest: 0, extraction_granularity: 'standard', content_instructions: '', extraction_instructions: '' },
@@ -241,10 +268,27 @@ const createFaqDefaults = () => ({
 })
 
 const defaults = ref({ document: createDocumentDefaults(), faq: createFaqDefaults() })
+const dirty = computed(() => JSON.stringify(defaults.value) !== snapshot.value)
+const graphEnabled = computed({
+  get: () => defaults.value.document.indexing_strategy.graph_enabled,
+  set: (enabled: boolean) => {
+    defaults.value.document.indexing_strategy.graph_enabled = enabled
+    defaults.value.document.extract_config.enabled = enabled
+  },
+})
+const graphExtract = computed(() => {
+  const { custom_instructions, ...extract } = defaults.value.document.extract_config
+  return { ...extract, customInstructions: custom_instructions }
+})
+
+function updateGraphExtract({ customInstructions, ...extract }: Omit<typeof graphExtract.value, 'customInstructions'> & { customInstructions?: string }) {
+  defaults.value.document.extract_config = { ...extract, enabled: graphEnabled.value, custom_instructions: customInstructions || '' }
+}
 
 function mergeObject<T extends Record<string, any>>(base: T, source: Record<string, any>): T {
   const merged: Record<string, any> = { ...base }
   for (const [key, value] of Object.entries(source || {})) {
+    if (value == null && key in base) continue
     if (value && typeof value === 'object' && !Array.isArray(value) && merged[key] && typeof merged[key] === 'object') {
       merged[key] = mergeObject(merged[key], value)
     } else {
@@ -265,6 +309,7 @@ async function load() {
   loading.value = true
   loaded.value = false
   error.value = ''
+  void editorResources.ensureSystemInfo().catch(() => {})
   try {
     const [setting, availableModels] = await Promise.all([
       getSystemSetting(SETTING_KEY),
@@ -277,7 +322,8 @@ async function load() {
       document: mergeObject(createDocumentDefaults(), stored.document || {}),
       faq: mergeObject(createFaqDefaults(), stored.faq || {}),
     }
-    parserRulesText.value = JSON.stringify(defaults.value.document.chunking_config.parser_engine_rules || [], null, 2)
+    graphEnabled.value = graphEnabled.value || defaults.value.document.extract_config.enabled
+    snapshot.value = JSON.stringify(defaults.value)
     models.value = availableModels
     loaded.value = true
   } catch (cause) {
@@ -288,13 +334,13 @@ async function load() {
 }
 
 async function save() {
+  if (saving.value || !loaded.value || !dirty.value) return
   saving.value = true
   error.value = ''
   try {
-    const parserRules = JSON.parse(parserRulesText.value || '[]')
-    if (!Array.isArray(parserRules)) throw new Error(t('knowledgeBaseDefaults.parserRulesInvalid'))
-    defaults.value.document.chunking_config.parser_engine_rules = parserRules
-    await updateSystemSetting(SETTING_KEY, JSON.stringify(defaults.value))
+    const payload = JSON.stringify(defaults.value)
+    await updateSystemSetting(SETTING_KEY, payload)
+    snapshot.value = payload
     MessagePlugin.success(t('knowledgeBaseDefaults.saved'))
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : t('knowledgeBaseDefaults.saveFailed')
@@ -307,18 +353,21 @@ onMounted(load)
 </script>
 
 <style scoped>
-.kb-defaults { display: grid; gap: 18px; color: var(--td-text-color-primary); }
-.kb-defaults__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.kb-defaults__header h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.kb-defaults__header p { margin: 6px 0 0; color: var(--td-text-color-secondary); font-size: 13px; }
+.kb-defaults { display: grid; gap: 16px; min-width: 0; color: var(--td-text-color-primary); }
+.section-header h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.section-description { margin: 6px 0 0; color: var(--td-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.kb-defaults__toolbar { display: flex; align-items: center; }
 .kb-defaults__loading { padding: 36px 0; text-align: center; color: var(--td-text-color-secondary); }
-.kb-defaults__panel { display: grid; gap: 18px; padding: 18px 0; }
-.kb-defaults section { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--td-component-border); border-radius: 8px; }
-.kb-defaults section h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.settings-group { min-width: 0; border: 1px solid var(--td-component-stroke); border-radius: 8px; background: var(--td-bg-color-container); }
+.settings-group section { display: grid; gap: 16px; padding: 18px; }
+.settings-group section + section { border-top: 1px solid var(--td-component-stroke); }
+.settings-group h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .kb-defaults__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.kb-defaults__grid label, .kb-defaults__field { display: grid; gap: 8px; color: var(--td-text-color-secondary); font-size: 13px; }
-.kb-defaults__switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.kb-defaults__grid label, .kb-defaults__field { display: grid; gap: 8px; color: var(--td-text-color-primary); font-size: 13px; min-width: 0; }
+.kb-defaults__switches { display: grid; }
 .kb-defaults__switches label, .kb-defaults__check { display: flex; align-items: center; gap: 10px; color: var(--td-text-color-primary); font-size: 13px; }
-.kb-defaults__switches label { justify-content: space-between; }
-@media (max-width: 760px) { .kb-defaults__grid, .kb-defaults__switches { grid-template-columns: 1fr; } }
+.kb-defaults__switches label { justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--td-component-stroke); }
+.settings-note { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--td-text-color-secondary); font-size: 13px; line-height: 1.6; }
+.kb-defaults__actions { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 12px 0; background: var(--td-bg-color-container); border-top: 1px solid var(--td-component-stroke); }
+@media (max-width: 760px) { .kb-defaults__grid { grid-template-columns: 1fr; } }
 </style>

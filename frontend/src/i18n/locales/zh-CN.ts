@@ -5698,6 +5698,9 @@
   },
 
   knowledgeBaseDefaults: {
+    usePlatformDefault: '使用默认配置', graphOn: '启用', graphOff: '关闭',
+    graphDefaultNote: '新建文档知识库默认使用此选项。用户可以自行选择，图谱数据库为 {engine}。',
+    graphExistingDocuments: '开启图谱后，已有文档需要重新解析才会生成图谱。', retry: '重新加载',
     title: '知识库默认配置', description: '系统管理员共同维护文档与问答知识库的技术默认值，仅应用于新建知识库。',
     resourceNote: '向量存储和存储引擎实例属于工作空间。新建知识库沿用当前工作空间的默认实例；此处只维护模型和处理参数。',
     document: '文档知识库', faq: '问答知识库', models: '模型', summaryModel: '摘要与问答模型', embeddingModel: '向量模型',

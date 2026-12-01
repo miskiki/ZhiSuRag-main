@@ -5696,6 +5696,9 @@
   },
 
   knowledgeBaseDefaults: {
+    usePlatformDefault: '기본 설정 사용', graphOn: '사용', graphOff: '사용 안 함',
+    graphDefaultNote: '새 문서 지식베이스의 기본값입니다. 사용자가 직접 변경할 수 있습니다. 그래프 데이터베이스: {engine}.',
+    graphExistingDocuments: '활성화한 뒤 기존 문서의 그래프를 만들려면 문서를 다시 처리해야 합니다.', retry: '다시 불러오기',
     title: '지식 베이스 기본 설정', description: '시스템 관리자가 문서 및 FAQ 지식 베이스의 기술 기본값을 함께 관리합니다. 변경 사항은 새 지식 베이스에만 적용됩니다.',
     resourceNote: '벡터 저장소와 저장소 엔진 인스턴스는 워크스페이스 소유입니다. 새 지식 베이스는 현재 워크스페이스 기본값을 사용하며, 이 페이지에서는 모델과 처리 옵션을 설정합니다.',
     document: '문서', faq: 'FAQ', models: '모델', summaryModel: '요약 및 QA 모델', embeddingModel: '임베딩 모델',

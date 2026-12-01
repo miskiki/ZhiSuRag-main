@@ -133,9 +133,6 @@ func applyKnowledgeBaseDefaultProfile(kb *types.KnowledgeBase, profile *types.Kn
 	if profile.ExtractConfig != nil {
 		extract := *profile.ExtractConfig
 		kb.ExtractConfig = &extract
-		if extract.Enabled {
-			kb.IndexingStrategy.GraphEnabled = true
-		}
 	}
 	if profile.FAQConfig != nil {
 		faq := *profile.FAQConfig
@@ -155,9 +152,9 @@ func applyKnowledgeBaseDefaultProfile(kb *types.KnowledgeBase, profile *types.Kn
 	}
 	if profile.IndexingStrategy != nil {
 		kb.IndexingStrategy = *profile.IndexingStrategy
-		if kb.ExtractConfig != nil && kb.ExtractConfig.Enabled {
-			kb.IndexingStrategy.GraphEnabled = true
-		}
+	}
+	if kb.Type == types.KnowledgeBaseTypeDocument && (kb.IndexingStrategy.GraphEnabled || (kb.ExtractConfig != nil && kb.ExtractConfig.Enabled)) {
+		kb.SetGraphEnabled(true)
 	}
 }
 

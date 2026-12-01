@@ -37,7 +37,8 @@
               :style="embedded ? undefined : { width: '280px' }"
               :class="{ 'parser-engine-select--embedded': embedded }"
               :status="hasAvailableEngine(group.extensions) ? 'default' : 'warning'"
-              :placeholder="$t('kbSettings.parser.noEngine')"
+              :clearable="useUnsetDefault"
+              :placeholder="useUnsetDefault && hasAvailableEngine(group.extensions) ? $t('knowledgeBaseDefaults.usePlatformDefault') : $t('kbSettings.parser.noEngine')"
               :popup-props="{ overlayInnerStyle: { maxHeight: '240px' } }"
             >
               <t-option
@@ -105,6 +106,8 @@ interface Props {
   embedded?: boolean
   /** When set, only show file-type groups matching these extensions */
   relevantExtensions?: string[]
+  /** Platform templates store only explicit parser overrides. */
+  useUnsetDefault?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -224,14 +227,16 @@ function getEngineForGroup(extensions: string[]): string {
       return rule.engine
     }
   }
-  return getDefaultEngine(extensions)
+  return props.useUnsetDefault ? '' : getDefaultEngine(extensions)
 }
 
 function handleEngineChange(extensions: string[], engine: string) {
   const currentRule = getRuleForGroup(extensions)
-  const otherRules = localEngineRules.value.filter(
-    r => !r.file_types.some(ft => extensions.includes(ft))
-  )
+  const otherRules = props.useUnsetDefault
+    ? localEngineRules.value
+        .map(rule => ({ ...rule, file_types: rule.file_types.filter(fileType => !extensions.includes(fileType)) }))
+        .filter(rule => rule.file_types.length)
+    : localEngineRules.value.filter(rule => !rule.file_types.some(fileType => extensions.includes(fileType)))
   if (engine) {
     otherRules.push({
       file_types: [...extensions],
@@ -242,7 +247,7 @@ function handleEngineChange(extensions: string[], engine: string) {
     })
   }
   localEngineRules.value = otherRules
-  emit('update:parserEngineRules', buildCompleteRules())
+  emit('update:parserEngineRules', props.useUnsetDefault ? otherRules : buildCompleteRules())
 }
 
 function getRuleForGroup(extensions: string[]): ParserEngineRule | undefined {
@@ -256,7 +261,7 @@ function getXLSXFirstRowAsHeader(extensions: string[]): boolean {
 }
 
 function handleXLSXFirstRowAsHeaderChange(extensions: string[], checked: boolean) {
-  const rules = buildCompleteRules()
+  const rules = props.useUnsetDefault ? localEngineRules.value.map(rule => ({ ...rule })) : buildCompleteRules()
   const rule = rules.find(item => item.file_types.some(fileType => extensions.includes(fileType)))
   if (!rule) return
 
@@ -301,7 +306,7 @@ async function loadEngines(force = false) {
 }
 
 function ensureCompleteRules() {
-  if (!parserEngines.value.length) return
+  if (props.useUnsetDefault || !parserEngines.value.length) return
   const complete = buildCompleteRules()
   if (complete.length && complete.length > localEngineRules.value.length) {
     localEngineRules.value = complete

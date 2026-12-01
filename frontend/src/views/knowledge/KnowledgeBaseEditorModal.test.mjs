@@ -38,13 +38,13 @@ test('only system administrators can access technical knowledge-base settings', 
   assert.doesNotMatch(source, /\['basic', 'graph', 'share', 'activity'\]/)
 })
 
-test('non-system administrators submit only basic metadata and type on create', () => {
+test('non-system administrators can submit a graph choice with basic metadata', () => {
   const createBranch = source.match(
     /if \(editorMode\.value === 'create'\) \{([\s\S]*?)^\s{4}\} else \{/m
   )?.[1]
   assert.ok(createBranch, 'expected to find the create branch')
-  assert.match(createBranch, /\{ \.\.\.basic, type: data\.type \}/)
+  assert.match(createBranch, /\.\.\.basic,\s*type: data\.type,\s*graph_enabled:/)
   assert.doesNotMatch(createBranch, /graph_config: graph/)
-  assert.match(source, /await updateKnowledgeBase\(kbId, basic\)/)
+  assert.match(source, /await updateKnowledgeBase\(kbId, \{\s*\.\.\.basic,\s*graph_enabled:/)
   assert.match(source, /const canManageDataSources = computed\(\(\) => authStore\.hasRole\('admin'\)\)/)
 })

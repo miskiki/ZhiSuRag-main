@@ -13,8 +13,13 @@ import (
 )
 
 type stubKnowledgeBaseService struct {
-	kb      *types.KnowledgeBase
-	results []*types.SearchResult
+	kb       *types.KnowledgeBase
+	results  []*types.SearchResult
+	searched bool
+}
+
+func (s *stubKnowledgeBaseService) ApplyManagedCreationDefaults(context.Context, *types.KnowledgeBase) error {
+	return nil
 }
 
 func (s *stubKnowledgeBaseService) CreateKnowledgeBase(context.Context, *types.KnowledgeBase) (*types.KnowledgeBase, error) {
@@ -64,6 +69,7 @@ func (s *stubKnowledgeBaseService) TogglePinKnowledgeBase(context.Context, strin
 }
 
 func (s *stubKnowledgeBaseService) HybridSearch(context.Context, string, types.SearchParams) ([]*types.SearchResult, error) {
+	s.searched = true
 	return s.results, nil
 }
 
@@ -96,6 +102,22 @@ func (s *stubKnowledgeBaseService) GetRepository() interfaces.KnowledgeBaseRepos
 
 func (s *stubKnowledgeBaseService) ProcessKBDelete(context.Context, *asynq.Task) error {
 	return nil
+}
+
+func TestQueryKnowledgeGraph_UsesGraphPreferenceWithoutRequiringCustomExamples(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		config := &types.ExtractConfig{Enabled: enabled}
+		if !enabled {
+			config.Nodes = []*types.GraphNode{{Name: "保留的规则"}}
+		}
+		svc := &stubKnowledgeBaseService{kb: &types.KnowledgeBase{ID: "kb-1", ExtractConfig: config}}
+		tool := NewQueryKnowledgeGraphTool(svc)
+		args, err := json.Marshal(QueryKnowledgeGraphInput{KnowledgeBaseIDs: []string{"kb-1"}, Query: "图谱测试"})
+		require.NoError(t, err)
+		_, err = tool.Execute(context.Background(), args)
+		require.NoError(t, err)
+		require.Equal(t, enabled, svc.searched)
+	}
 }
 
 func TestQueryKnowledgeGraph_ReportsConfiguredEntityAndRelationTypes(t *testing.T) {

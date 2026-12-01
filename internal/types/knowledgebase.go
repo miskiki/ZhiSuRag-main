@@ -152,7 +152,8 @@ type KnowledgeBase struct {
 type KnowledgeBaseConfig struct {
 	// GraphOnly applies the separately editable graph configuration without
 	// touching administrator-managed processing settings.
-	GraphOnly *ExtractConfig `yaml:"-" json:"-"`
+	GraphOnly    *ExtractConfig `yaml:"-" json:"-"`
+	GraphEnabled *bool          `yaml:"-" json:"-"`
 	// Chunking configuration
 	ChunkingConfig ChunkingConfig `yaml:"chunking_config"         json:"chunking_config"`
 	// Image processing configuration
@@ -801,8 +802,19 @@ func (kb *KnowledgeBase) IsKeywordEnabled() bool {
 	return kb != nil && kb.IndexingStrategy.KeywordEnabled
 }
 
-// IsGraphEnabled checks if knowledge graph extraction is enabled.
-// Requires both the IndexingStrategy flag and a valid ExtractConfig.
+// SetGraphEnabled updates the index and extraction flags together.
+func (kb *KnowledgeBase) SetGraphEnabled(enabled bool) {
+	kb.IndexingStrategy.GraphEnabled = enabled
+	if kb.ExtractConfig != nil {
+		extract := *kb.ExtractConfig
+		extract.Enabled = enabled
+		kb.ExtractConfig = &extract
+	} else if enabled {
+		kb.ExtractConfig = &ExtractConfig{Enabled: true}
+	}
+}
+
+// IsGraphEnabled checks whether both graph indexing and extraction are enabled.
 func (kb *KnowledgeBase) IsGraphEnabled() bool {
 	return kb != nil && kb.IndexingStrategy.GraphEnabled &&
 		kb.ExtractConfig != nil && kb.ExtractConfig.Enabled
