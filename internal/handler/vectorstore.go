@@ -156,20 +156,29 @@ func (h *VectorStoreHandler) ListStores(c *gin.Context) {
 	// DB stores → VectorStoreResponse (masked)
 	maskedDBStores := make([]types.VectorStoreResponse, len(dbStores))
 	for i, s := range dbStores {
-		maskedDBStores[i] = types.NewVectorStoreResponse(s, "user", false)
+		maskedDBStores[i] = vectorStoreForCaller(ctx, s, "user", false)
 	}
 
 	// env stores → VectorStore → VectorStoreResponse (masked)
 	envStores := types.BuildEnvVectorStores(os.Getenv("RETRIEVE_DRIVER"), os.Getenv)
 	maskedEnvStores := make([]types.VectorStoreResponse, len(envStores))
 	for i := range envStores {
-		maskedEnvStores[i] = types.NewVectorStoreResponse(&envStores[i], "env", true)
+		maskedEnvStores[i] = vectorStoreForCaller(ctx, &envStores[i], "env", true)
 	}
 
 	// Merge: env stores first, then DB stores
 	allStores := append(maskedEnvStores, maskedDBStores...)
 
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": allStores})
+}
+
+func vectorStoreForCaller(ctx context.Context, store *types.VectorStore, source string, readOnly bool) types.VectorStoreResponse {
+	out := types.NewVectorStoreResponse(store, source, readOnly)
+	if !types.IsSystemAdminFromContext(ctx) {
+		out.ConnectionConfig = types.ConnectionConfig{}
+		out.IndexConfig = types.IndexConfig{}
+	}
+	return out
 }
 
 // GetStore godoc
@@ -204,7 +213,7 @@ func (h *VectorStoreHandler) GetStore(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
-			"data":    types.NewVectorStoreResponse(envStore, "env", true),
+			"data":    vectorStoreForCaller(ctx, envStore, "env", true),
 		})
 		return
 	}
@@ -218,7 +227,7 @@ func (h *VectorStoreHandler) GetStore(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    types.NewVectorStoreResponse(store, "user", false),
+		"data":    vectorStoreForCaller(ctx, store, "user", false),
 	})
 }
 

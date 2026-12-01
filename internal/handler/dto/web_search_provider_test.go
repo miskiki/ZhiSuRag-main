@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestWebSearchProviderResponse_OmitsSecrets(t *testing.T) {
 			BaseURL:  "https://example.com",
 		},
 	}
-	body, err := json.Marshal(NewWebSearchProviderResponse(adminContext(), e))
+	body, err := json.Marshal(NewWebSearchProviderResponse(context.WithValue(adminContext(), types.SystemAdminContextKey, true), e))
 	assert.NoError(t, err)
 	s := string(body)
 	assert.NotContains(t, s, "bing-secret-do-not-leak")

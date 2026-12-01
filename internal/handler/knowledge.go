@@ -230,8 +230,32 @@ func (h *KnowledgeHandler) resolveKnowledgeAndValidateKBAccess(c *gin.Context, k
 	return nil, ctx, errors.NewForbiddenError("Permission denied to access this knowledge")
 }
 
-// handleDuplicateKnowledgeError handles cases where duplicate knowledge is detected
-// Returns true if the error was a duplicate error and was handled, false otherwise
+func knowledgeForCaller(ctx context.Context, knowledge *types.Knowledge) *types.Knowledge {
+	if knowledge == nil || types.IsSystemAdminFromContext(ctx) {
+		return knowledge
+	}
+	view := *knowledge
+	view.EmbeddingModelID = ""
+	if len(view.Metadata) > 0 {
+		if err := view.SetProcessOverrides(nil); err != nil {
+			view.Metadata = nil
+		}
+	}
+	return &view
+}
+
+func knowledgeListForCaller(ctx context.Context, knowledges []*types.Knowledge) []*types.Knowledge {
+	if types.IsSystemAdminFromContext(ctx) {
+		return knowledges
+	}
+	out := make([]*types.Knowledge, 0, len(knowledges))
+	for _, item := range knowledges {
+		out = append(out, knowledgeForCaller(ctx, item))
+	}
+	return out
+}
+
+// handleDuplicateKnowledgeError returns true if it has written a duplicate response.
 func (h *KnowledgeHandler) handleDuplicateKnowledgeError(c *gin.Context,
 	err error, knowledge *types.Knowledge, duplicateType string,
 ) bool {
@@ -241,7 +265,7 @@ func (h *KnowledgeHandler) handleDuplicateKnowledgeError(c *gin.Context,
 		c.JSON(http.StatusConflict, gin.H{
 			"success": false,
 			"message": dupErr.Error(),
-			"data":    knowledge, // knowledge contains the existing document
+			"data":    knowledgeForCaller(c.Request.Context(), knowledge), // knowledge contains the existing document
 			"code":    fmt.Sprintf("duplicate_%s", duplicateType),
 		})
 		return true
@@ -438,7 +462,7 @@ func (h *KnowledgeHandler) CreateKnowledgeFromFile(c *gin.Context) {
 	)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -536,7 +560,7 @@ func (h *KnowledgeHandler) CreateKnowledgeFromURL(c *gin.Context) {
 	)
 	c.JSON(http.StatusCreated, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -610,7 +634,7 @@ func (h *KnowledgeHandler) CreateManualKnowledge(c *gin.Context) {
 		secutils.SanitizeForLog(knowledge.ID))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -657,7 +681,7 @@ func (h *KnowledgeHandler) GetKnowledge(c *gin.Context) {
 		secutils.SanitizeForLog(knowledge.ID), secutils.SanitizeForLog(knowledge.Title))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -724,6 +748,14 @@ func (h *KnowledgeHandler) GetKnowledgeSpans(c *gin.Context) {
 				logger.Warnf(ctx, "spans ListByAttempt failed kid=%s attempt=%d: %v",
 					knowledge.ID, currentAttempt, err)
 				rows = nil
+			}
+		}
+	}
+	if !types.IsSystemAdminFromContext(ctx) {
+		for _, row := range rows {
+			for _, fields := range []types.JSONMap{row.Input, row.Output, row.Metadata} {
+				delete(fields, "model_id")
+				delete(fields, "process_overrides")
 			}
 		}
 	}
@@ -1040,9 +1072,13 @@ func (h *KnowledgeHandler) ListKnowledge(c *gin.Context) {
 		secutils.SanitizeForLog(kbID),
 		result.Total,
 	)
+	data := result.Data
+	if entries, ok := data.([]*types.Knowledge); ok {
+		data = knowledgeListForCaller(ctx, entries)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success":   true,
-		"data":      result.Data,
+		"data":      data,
 		"total":     result.Total,
 		"page":      result.Page,
 		"page_size": result.PageSize,
@@ -1828,7 +1864,7 @@ func (h *KnowledgeHandler) GetKnowledgeBatch(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledges,
+		"data":    knowledgeListForCaller(c.Request.Context(), knowledges),
 	})
 }
 
@@ -1934,7 +1970,7 @@ func (h *KnowledgeHandler) RegenerateKnowledgeSummary(c *gin.Context) {
 		c.Error(errors.NewBadRequestError(err.Error()))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": knowledge})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": knowledgeForCaller(c.Request.Context(), knowledge)})
 }
 
 // UpdateManualKnowledge godoc
@@ -1993,7 +2029,7 @@ func (h *KnowledgeHandler) UpdateManualKnowledge(c *gin.Context) {
 	logger.Infof(ctx, "Manual knowledge updated successfully, knowledge ID: %s", id)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -2062,7 +2098,7 @@ func (h *KnowledgeHandler) ReparseKnowledge(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Knowledge reparse task submitted",
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -2115,7 +2151,7 @@ func (h *KnowledgeHandler) CancelKnowledgeParse(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Knowledge parse cancelled",
-		"data":    knowledge,
+		"data":    knowledgeForCaller(c.Request.Context(), knowledge),
 	})
 }
 
@@ -2407,7 +2443,7 @@ func (h *KnowledgeHandler) SearchKnowledge(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success":  true,
-			"data":     knowledges,
+			"data":     knowledgeListForCaller(c.Request.Context(), knowledges),
 			"has_more": hasMore,
 			"total":    total,
 		})
@@ -2432,7 +2468,7 @@ func (h *KnowledgeHandler) SearchKnowledge(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success":  true,
-			"data":     knowledges,
+			"data":     knowledgeListForCaller(c.Request.Context(), knowledges),
 			"has_more": hasMore,
 			"total":    total,
 		})
@@ -2449,7 +2485,7 @@ func (h *KnowledgeHandler) SearchKnowledge(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":  true,
-		"data":     knowledges,
+		"data":     knowledgeListForCaller(c.Request.Context(), knowledges),
 		"has_more": hasMore,
 		"total":    total,
 	})

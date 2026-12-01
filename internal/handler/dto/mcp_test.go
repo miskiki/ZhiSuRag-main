@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func TestMCPServiceResponse_OmitsSecrets(t *testing.T) {
 			CustomHeaders: map[string]string{"X-Trace": "abc"},
 		},
 	}
-	body, err := json.Marshal(NewMCPServiceResponse(adminContext(), svc))
+	body, err := json.Marshal(NewMCPServiceResponse(context.WithValue(adminContext(), types.SystemAdminContextKey, true), svc))
 	assert.NoError(t, err)
 	s := string(body)
 	assert.NotContains(t, s, "sk-real-api-key-do-not-leak",
@@ -63,7 +64,7 @@ func TestMCPServiceResponse_BuiltinStripsTenantConfig(t *testing.T) {
 			APIKey: "should-not-leak-via-builtin",
 		},
 	}
-	resp := NewMCPServiceResponse(adminContext(), svc)
+	resp := NewMCPServiceResponse(context.WithValue(adminContext(), types.SystemAdminContextKey, true), svc)
 	assert.Nil(t, resp.URL, "builtin must not leak per-tenant URL")
 	assert.Nil(t, resp.Headers, "builtin must not leak per-tenant headers")
 	assert.Nil(t, resp.AuthConfig, "builtin must not leak auth config")

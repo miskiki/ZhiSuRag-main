@@ -311,7 +311,8 @@ func TestBuildKBResponse_StripsVectorStoreIDForSharedKB(t *testing.T) {
 		SummaryModelID:   "s",
 		VectorStoreID:    &storeID,
 	}
-	got := buildKBResponse(kb, types.SharedStoreDisplay(), nil)
+	ctx := context.WithValue(context.Background(), types.SystemAdminContextKey, true)
+	got := buildKBResponse(ctx, kb, types.SharedStoreDisplay(), nil)
 	m, ok := got.(map[string]interface{})
 	if !ok {
 		t.Fatalf("expected map result, got %T", got)
@@ -351,7 +352,8 @@ func TestBuildKBResponse_KeepsVectorStoreIDForOwnerKB(t *testing.T) {
 		EngineType: "elasticsearch",
 		Status:     "available",
 	}
-	got := buildKBResponse(kb, view, nil)
+	ctx := context.WithValue(context.Background(), types.SystemAdminContextKey, true)
+	got := buildKBResponse(ctx, kb, view, nil)
 	m, ok := got.(map[string]interface{})
 	if !ok {
 		t.Fatalf("expected map result, got %T", got)
@@ -361,5 +363,59 @@ func TestBuildKBResponse_KeepsVectorStoreIDForOwnerKB(t *testing.T) {
 	}
 	if m["vector_store_name"] != "prod-es" {
 		t.Fatalf("owner KB must surface store name, got %v", m["vector_store_name"])
+	}
+}
+
+func TestBuildKBResponse_OrdinaryRolesGetReadinessWithoutTechnicalSettings(t *testing.T) {
+	storageID := "private-storage"
+	vectorID := "private-vector"
+	kb := &types.KnowledgeBase{
+		ID: "kb-1", Name: "Documents", Type: types.KnowledgeBaseTypeDocument,
+		SummaryModelID: "private-chat", EmbeddingModelID: "private-embedding",
+		StorageBackendID: &storageID, VectorStoreID: &vectorID,
+		ChunkingConfig:   types.ChunkingConfig{ChunkSize: 720},
+		VLMConfig:        types.VLMConfig{Enabled: true, ModelID: "private-vision"},
+		ASRConfig:        types.ASRConfig{Enabled: true},
+		ExtractConfig:    &types.ExtractConfig{CustomInstructions: "private graph instructions"},
+		IndexingStrategy: types.DefaultIndexingStrategy(),
+	}
+	kb.SetGraphEnabled(true)
+	ctx := context.WithValue(context.Background(), types.TenantRoleContextKey, types.TenantRoleOwner)
+	got := buildKBResponse(ctx, kb, types.StoreDisplay{Name: "private store", Source: types.StoreSourceUser},
+		map[string]interface{}{"my_permission": "editor"}).(map[string]interface{})
+	for _, field := range []string{
+		"summary_model_id", "embedding_model_id", "chunking_config", "storage_backend_id", "vector_store_id", "vector_store_name",
+	} {
+		if _, exists := got[field]; exists {
+			t.Errorf("unexpected technical setting %s in response", field)
+		}
+	}
+	if ready := got["readiness"].(gin.H); !ready["models"].(bool) || !ready["storage"].(bool) ||
+		!ready["images"].(bool) || ready["audio"].(bool) {
+		t.Fatalf("unexpected readiness: %+v", ready)
+	}
+	if graph := got["extract_config"].(gin.H); len(graph) != 1 || graph["enabled"] != true {
+		t.Fatalf("expected graph status only, got %+v", graph)
+	}
+	if got["my_permission"] != "editor" || got["name"] != "Documents" {
+		t.Fatalf("lost business response fields: %+v", got)
+	}
+}
+
+func TestKnowledgeForCallerPreservesBusinessMetadata(t *testing.T) {
+	doc := &types.Knowledge{
+		EmbeddingModelID: "private-embedding",
+		Metadata:         types.JSON(`{"content":"manual document","process_overrides":{"chunking_config":{"chunk_size":720}}}`),
+	}
+	public := knowledgeForCaller(context.Background(), doc)
+	publicJSON := string(public.Metadata)
+	if public.EmbeddingModelID != "" || strings.Contains(publicJSON, "process_overrides") ||
+		!strings.Contains(publicJSON, "manual document") {
+		t.Fatalf("unexpected ordinary document projection: %s", publicJSON)
+	}
+	ctx := context.WithValue(context.Background(), types.SystemAdminContextKey, true)
+	admin := knowledgeForCaller(ctx, doc)
+	if admin.EmbeddingModelID != "private-embedding" || !strings.Contains(string(admin.Metadata), "process_overrides") {
+		t.Fatal("the admin response should retain persisted processing settings")
 	}
 }

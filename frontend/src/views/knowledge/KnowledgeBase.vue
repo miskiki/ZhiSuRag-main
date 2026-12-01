@@ -41,6 +41,8 @@ import {
   moveKnowledgeToFolder,
   renameKnowledgeFolder,
   downKnowledgeDetails,
+  isKbModelReady,
+  getKBFileTypes,
   type KnowledgeFolderTree,
 } from "@/api/knowledge-base/index";
 import { knowledgeSpansPayloadHasTrace } from '@/utils/knowledgeTrace';
@@ -176,6 +178,7 @@ onUnmounted(() => {
 })
 const missingStorageEngine = computed(() => {
   if (!kbInfo.value || isFAQ.value) return false
+  if (kbInfo.value.readiness) return !kbInfo.value.readiness.storage
   // storage_backend_id is authoritative; storage_provider_config.provider is a
   // compatibility projection for older clients. Either being present means the
   // KB has a bound storage instance and uploads should not be blocked.
@@ -184,8 +187,15 @@ const missingStorageEngine = computed(() => {
   return !spc || !spc.provider
 })
 const parserEngines = computed<ParserEngineInfo[]>(() => editorResources.parserEngines);
+const managedFileTypes = ref<{ kbId: string; availability: Record<string, boolean> }>()
+const fileTypeAvailability = computed(() =>
+  managedFileTypes.value?.kbId === kbId.value ? managedFileTypes.value?.availability : undefined
+)
 
 const supportedFileTypes = computed<Set<string>>(() => {
+  if (fileTypeAvailability.value) {
+    return new Set(Object.entries(fileTypeAvailability.value).filter(([, supported]) => supported).map(([ext]) => ext))
+  }
   const engines = parserEngines.value
   if (!engines.length) return new Set<string>()
 
@@ -222,6 +232,9 @@ const acceptFileTypes = computed(() =>
 )
 
 const unsupportedFileTypes = computed<string[]>(() => {
+  if (fileTypeAvailability.value) {
+    return Object.entries(fileTypeAvailability.value).filter(([, supported]) => !supported).map(([ext]) => ext).sort()
+  }
   const engines = parserEngines.value
   if (!engines.length) return []
 
@@ -235,7 +248,7 @@ const unsupportedFileTypes = computed<string[]>(() => {
 })
 
 const goToParserSettings = () => {
-  if (kbId.value) {
+  if (kbId.value && authStore.isSystemAdmin) {
     uiStore.openKBSettings(kbId.value, 'parser')
   }
 }
@@ -1050,6 +1063,13 @@ const loadKnowledgeBaseInfo = async (targetKbId: string, force = false) => {
     if (!isCurrentKb(targetKbId)) return;
 
     kbInfo.value = data;
+    if (data?.readiness && !isFAQ.value) {
+      void getKBFileTypes(targetKbId).then(({ data: availability }) => {
+        if (isCurrentKb(targetKbId)) managedFileTypes.value = { kbId: targetKbId, availability }
+      }).catch(() => {
+        if (isCurrentKb(targetKbId)) managedFileTypes.value = undefined
+      })
+    }
     selectedTagIds.value = [];
     tagFilterCleared.value = false;
     uiStore.clearSelectedTagIds();
@@ -1609,14 +1629,7 @@ const ensureDocumentKbReady = () => {
     MessagePlugin.warning(t('knowledgeEditor.messages.missingId'));
     return false;
   }
-  if (!kbInfo.value || !kbInfo.value.summary_model_id) {
-    MessagePlugin.warning(t('knowledgeBase.notInitialized'));
-    return false;
-  }
-  // Embedding model only required when RAG indexing is enabled
-  const strategy = (kbInfo.value as any).indexing_strategy
-  const needsEmbedding = !strategy || strategy.vector_enabled || strategy.keyword_enabled
-  if (needsEmbedding && !kbInfo.value.embedding_model_id) {
+  if (!kbInfo.value || !isKbModelReady(kbInfo.value)) {
     MessagePlugin.warning(t('knowledgeBase.notInitialized'));
     return false;
   }
@@ -2374,12 +2387,12 @@ async function createNewSession(value: string): Promise<void> {
               <span>{{ $t('knowledgeBase.unsupportedTypesHint', {
                 types: unsupportedFileTypes.map(t => '.' + t).join('、')
               }) }}</span>
-              <span class="parser-hint-link">{{ $t('knowledgeBase.goToParserSettings') }} →</span>
+              <span v-if="authStore.isSystemAdmin" class="parser-hint-link">{{ $t('knowledgeBase.goToParserSettings') }} →</span>
             </p>
             <p v-if="missingStorageEngine" class="storage-engine-warning" @click="handleOpenKBSettings">
               <t-icon name="info-circle" class="warning-icon" />
               <span>{{ $t('knowledgeBase.missingStorageEngine') }}</span>
-              <span class="warning-link">{{ $t('knowledgeBase.goToStorageSettings') }} →</span>
+              <span v-if="authStore.isSystemAdmin" class="warning-link">{{ $t('knowledgeBase.goToStorageSettings') }} →</span>
             </p>
           </div>
           <div class="kb-detail-actions">

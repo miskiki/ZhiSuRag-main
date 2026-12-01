@@ -122,7 +122,7 @@
               </div>
             </aside>
 
-            <aside v-if="mode !== 'manual'" class="settings-sidebar">
+            <aside v-if="canConfigure && mode !== 'manual'" class="settings-sidebar">
               <div class="settings-sidebar-header">
                 <h2 class="settings-sidebar-title">{{ t('uploadConfirm.parseConfig') }}</h2>
               </div>
@@ -158,7 +158,7 @@
 
             <div class="config-panel">
               <div class="content-wrapper upload-confirm-content">
-                  <div v-show="activeSection === 'tags'" class="section">
+                  <div v-if="mode !== 'reparse'" v-show="activeSection === 'tags'" class="section">
                     <div class="section-content">
                       <div class="section-header">
                         <h2 class="section-title">{{ t('uploadConfirm.tabTags') }}</h2>
@@ -191,7 +191,7 @@
                     </div>
                   </div>
 
-                  <template v-if="mode !== 'manual'">
+                  <template v-if="canConfigure && mode !== 'manual'">
                   <div v-show="activeSection === 'parser'" class="section">
                     <KBParserSettings
                       :relevant-extensions="batchFileExts"
@@ -536,6 +536,7 @@
                 </div>
 
               <footer class="modal-footer">
+                <span v-if="managedInputIssue" role="status">{{ managedInputIssue }}</span>
                 <t-button theme="default" variant="outline" @click="handleCancel">
                   {{ t('uploadConfirm.cancel') }}
                 </t-button>
@@ -559,6 +560,7 @@ import ModelSelector from '@/components/ModelSelector.vue'
 import KBParserSettings from '../settings/KBParserSettings.vue'
 import GraphSettings from '../settings/GraphSettings.vue'
 import { useChatResourcesStore } from '@/stores/chatResources'
+import { useAuthStore } from '@/stores/auth'
 import { useEditorResourcesStore } from '@/stores/editorResources'
 import { useUIStore } from '@/stores/ui'
 import { formatFileSize, getFileIcon } from '@/utils/files'
@@ -653,6 +655,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const chatResources = useChatResourcesStore()
+const authStore = useAuthStore()
+const canConfigure = computed(() => authStore.isSystemAdmin)
 const editorResources = useEditorResourcesStore()
 const uiStore = useUIStore()
 
@@ -1024,9 +1028,22 @@ function getSectionNavStatus(
   }
 }
 
+const managedInputIssue = computed(() => {
+  if (canConfigure.value || props.mode !== 'file') return ''
+  const kb = props.kbInfo
+  if (hasImages.value && !(kb?.readiness?.images ?? (kb?.vlm_config?.enabled && kb?.vlm_config?.model_id))) {
+    return t('uploadConfirm.vlmModelRequired')
+  }
+  if (hasAudio.value && !(kb?.readiness?.audio ?? (kb?.asr_config?.enabled && kb?.asr_config?.model_id))) {
+    return t('uploadConfirm.asrModelRequired')
+  }
+  return ''
+})
+
 const canConfirm = computed(() => {
   if (props.mode === 'file' && batchItemCount.value === 0) return false
   if (props.mode === 'manual') return Boolean(props.manualPreview?.content?.trim())
+  if (!canConfigure.value) return !managedInputIssue.value
   if (hasImages.value) {
     if (!uiState.value.multimodalConfig.enabled || !uiState.value.multimodalConfig.vllmModelId) {
       return false
@@ -1044,6 +1061,7 @@ const canConfirm = computed(() => {
 })
 
 function getDefaultSection(): ConfigSectionKey {
+  if (!canConfigure.value) return 'tags'
   if (props.mode === 'manual') return 'tags'
   if (props.mode === 'reparse') return 'parser'
   if (issueSectionKeys.value.has('multimodal')) return 'multimodal'
@@ -1298,13 +1316,15 @@ watch(
     localTargetFolder.value = props.mode === 'file' ? (props.targetFolder || '') : ''
     pendingFolderPaths.value = []
     destinationPickerVisible.value = false
-    initFromKbInfo(props.kbInfo)
-    if (props.mode === 'reparse') {
-      applyOverridesToState(props.reparsePreview?.processOverrides)
+    if (canConfigure.value) {
+      initFromKbInfo(props.kbInfo)
+      if (props.mode === 'reparse') {
+        applyOverridesToState(props.reparsePreview?.processOverrides)
+      }
     }
     activeSection.value = getDefaultSection()
     chunkingMoreOpen.value = false
-    if (props.mode !== 'manual') {
+    if (canConfigure.value && props.mode !== 'manual') {
       loadModels()
       loadSystemInfo()
     }
@@ -1422,9 +1442,9 @@ const handleConfirm = () => {
     MessagePlugin.warning(t('uploadConfirm.noItems'))
     return
   }
-  if (props.mode !== 'manual' && !validateBeforeConfirm()) return
+  if (managedInputIssue.value || (canConfigure.value && props.mode !== 'manual' && !validateBeforeConfirm())) return
 
-  const processConfig = props.mode === 'manual' ? {} : buildProcessOverrides()
+  const processConfig = canConfigure.value && props.mode !== 'manual' ? buildProcessOverrides() : undefined
   if (props.mode === 'manual' && props.manualPreview) {
     emit('confirm', {
       processConfig,

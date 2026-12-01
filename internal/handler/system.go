@@ -23,6 +23,7 @@ import (
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/infrastructure/docparser"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/middleware"
 	modellimiter "github.com/Tencent/WeKnora/internal/models/limiter"
 	"github.com/Tencent/WeKnora/internal/runtime"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -408,6 +409,46 @@ func (h *SystemHandler) getDocReaderConnInfo() (addr, transport string) {
 // @Success      200  {object}  map[string]interface{}  "解析引擎列表"
 // @Router       /system/parser-engines [get]
 func (h *SystemHandler) ListParserEngines(c *gin.Context) {
+	engines, addr, transport, connected := h.parserEngineStatus(c)
+	result := gin.H{"code": 0, "msg": "success", "data": engines, "connected": connected}
+	if types.IsSystemAdminFromContext(c.Request.Context()) {
+		result["docreader_addr"] = addr
+		result["docreader_transport"] = transport
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func (h *SystemHandler) ListKBFileTypes(c *gin.Context) {
+	access, ok := middleware.KBAccessFromContext(c)
+	if !ok || access.KnowledgeBase == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "knowledge base not found"})
+		return
+	}
+	engines, _, _, _ := h.parserEngineStatus(c)
+	availableEngines := make(map[string]bool)
+	for _, engine := range engines {
+		availableEngines[engine.Name] = engine.Available
+	}
+	rules := make(map[string]string)
+	for _, rule := range access.KnowledgeBase.ChunkingConfig.ParserEngineRules {
+		for _, ext := range rule.FileTypes {
+			rules[ext] = rule.Engine
+		}
+	}
+	availability := make(map[string]bool)
+	for _, engine := range engines {
+		for _, ext := range engine.FileTypes {
+			if selected := rules[ext]; selected != "" {
+				availability[ext] = availableEngines[selected]
+			} else {
+				availability[ext] = availability[ext] || engine.Available
+			}
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": availability})
+}
+
+func (h *SystemHandler) parserEngineStatus(c *gin.Context) ([]types.ParserEngineInfo, string, string, bool) {
 	var overrides map[string]string
 	if v, exists := c.Get(types.TenantInfoContextKey.String()); exists {
 		if tenant, ok := v.(*types.Tenant); ok && tenant != nil {
@@ -427,7 +468,7 @@ func (h *SystemHandler) ListParserEngines(c *gin.Context) {
 	connected := reader != nil && reader.IsConnected()
 	remoteEngines := h.fetchRemoteEngines(c.Request.Context(), reader, overrides)
 	engines := docparser.ListAllEngines(connected, overrides, remoteEngines)
-	c.JSON(200, gin.H{"code": 0, "msg": "success", "data": engines, "docreader_addr": docreaderAddr, "docreader_transport": docreaderTransport, "connected": connected})
+	return engines, docreaderAddr, docreaderTransport, connected
 }
 
 // ReconnectDocReader reconnects the document converter to a new (or same) DocReader address.

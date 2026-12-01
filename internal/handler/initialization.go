@@ -237,6 +237,9 @@ type InitializationRequest struct {
 // @Router       /initialization/config/{kbId} [put]
 func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 	ctx := c.Request.Context()
+	if !allowLegacyKBConfiguration(c) {
+		return
+	}
 	kbIdStr := utils.SanitizeForLog(c.Param("kbId"))
 
 	var req KBModelConfigRequest
@@ -495,6 +498,9 @@ func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 // @Security     ApiKeyAuth
 // @Router       /initialization/initialize/{kbId} [post]
 func (h *InitializationHandler) InitializeByKB(c *gin.Context) {
+	if !allowLegacyKBConfiguration(c) {
+		return
+	}
 	ctx := c.Request.Context()
 	kbIdStr := utils.SanitizeForLog(c.Param("kbId"))
 
@@ -1362,6 +1368,9 @@ func (h *InitializationHandler) updateTaskStatus(
 // @Router       /initialization/config/{kbId} [get]
 func (h *InitializationHandler) GetCurrentConfigByKB(c *gin.Context) {
 	ctx := c.Request.Context()
+	if !allowLegacyKBConfiguration(c) {
+		return
+	}
 	kbIdStr := utils.SanitizeForLog(c.Param("kbId"))
 
 	logger.Info(ctx, "Getting configuration for knowledge base")
@@ -1424,6 +1433,18 @@ func (h *InitializationHandler) GetCurrentConfigByKB(c *gin.Context) {
 		"success": true,
 		"data":    config,
 	})
+}
+
+// The route already checks the capability and knowledge-base scope of API
+// keys. Human callers may manage technical settings only as system admins.
+func allowLegacyKBConfiguration(c *gin.Context) bool {
+	ctx := c.Request.Context()
+	_, apiKey := types.TenantAPIKeyScopeFromContext(ctx)
+	if apiKey || types.IsSystemAdminFromContext(ctx) {
+		return true
+	}
+	c.Error(errors.NewForbiddenError("knowledge base configuration requires system administrator"))
+	return false
 }
 
 // buildConfigResponse 构建配置响应数据

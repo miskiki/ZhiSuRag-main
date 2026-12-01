@@ -64,8 +64,8 @@ func NewKnowledgeBaseHandler(
 
 // buildKBResponse turns a knowledge base into a JSON-ready response shape,
 // merging the bound vector store's display metadata and any caller-supplied
-// extras (e.g., my_permission for shared KBs). Returns the kb pointer
-// unchanged on serialization failure so the request still succeeds.
+// extras (e.g., my_permission for shared KBs). The business response is an
+// allowlist so newly added technical fields remain private by default.
 //
 // The map-merge approach (rather than a wrapper struct embedding the kb)
 // is deliberate: KnowledgeBase has a custom MarshalJSON, and embedding
@@ -80,17 +80,43 @@ func NewKnowledgeBaseHandler(
 // already empty in the SharedStoreDisplay payload; suppressing the UUID
 // completes the cross-tenant metadata hiding.
 func buildKBResponse(
+	ctx context.Context,
 	kb *types.KnowledgeBase,
 	storeView types.StoreDisplay,
 	extras map[string]interface{},
 ) interface{} {
 	b, err := json.Marshal(kb)
-	if err != nil {
-		return kb
-	}
 	var m map[string]interface{}
-	if err := json.Unmarshal(b, &m); err != nil || m == nil {
-		return kb
+	if err != nil || json.Unmarshal(b, &m) != nil || m == nil {
+		return nil
+	}
+	if !types.IsSystemAdminFromContext(ctx) {
+		public := make(map[string]interface{})
+		for _, key := range []string{
+			"id", "name", "type", "is_temporary", "description", "tenant_id", "creator_id",
+			"creator_name", "is_pinned", "pinned_at", "created_at", "updated_at", "deleted_at",
+			"knowledge_count", "chunk_count", "is_processing", "processing_count", "share_count",
+			"indexing_strategy", "capabilities",
+		} {
+			if value, ok := m[key]; ok {
+				public[key] = value
+			}
+		}
+		public["readiness"] = gin.H{
+			"models": kb.SummaryModelID != "" && (!kb.NeedsEmbeddingModel() || kb.EmbeddingModelID != ""),
+			"storage": (kb.StorageBackendID != nil && *kb.StorageBackendID != "") ||
+				(kb.StorageProviderConfig != nil && kb.StorageProviderConfig.Provider != ""),
+			"images": kb.VLMConfig.Enabled && kb.VLMConfig.ModelID != "",
+			"audio":  kb.ASRConfig.Enabled && kb.ASRConfig.ModelID != "",
+		}
+		public["extract_config"] = gin.H{"enabled": kb.ExtractConfig != nil && kb.ExtractConfig.Enabled}
+		public["vlm_config"] = gin.H{"enabled": kb.VLMConfig.Enabled}
+		public["asr_config"] = gin.H{"enabled": kb.ASRConfig.Enabled}
+		public["question_generation_config"] = gin.H{"enabled": kb.QuestionGenerationConfig != nil && kb.QuestionGenerationConfig.Enabled}
+		for k, v := range extras {
+			public[k] = v
+		}
+		return public
 	}
 	if storeView.Source == types.StoreSourceShared {
 		delete(m, "vector_store_id")
@@ -148,7 +174,7 @@ func (h *KnowledgeBaseHandler) buildKBListResponse(
 				view = v
 			}
 		}
-		out = append(out, buildKBResponse(kb, view, nil))
+		out = append(out, buildKBResponse(ctx, kb, view, nil))
 	}
 	return out
 }
@@ -170,9 +196,9 @@ func (h *KnowledgeBaseHandler) buildKBListResponse(
 // or duplicating the lookup logic — both larger than the security fix
 // warrants and easy to follow up on once needed.
 func sharedKBRow(
-	info *types.SharedKnowledgeBaseInfo, extras map[string]interface{},
+	ctx context.Context, info *types.SharedKnowledgeBaseInfo, extras map[string]interface{},
 ) map[string]interface{} {
-	kbView := buildKBResponse(info.KnowledgeBase, types.SharedStoreDisplay(), nil)
+	kbView := buildKBResponse(ctx, info.KnowledgeBase, types.SharedStoreDisplay(), nil)
 	row := map[string]interface{}{
 		"knowledge_base":   kbView,
 		"share_id":         info.ShareID,
@@ -430,7 +456,7 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 	callerTenantID := c.GetUint64(types.TenantIDContextKey.String())
 	c.JSON(http.StatusCreated, gin.H{
 		"success": true,
-		"data":    buildKBResponse(kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
+		"data":    buildKBResponse(ctx, kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
 	})
 }
 
@@ -565,6 +591,7 @@ func (h *KnowledgeBaseHandler) validateAndGetKnowledgeBase(c *gin.Context) (*typ
 // @Security     ApiKeyAuth
 // @Router       /knowledge-bases/{id} [get]
 func (h *KnowledgeBaseHandler) GetKnowledgeBase(c *gin.Context) {
+	ctx := c.Request.Context()
 	// Validate and get the knowledge base
 	kb, _, _, permission, err := h.validateAndGetKnowledgeBase(c)
 	if err != nil {
@@ -582,7 +609,7 @@ func (h *KnowledgeBaseHandler) GetKnowledgeBase(c *gin.Context) {
 		// Include my_permission in data so frontend can show role (e.g. "只读") instead of "--" for agent-visible KBs
 		extras = map[string]interface{}{"my_permission": permission}
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": buildKBResponse(kb, storeView, extras)})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": buildKBResponse(ctx, kb, storeView, extras)})
 }
 
 // ListKnowledgeBases godoc
@@ -853,7 +880,7 @@ func (h *KnowledgeBaseHandler) TogglePinKnowledgeBase(c *gin.Context) {
 	callerTenantID := c.GetUint64(types.TenantIDContextKey.String())
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    buildKBResponse(kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
+		"data":    buildKBResponse(ctx, kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
 	})
 }
 
@@ -965,7 +992,7 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 	callerTenantID := c.GetUint64(types.TenantIDContextKey.String())
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    buildKBResponse(kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
+		"data":    buildKBResponse(ctx, kb, h.resolveKBStoreView(ctx, kb, callerTenantID), nil),
 	})
 }
 
@@ -1287,7 +1314,7 @@ func (h *KnowledgeBaseHandler) DuplicateKnowledgeBase(c *gin.Context) {
 			SourceID:      sourceID,
 			TargetID:      targetKB.ID,
 			Message:       "Knowledge base duplicate created",
-			KnowledgeBase: buildKBResponse(targetKB, h.resolveKBStoreView(ctx, targetKB, callerTenantID), nil),
+			KnowledgeBase: buildKBResponse(ctx, targetKB, h.resolveKBStoreView(ctx, targetKB, callerTenantID), nil),
 		},
 	})
 }
@@ -1479,6 +1506,6 @@ func (h *KnowledgeBaseHandler) ListMoveTargets(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    targets,
+		"data":    h.buildKBListResponse(ctx, targets, tenantID.(uint64)),
 	})
 }

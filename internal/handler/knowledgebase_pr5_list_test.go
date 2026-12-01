@@ -86,6 +86,7 @@ func newListKBRouter(
 	r.Use(func(c *gin.Context) {
 		c.Set(types.TenantIDContextKey.String(), uint64(1))
 		c.Set(types.UserIDContextKey.String(), "u-test")
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), types.SystemAdminContextKey, true))
 		c.Next()
 	})
 	h := &KnowledgeBaseHandler{service: svc, vectorStoreService: vss}

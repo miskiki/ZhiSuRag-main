@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -33,12 +34,12 @@ func TestTenantResponse_OwnerOmitsLegacyTenantAPIKey(t *testing.T) {
 	assert.NotContains(t, s, `"api_key"`)
 	assert.NotContains(t, s, "legacy-search-secret-999")
 	assert.NotContains(t, s, "parser-secret-123")
-	assert.Contains(t, s, "web_search_config")
+	assert.NotContains(t, s, "web_search_config")
 }
 
-func TestTenantResponse_AdminGetsRedactedIntegrationConfigs(t *testing.T) {
+func TestTenantResponse_SystemAdminGetsRedactedIntegrationConfigs(t *testing.T) {
 	tenant := sampleSecretTenant()
-	resp := NewTenantResponse(adminContext(), tenant)
+	resp := NewTenantResponse(context.WithValue(viewerContext(), types.SystemAdminContextKey, true), tenant)
 	require.NotNil(t, resp.WebSearchConfig)
 	assert.Equal(t, types.RedactedSecretPlaceholder, resp.WebSearchConfig.ProxyURL)
 	assert.Empty(t, resp.WebSearchConfig.APIKey)

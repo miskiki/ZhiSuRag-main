@@ -65,7 +65,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
-import { listKnowledgeBases } from '@/api/knowledge-base'
+import { listKnowledgeBases, isKbModelReady, type KnowledgeBaseReadiness } from '@/api/knowledge-base'
 import { useI18n } from 'vue-i18n'
 import { getRootZoom, rectToCssPx, cssViewportSize } from '@/utils/zoom'
 
@@ -77,6 +77,7 @@ interface KnowledgeBase {
   chunk_count?: number
   embedding_model_id?: string
   summary_model_id?: string
+  readiness?: KnowledgeBaseReadiness
 }
 
 const { t } = useI18n()
@@ -104,11 +105,9 @@ const dropdownStyle = ref<Record<string, string>>({})
 const dropdownWidth = props.dropdownWidth ?? 300
 const offsetY = props.offsetY ?? 8
 
-// 过滤：只显示已初始化（有 embedding & summary）的
+// 过滤：只显示已初始化的知识库
 const filteredKnowledgeBases = computed(() => {
-  const valid = knowledgeBases.value.filter(
-    k => k.embedding_model_id && k.summary_model_id
-  )
+  const valid = knowledgeBases.value.filter(isKbModelReady)
   if (!searchQuery.value) return valid
   const q = searchQuery.value.toLowerCase()
   return valid.filter(k => k.name.toLowerCase().includes(q))

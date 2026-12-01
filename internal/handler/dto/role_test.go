@@ -7,10 +7,13 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
-func TestCanViewIntegrationSecretsAdminRole(t *testing.T) {
+func TestCanViewIntegrationSecretsRequiresSystemAdmin(t *testing.T) {
 	ctx := context.WithValue(context.Background(), types.TenantRoleContextKey, types.TenantRoleAdmin)
-	if !CanViewIntegrationSecrets(ctx) {
-		t.Fatal("admin should view integration secrets")
+	if CanViewIntegrationSecrets(ctx) {
+		t.Fatal("workspace administrator should not view integration secrets")
+	}
+	if !CanViewIntegrationSecrets(context.WithValue(viewerContext(), types.SystemAdminContextKey, true)) {
+		t.Fatal("system administrator should view integration settings across workspace roles")
 	}
 }
 

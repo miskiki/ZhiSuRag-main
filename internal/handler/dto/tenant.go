@@ -9,7 +9,7 @@ import (
 )
 
 // TenantResponse is the viewer-safe tenant profile shape. Secret-bearing
-// columns are omitted or redacted unless the caller has Admin+.
+// columns are omitted or redacted unless the caller is a system administrator.
 type TenantResponse struct {
 	ID                  uint64                     `json:"id"`
 	Name                string                     `json:"name"`
@@ -34,20 +34,13 @@ type TenantResponse struct {
 
 // NewTenantResponse converts a stored tenant into its HTTP response shape.
 func NewTenantResponse(ctx context.Context, tenant *types.Tenant) *TenantResponse {
-	response := NewTenantResponseWithRole(tenant, RoleFromContext(ctx))
-	if response != nil && types.IsSystemAdminFromContext(ctx) {
-		response.MemoryConfig = tenant.MemoryConfig
-	}
-	return response
+	return newTenantResponse(tenant, types.IsSystemAdminFromContext(ctx))
 }
 
-// NewTenantResponseWithRole converts a stored tenant using an explicit role
-// (for auth flows where tenant role is not yet in request context).
-func NewTenantResponseWithRole(tenant *types.Tenant, role types.TenantRole) *TenantResponse {
+func newTenantResponse(tenant *types.Tenant, systemAdmin bool) *TenantResponse {
 	if tenant == nil {
 		return nil
 	}
-	includeSecrets := role.HasPermission(types.TenantRoleAdmin)
 	resp := &TenantResponse{
 		ID:                tenant.ID,
 		Name:              tenant.Name,
@@ -57,18 +50,19 @@ func NewTenantResponseWithRole(tenant *types.Tenant, role types.TenantRole) *Ten
 		Business:          tenant.Business,
 		StorageQuota:      tenant.StorageQuota,
 		StorageUsed:       tenant.StorageUsed,
-		ContextConfig:     tenant.ContextConfig,
 		ChatHistoryConfig: tenant.ChatHistoryConfig,
-		RetrievalConfig:   tenant.RetrievalConfig,
 		CreatedAt:         tenant.CreatedAt,
 		UpdatedAt:         tenant.UpdatedAt,
 		DeletedAt:         tenant.DeletedAt,
 	}
-	if includeSecrets {
+	if systemAdmin {
+		resp.ContextConfig = tenant.ContextConfig
+		resp.RetrievalConfig = tenant.RetrievalConfig
 		resp.WebSearchConfig = types.WebSearchConfigForResponse(tenant.WebSearchConfig, true)
 		resp.ParserEngineConfig = types.ParserEngineConfigForResponse(tenant.ParserEngineConfig, true)
 		resp.Credentials = types.CredentialsConfigForResponse(tenant.Credentials, true)
 		resp.StorageEngineConfig = types.StorageEngineConfigForResponse(tenant.StorageEngineConfig, true)
+		resp.MemoryConfig = tenant.MemoryConfig
 	}
 	return resp
 }
@@ -88,7 +82,7 @@ func NewTenantResponses(ctx context.Context, tenants []*types.Tenant) []*TenantR
 func NewTenantResponsesCrossTenant(tenants []*types.Tenant) []*TenantResponse {
 	out := make([]*TenantResponse, 0, len(tenants))
 	for _, t := range tenants {
-		out = append(out, NewTenantResponseWithRole(t, types.TenantRoleViewer))
+		out = append(out, newTenantResponse(t, false))
 	}
 	return out
 }

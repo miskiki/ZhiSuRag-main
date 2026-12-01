@@ -5,6 +5,29 @@ import type { AuditLog, AuditOutcome, ListAuditLogResponse } from '@/api/tenant/
 
 export type KnowledgeBaseActivity = AuditLog;
 
+export interface KnowledgeBaseReadiness {
+  models: boolean
+  storage: boolean
+  images: boolean
+  audio: boolean
+}
+
+export function isKbModelReady(kb: {
+  readiness?: KnowledgeBaseReadiness
+  summary_model_id?: string
+  embedding_model_id?: string
+  indexing_strategy?: { vector_enabled?: boolean; keyword_enabled?: boolean }
+}): boolean {
+  if (kb.readiness) return kb.readiness.models
+  const strategy = kb.indexing_strategy
+  const needsEmbedding = !strategy || strategy.vector_enabled || strategy.keyword_enabled
+  return !!kb.summary_model_id && (!needsEmbedding || !!kb.embedding_model_id)
+}
+
+export function getKBFileTypes(id: string): Promise<{ data: Record<string, boolean> }> {
+  return get(`/api/v1/knowledge-bases/${encodeURIComponent(id)}/supported-file-types`)
+}
+
 export interface ListKnowledgeBaseActivityParams {
   after_id?: number;
   limit?: number;

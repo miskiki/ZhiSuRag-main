@@ -106,7 +106,7 @@ func TestGetTenantKVViewerForbiddenForSecretKeys(t *testing.T) {
 	tenant := secretTenantFixture()
 	engine := newTenantHandlerTestEngine(t, types.TenantRoleViewer, tenant)
 
-	for _, key := range []string{"web-search-config", "parser-engine-config", "storage-engine-config"} {
+	for _, key := range []string{"web-search-config", "parser-engine-config", "storage-engine-config", "retrieval-config"} {
 		t.Run(key, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, "/tenants/kv/"+key, nil)
@@ -116,12 +116,13 @@ func TestGetTenantKVViewerForbiddenForSecretKeys(t *testing.T) {
 	}
 }
 
-func TestGetTenantKVAdminReturnsRedactedSecrets(t *testing.T) {
+func TestGetTenantKVSystemAdminReturnsRedactedSecrets(t *testing.T) {
 	tenant := secretTenantFixture()
-	engine := newTenantHandlerTestEngine(t, types.TenantRoleAdmin, tenant)
+	engine := newTenantHandlerTestEngine(t, types.TenantRoleViewer, tenant)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/tenants/kv/parser-engine-config", nil)
+	req = req.WithContext(context.WithValue(req.Context(), types.SystemAdminContextKey, true))
 	engine.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
@@ -152,13 +153,13 @@ func secretTenantFixture() *types.Tenant {
 	}
 }
 
-func TestGetTenantKVViewerAllowedForNonSecretKey(t *testing.T) {
+func TestGetTenantKVViewerCanReadChatHistoryStatus(t *testing.T) {
 	tenant := secretTenantFixture()
-	tenant.RetrievalConfig = &types.RetrievalConfig{}
+	tenant.ChatHistoryConfig = &types.ChatHistoryConfig{}
 	engine := newTenantHandlerTestEngine(t, types.TenantRoleViewer, tenant)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/tenants/kv/retrieval-config", nil)
+	req := httptest.NewRequest(http.MethodGet, "/tenants/kv/chat-history-config", nil)
 	engine.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 }

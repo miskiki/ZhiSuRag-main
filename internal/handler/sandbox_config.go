@@ -213,7 +213,11 @@ func (h *SandboxConfigHandler) List(c *gin.Context) {
 	}
 	data := make([]sandboxConfigResponse, 0, len(configs))
 	for _, cfg := range configs {
-		data = append(data, toSandboxConfigResponse(cfg))
+		view := toSandboxConfigResponse(cfg)
+		if !types.IsSystemAdminFromContext(ctx) {
+			view.Config = nil
+		}
+		data = append(data, view)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success":                    true,
@@ -295,7 +299,11 @@ func (h *SandboxConfigHandler) Get(c *gin.Context) {
 		c.Error(apperrors.NewNotFoundError("sandbox config not found"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": toSandboxConfigResponse(cfg)})
+	view := toSandboxConfigResponse(cfg)
+	if !types.IsSystemAdminFromContext(c.Request.Context()) {
+		view.Config = nil
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": view})
 }
 
 // Update godoc

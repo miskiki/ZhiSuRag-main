@@ -60,7 +60,7 @@ func (h *StorageBackendHandler) List(c *gin.Context) {
 	}
 	result := make([]types.StorageBackend, 0, len(backends))
 	for _, backend := range backends {
-		result = append(result, types.NewStorageBackendResponse(backend))
+		result = append(result, storageBackendForCaller(c, backend))
 	}
 	tenant, _ := types.TenantInfoFromContext(c.Request.Context())
 	var defaultID *string
@@ -68,6 +68,14 @@ func (h *StorageBackendHandler) List(c *gin.Context) {
 		defaultID = tenant.DefaultStorageBackendID
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": result, "default_storage_backend_id": defaultID})
+}
+
+func storageBackendForCaller(c *gin.Context, backend *types.StorageBackend) types.StorageBackend {
+	out := types.NewStorageBackendResponse(backend)
+	if !types.IsSystemAdminFromContext(c.Request.Context()) {
+		out.Config = types.StorageBackendConfig{}
+	}
+	return out
 }
 
 // Get godoc
@@ -92,7 +100,7 @@ func (h *StorageBackendHandler) Get(c *gin.Context) {
 		c.Error(apperrors.NewNotFoundError("storage backend not found"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": types.NewStorageBackendResponse(backend)})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": storageBackendForCaller(c, backend)})
 }
 
 // Create godoc

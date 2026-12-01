@@ -30,15 +30,11 @@ func NewAuthLoginResponse(resp *types.LoginResponse) *AuthLoginResponse {
 	if resp == nil {
 		return nil
 	}
-	var role types.TenantRole
-	if resp.ActiveTenant != nil {
-		role = membershipRoleForTenant(resp.Memberships, resp.ActiveTenant.ID)
-	}
 	return &AuthLoginResponse{
 		Success:      resp.Success,
 		Message:      resp.Message,
 		User:         resp.User,
-		ActiveTenant: NewTenantResponseWithRole(resp.ActiveTenant, role),
+		ActiveTenant: newTenantResponse(resp.ActiveTenant, resp.User != nil && resp.User.IsSystemAdmin),
 		Memberships:  resp.Memberships,
 		Token:        resp.Token,
 		RefreshToken: resp.RefreshToken,
@@ -50,27 +46,14 @@ func NewAuthOIDCCallbackResponse(resp *types.OIDCCallbackResponse) *AuthOIDCCall
 	if resp == nil {
 		return nil
 	}
-	var role types.TenantRole
-	if resp.Tenant != nil {
-		role = membershipRoleForTenant(resp.Memberships, resp.Tenant.ID)
-	}
 	return &AuthOIDCCallbackResponse{
 		Success:      resp.Success,
 		Message:      resp.Message,
 		User:         resp.User,
-		Tenant:       NewTenantResponseWithRole(resp.Tenant, role),
+		Tenant:       newTenantResponse(resp.Tenant, resp.User != nil && resp.User.IsSystemAdmin),
 		Memberships:  resp.Memberships,
 		Token:        resp.Token,
 		RefreshToken: resp.RefreshToken,
 		IsNewUser:    resp.IsNewUser,
 	}
-}
-
-func membershipRoleForTenant(memberships []types.Membership, tenantID uint64) types.TenantRole {
-	for _, m := range memberships {
-		if m.TenantID == tenantID && m.Role.IsValid() {
-			return m.Role
-		}
-	}
-	return ""
 }
