@@ -100,6 +100,12 @@ type settingSpec struct {
 // the new value, no in-memory state bound at init time we cannot
 // re-derive)".
 var registry = map[string]settingSpec{
+	"knowledgebase.default_template": {
+		Type:        "string",
+		Default:     "",
+		Category:    "knowledgebase",
+		Description: "系统管理员共同维护的新建知识库平台默认参数。只影响之后创建的文档与问答知识库。",
+	},
 	// NOTE: file.max_size_mb is intentionally NOT registered. Although
 	// the Go upload handlers accept a runtime override via
 	// systemSettingSvc.GetInt, the actual upload limit is gated end-to-end
@@ -1285,6 +1291,13 @@ func encodeForType(declared string, rawValue any) (types.JSON, error) {
 //     400 body verbatim).
 func validateRegistryEntry(key string, rawValue any) error {
 	switch key {
+	case "knowledgebase.default_template":
+		raw, ok := rawValue.(string)
+		if !ok {
+			return fmt.Errorf("expected JSON string, got %T", rawValue)
+		}
+		_, err := types.ParseKnowledgeBaseDefaultTemplate(raw)
+		return err
 	case "asynq.core_concurrency", "asynq.postprocess_concurrency",
 		"asynq.enrichment_concurrency", "asynq.maintenance_concurrency",
 		"asynq.shared_concurrency", "asynq.wiki_concurrency":

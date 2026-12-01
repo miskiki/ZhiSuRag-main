@@ -5697,6 +5697,19 @@
     },
   },
 
+  knowledgeBaseDefaults: {
+    title: '知识库默认配置', description: '系统管理员共同维护文档与问答知识库的技术默认值，仅应用于新建知识库。',
+    resourceNote: '向量存储和存储引擎实例属于工作空间。新建知识库沿用当前工作空间的默认实例；此处只维护模型和处理参数。',
+    document: '文档知识库', faq: '问答知识库', models: '模型', summaryModel: '摘要与问答模型', embeddingModel: '向量模型',
+    useWorkspaceDefault: '使用工作空间默认模型', indexing: '索引策略', vectorIndex: '向量索引', keywordIndex: '关键词索引', wikiIndex: '知识百科索引', graphIndex: '知识图谱索引',
+    chunking: '解析与分块', chunkSize: '分块大小', chunkOverlap: '分块重叠', chunkStrategy: '分块策略', tokenLimit: 'Token 上限', parentChild: '启用父子分块', parserRules: '解析引擎规则（JSON 数组）', parserRulesInvalid: '解析引擎规则必须是有效的 JSON 数组',
+    multimodal: '多模态与音频', imageProcessingModel: '图像处理模型', enableMultimodal: '启用多模态图像理解', vlmModel: '视觉模型', descriptionLanguage: '图像描述语言', customInstructions: '自定义指令', enableAsr: '启用语音转写', asrModel: '语音识别模型', asrLanguage: '语音语言提示',
+    advanced: '高级处理', wikiModel: '知识百科生成模型', wikiMaxPages: '每次入库最多生成页面数', wikiInstructions: '知识百科内容指引', enableGraphExtraction: '启用知识图谱提取', graphPrompt: '图谱提取提示词', graphInstructions: '图谱提取补充指令',
+    questionGeneration: '启用问题生成', questionCount: '每个分块生成的问题数', questionInstructions: '问题生成指引', autoTag: '启用自动标签', autoTagModel: '自动标签模型', maxTags: '每篇文档最多标签数', tableInstructions: '表格内容解析指引',
+    faqIndexing: '问答索引方式', faqIndexMode: '索引内容', faqQuestionIndexMode: '相似问题索引方式', questionOnly: '仅问题', questionAndAnswer: '问题与答案', combined: '合并索引', separate: '分别索引',
+    loading: '正在加载配置…', loadFailed: '读取知识库默认配置失败', save: '保存默认配置', saving: '正在保存…', saved: '知识库默认配置已保存', saveFailed: '保存知识库默认配置失败',
+  },
+
   accountManagement: {
     cleanupPreview: {
       title: "查看清退范围",

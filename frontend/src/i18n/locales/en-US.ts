@@ -1806,6 +1806,19 @@
     },
   },
 
+  knowledgeBaseDefaults: {
+    title: 'Knowledge Base Defaults', description: 'System administrators jointly manage technical defaults for document and FAQ knowledge bases. Changes apply to newly created knowledge bases only.',
+    resourceNote: 'Vector store and storage backend instances belong to a workspace. New knowledge bases use the active workspace defaults; this page controls models and processing options.',
+    document: 'Document', faq: 'FAQ', models: 'Models', summaryModel: 'Summary and QA model', embeddingModel: 'Embedding model',
+    useWorkspaceDefault: 'Use workspace default model', indexing: 'Indexing strategy', vectorIndex: 'Vector index', keywordIndex: 'Keyword index', wikiIndex: 'Wiki index', graphIndex: 'Knowledge graph index',
+    chunking: 'Parsing and chunking', chunkSize: 'Chunk size', chunkOverlap: 'Chunk overlap', chunkStrategy: 'Chunking strategy', tokenLimit: 'Token limit', parentChild: 'Enable parent-child chunks', parserRules: 'Parser engine rules (JSON array)', parserRulesInvalid: 'Parser engine rules must be a valid JSON array',
+    multimodal: 'Multimodal and audio', imageProcessingModel: 'Image processing model', enableMultimodal: 'Enable multimodal image understanding', vlmModel: 'Vision model', descriptionLanguage: 'Image description language', customInstructions: 'Custom instructions', enableAsr: 'Enable speech transcription', asrModel: 'Speech recognition model', asrLanguage: 'Speech language hint',
+    advanced: 'Advanced processing', wikiModel: 'Wiki generation model', wikiMaxPages: 'Maximum pages generated per ingest', wikiInstructions: 'Wiki content guidance', enableGraphExtraction: 'Enable knowledge graph extraction', graphPrompt: 'Graph extraction prompt', graphInstructions: 'Additional graph instructions',
+    questionGeneration: 'Enable question generation', questionCount: 'Questions per chunk', questionInstructions: 'Question generation guidance', autoTag: 'Enable automatic tagging', autoTagModel: 'Automatic tagging model', maxTags: 'Maximum tags per document', tableInstructions: 'Table parsing guidance',
+    faqIndexing: 'FAQ indexing', faqIndexMode: 'Content to index', faqQuestionIndexMode: 'Similar question indexing', questionOnly: 'Questions only', questionAndAnswer: 'Questions and answers', combined: 'Combined', separate: 'Separate',
+    loading: 'Loading defaults…', loadFailed: 'Could not load knowledge base defaults', save: 'Save defaults', saving: 'Saving…', saved: 'Knowledge base defaults saved', saveFailed: 'Could not save knowledge base defaults',
+  },
+
   accountManagement: {
     cleanupPreview: {
       title: "Preview account cleanup",

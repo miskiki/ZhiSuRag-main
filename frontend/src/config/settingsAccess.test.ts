@@ -19,7 +19,7 @@ test('management shortcuts are stricter than read-only settings pages', () => {
 test('system administration settings stay explicitly system-admin-only', () => {
   assert.deepEqual(
     [...SYSTEM_ADMIN_SETTINGS_SECTIONS],
-    ['system-global', 'runtime-queues', 'platform-api-keys', 'system-audit-log', 'account-management'],
+    ['system-global', 'runtime-queues', 'platform-api-keys', 'system-audit-log', 'account-management', 'knowledgebase-defaults'],
   )
 })
 

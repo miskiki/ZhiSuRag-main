@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/types"
@@ -15,9 +16,19 @@ func (managedDefaultModels) ListModels(context.Context) ([]*types.Model, error) 
 	return []*types.Model{
 		{ID: "disabled", Type: types.ModelTypeKnowledgeQA, IsDefault: true},
 		{ID: "builtin-chat", Type: types.ModelTypeKnowledgeQA, IsDefault: true, IsBuiltin: true, Status: types.ModelStatusActive},
+		{ID: "builtin-embedding", Type: types.ModelTypeEmbedding, IsBuiltin: true, Status: types.ModelStatusActive},
 		{ID: "chat", Type: types.ModelTypeKnowledgeQA, IsDefault: true, Status: types.ModelStatusActive},
 		{ID: "embedding", Type: types.ModelTypeEmbedding, Status: types.ModelStatusActive},
 	}, nil
+}
+
+type managedDefaultsSettings struct {
+	interfaces.SystemSettingService
+	raw string
+}
+
+func (s managedDefaultsSettings) GetString(context.Context, string, string, string) string {
+	return s.raw
 }
 
 func TestManagedCreationIgnoresClientProcessingSettings(t *testing.T) {
@@ -41,8 +52,65 @@ func TestManagedCreationIgnoresClientProcessingSettings(t *testing.T) {
 	require.Nil(t, kb.VectorStoreID)
 	require.Nil(t, kb.StorageBackendID)
 	require.Zero(t, kb.ChunkingConfig.ChunkSize)
-	require.Equal(t, graph, kb.ExtractConfig)
-	require.True(t, kb.IndexingStrategy.GraphEnabled)
+	require.Nil(t, kb.ExtractConfig)
+	require.False(t, kb.IndexingStrategy.GraphEnabled)
+}
+
+func TestManagedCreationUsesPlatformDefaults(t *testing.T) {
+	t.Setenv("ZHISHU_KB_DEFAULT_TEMPLATES", `{"1":"workspace-template"}`)
+	ctx := context.WithValue(context.Background(), types.TenantIDContextKey, uint64(1))
+	repo := newFakeKBRepo()
+	legacyStore := "workspace-store"
+	repo.rows["workspace-template"] = &types.KnowledgeBase{
+		ID: "workspace-template", TenantID: 1, Type: types.KnowledgeBaseTypeDocument,
+		SummaryModelID: "workspace-chat", EmbeddingModelID: "workspace-embedding",
+		VectorStoreID: &legacyStore, StorageBackendID: &legacyStore,
+	}
+	settings := managedDefaultsSettings{raw: `{"document":{"summary_model_id":"builtin-chat","embedding_model_id":"builtin-embedding","chunking_config":{"chunk_size":1200,"chunk_overlap":50},"indexing_strategy":{"vector_enabled":true,"keyword_enabled":true,"wiki_enabled":true}},"faq":{"summary_model_id":"builtin-chat","embedding_model_id":"builtin-embedding","faq_config":{"index_mode":"question_only","question_index_mode":"separate"}}}`}
+	service := &knowledgeBaseService{repo: repo, modelService: managedDefaultModels{}, systemSettings: settings}
+	store := "workspace-resource"
+
+	document := &types.KnowledgeBase{
+		Name: "Document", Type: types.KnowledgeBaseTypeDocument,
+		SummaryModelID: "client-model", VectorStoreID: &store, StorageBackendID: &store,
+		ChunkingConfig: types.ChunkingConfig{ChunkSize: 77},
+		ExtractConfig:  &types.ExtractConfig{Enabled: true, Text: "client graph"},
+	}
+	require.NoError(t, service.ApplyManagedCreationDefaults(ctx, document))
+	require.Equal(t, "Document", document.Name)
+	require.Equal(t, "builtin-chat", document.SummaryModelID)
+	require.Equal(t, "builtin-embedding", document.EmbeddingModelID)
+	require.Equal(t, 1200, document.ChunkingConfig.ChunkSize)
+	require.True(t, document.IndexingStrategy.WikiEnabled)
+	require.Nil(t, document.ExtractConfig)
+	require.Nil(t, document.VectorStoreID)
+	require.Nil(t, document.StorageBackendID)
+
+	faq := &types.KnowledgeBase{Name: "FAQ", Type: types.KnowledgeBaseTypeFAQ}
+	require.NoError(t, service.ApplyManagedCreationDefaults(ctx, faq))
+	require.Equal(t, "builtin-chat", faq.SummaryModelID)
+	require.Equal(t, "builtin-embedding", faq.EmbeddingModelID)
+	require.Equal(t, types.FAQIndexModeQuestionOnly, faq.FAQConfig.IndexMode)
+	require.Equal(t, types.FAQQuestionIndexModeSeparate, faq.FAQConfig.QuestionIndexMode)
+}
+
+func TestManagedCreationRejectsUnavailablePlatformModel(t *testing.T) {
+	t.Setenv("ZHISHU_KB_DEFAULT_TEMPLATES", "")
+	ctx := context.WithValue(context.Background(), types.TenantIDContextKey, uint64(1))
+	for name, modelID := range map[string]string{
+		"missing in target workspace":   "workspace-only-model",
+		"available but workspace-owned": "chat",
+	} {
+		t.Run(name, func(t *testing.T) {
+			service := &knowledgeBaseService{
+				modelService:   managedDefaultModels{},
+				systemSettings: managedDefaultsSettings{raw: `{"document":{"summary_model_id":"` + modelID + `"}}`},
+			}
+			err := service.ApplyManagedCreationDefaults(ctx, &types.KnowledgeBase{Name: "Example"})
+			require.Error(t, err)
+			require.True(t, strings.Contains(err.Error(), "共享模型"), err.Error())
+		})
+	}
 }
 
 func TestManagedCreationInheritsTenantTemplate(t *testing.T) {

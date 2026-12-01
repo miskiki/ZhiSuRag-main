@@ -30,3 +30,21 @@ test('shows a post-create hint after the first successful save', () => {
   assert.match(source, /settings-footer-note/)
   assert.match(source, /knowledgeEditor\.postCreateHint\.followUpDesc/)
 })
+
+test('only system administrators can access technical knowledge-base settings', () => {
+  assert.match(source, /const canManageTechnicalSettings = computed\(\(\) => authStore\.isSystemAdmin\)/)
+  assert.doesNotMatch(source, /const canManageTechnicalSettings = computed\(\(\) => authStore\.hasRole\('admin'\)\)/)
+  assert.match(source, /\['basic', 'share', 'activity'\]/)
+  assert.doesNotMatch(source, /\['basic', 'graph', 'share', 'activity'\]/)
+})
+
+test('non-system administrators submit only basic metadata and type on create', () => {
+  const createBranch = source.match(
+    /if \(editorMode\.value === 'create'\) \{([\s\S]*?)^\s{4}\} else \{/m
+  )?.[1]
+  assert.ok(createBranch, 'expected to find the create branch')
+  assert.match(createBranch, /\{ \.\.\.basic, type: data\.type \}/)
+  assert.doesNotMatch(createBranch, /graph_config: graph/)
+  assert.match(source, /await updateKnowledgeBase\(kbId, basic\)/)
+  assert.match(source, /const canManageDataSources = computed\(\(\) => authStore\.hasRole\('admin'\)\)/)
+})

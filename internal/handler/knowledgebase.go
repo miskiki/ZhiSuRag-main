@@ -361,7 +361,7 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
 		return
 	}
-	if types.TenantRoleFromContext(ctx) == types.TenantRoleContributor {
+	if !types.IsSystemAdminFromContext(ctx) {
 		if err := h.service.ApplyManagedCreationDefaults(ctx, &req); err != nil {
 			c.Error(err)
 			return
@@ -879,8 +879,9 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
 		return
 	}
-	if types.TenantRoleFromContext(ctx) == types.TenantRoleContributor {
-		req.Config = nil
+	if !types.IsSystemAdminFromContext(ctx) && (req.Config != nil || req.GraphConfig != nil) {
+		c.Error(apperrors.NewForbiddenError("只有系统管理员可以修改知识库技术配置"))
+		return
 	}
 	if req.GraphConfig != nil {
 		if req.Config != nil || existing.Type != types.KnowledgeBaseTypeDocument {

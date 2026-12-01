@@ -61,6 +61,7 @@ export const SYSTEM_ADMIN_SETTINGS_SECTIONS = new Set([
   'system-audit-log',
   // v2.20 账号管理：平台级账号/会话治理（SystemAdmin 专属分区）
   'account-management',
+  'knowledgebase-defaults',
 ])
 
 /**

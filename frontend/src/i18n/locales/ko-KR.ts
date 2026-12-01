@@ -5695,6 +5695,19 @@
     },
   },
 
+  knowledgeBaseDefaults: {
+    title: '지식 베이스 기본 설정', description: '시스템 관리자가 문서 및 FAQ 지식 베이스의 기술 기본값을 함께 관리합니다. 변경 사항은 새 지식 베이스에만 적용됩니다.',
+    resourceNote: '벡터 저장소와 저장소 엔진 인스턴스는 워크스페이스 소유입니다. 새 지식 베이스는 현재 워크스페이스 기본값을 사용하며, 이 페이지에서는 모델과 처리 옵션을 설정합니다.',
+    document: '문서', faq: 'FAQ', models: '모델', summaryModel: '요약 및 QA 모델', embeddingModel: '임베딩 모델',
+    useWorkspaceDefault: '워크스페이스 기본 모델 사용', indexing: '인덱싱 전략', vectorIndex: '벡터 인덱스', keywordIndex: '키워드 인덱스', wikiIndex: 'Wiki 인덱스', graphIndex: '지식 그래프 인덱스',
+    chunking: '파싱 및 분할', chunkSize: '분할 크기', chunkOverlap: '분할 중첩', chunkStrategy: '분할 전략', tokenLimit: '토큰 제한', parentChild: '부모 및 자식 분할 사용', parserRules: '파서 엔진 규칙 (JSON 배열)', parserRulesInvalid: '파서 엔진 규칙은 올바른 JSON 배열이어야 합니다',
+    multimodal: '멀티모달 및 오디오', imageProcessingModel: '이미지 처리 모델', enableMultimodal: '멀티모달 이미지 이해 사용', vlmModel: '비전 모델', descriptionLanguage: '이미지 설명 언어', customInstructions: '사용자 지정 지침', enableAsr: '음성 전사 사용', asrModel: '음성 인식 모델', asrLanguage: '음성 언어 힌트',
+    advanced: '고급 처리', wikiModel: 'Wiki 생성 모델', wikiMaxPages: '수집당 최대 생성 페이지', wikiInstructions: 'Wiki 콘텐츠 지침', enableGraphExtraction: '지식 그래프 추출 사용', graphPrompt: '그래프 추출 프롬프트', graphInstructions: '추가 그래프 지침',
+    questionGeneration: '질문 생성 사용', questionCount: '청크당 질문 수', questionInstructions: '질문 생성 지침', autoTag: '자동 태그 사용', autoTagModel: '자동 태그 모델', maxTags: '문서당 최대 태그', tableInstructions: '테이블 파싱 지침',
+    faqIndexing: 'FAQ 인덱싱', faqIndexMode: '인덱싱할 내용', faqQuestionIndexMode: '유사 질문 인덱싱 방식', questionOnly: '질문만', questionAndAnswer: '질문과 답변', combined: '통합', separate: '분리',
+    loading: '기본 설정을 불러오는 중…', loadFailed: '지식 베이스 기본 설정을 불러오지 못했습니다', save: '기본 설정 저장', saving: '저장 중…', saved: '지식 베이스 기본 설정을 저장했습니다', saveFailed: '지식 베이스 기본 설정을 저장하지 못했습니다',
+  },
+
   accountManagement: {
     cleanupPreview: {
       title: "계정 정리 범위 보기",

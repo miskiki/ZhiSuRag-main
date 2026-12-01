@@ -181,6 +181,10 @@
                     <AccountManagement />
                   </div>
 
+                  <div v-if="currentSection === 'knowledgebase-defaults'" class="section">
+                    <KnowledgeBaseDefaults />
+                  </div>
+
                   <!-- 用户信息（账户基础信息：ID / 用户名 / 邮箱 / 注册时间）。
                      用户的基本信息不该跟 owner 权限绑定。 -->
                   <div v-if="currentSection === 'userprofile'" class="section">
@@ -256,6 +260,7 @@ import RuntimeQueues from '@/views/system/RuntimeQueues.vue'
 import PlatformAPIKeys from '@/views/system/PlatformAPIKeys.vue'
 import SystemAuditLog from '@/views/system/SystemAuditLog.vue'
 import AccountManagement from '@/views/system/AccountManagement.vue'
+import KnowledgeBaseDefaults from '@/views/system/KnowledgeBaseDefaults.vue'
 import IntegrationSettingsSection from '@/views/integrations/IntegrationSettingsSection.vue'
 import SessionSettings from './SessionSettings.vue'
 import {
@@ -434,6 +439,7 @@ const navItems = computed(() => {
     { key: 'system-audit-log', icon: 'history', label: t('system.globalSettings.audit.tabLabel') },
     // v2.20 账号管理：SystemAdmin 平台级账号/会话治理
     { key: 'account-management', icon: 'usergroup', label: t('accountManagement.title') },
+    { key: 'knowledgebase-defaults', icon: 'setting', label: t('knowledgeBaseDefaults.title') },
     { key: 'userprofile', icon: 'user', label: t('userProfile.title') },
     { key: 'mymemory', icon: 'bookmark', label: t('memorySettings.title') },
     // v2.16 多端会话管理：个人资产，全员可见自己的会话
@@ -450,6 +456,7 @@ const navItems = computed(() => {
   if (!authStore.currentTenantRole && !authStore.canAccessAllTenants) {
     return all.filter((it) => (SETTINGS_ACCOUNT_SECTIONS.has(it.key) ||
       (it.key === 'account-management' && canSeeSection(it.key)) ||
+      (it.key === 'knowledgebase-defaults' && canSeeSection(it.key)) ||
       (['organization-people', 'organization-structure', 'organization-audit'].includes(it.key) && canSeeSection(it.key))) && isSectionSupported(it.key))
   }
   return all.filter((it) => canSeeSection(it.key) && isSectionSupported(it.key))
@@ -509,7 +516,7 @@ const navGroups = computed<NavGroup[]>(() => {
     {
       key: 'system_administration',
       label: t('settings.navGroups.systemAdministration'),
-      items: pickItems(['system-global', 'account-management', 'runtime-queues', 'platform-api-keys', 'system-audit-log']),
+      items: pickItems(['system-global', 'account-management', 'knowledgebase-defaults', 'runtime-queues', 'platform-api-keys', 'system-audit-log']),
     },
   ].filter((group) => group.items.length > 0)
 })
@@ -576,7 +583,7 @@ const handleClose = () => {
   // 如果当前路由是设置页，返回上一页
   if (route.path === '/platform/settings') {
     const sec = route.query.section
-    if (sec === 'system-global' || sec === 'runtime-queues' || sec === 'platform-api-keys' || sec === 'system-audit-log' || sec === 'account-management') {
+    if (sec === 'system-global' || sec === 'runtime-queues' || sec === 'platform-api-keys' || sec === 'system-audit-log' || sec === 'account-management' || sec === 'knowledgebase-defaults') {
       router.push('/platform/knowledge-bases')
     } else {
       router.back()

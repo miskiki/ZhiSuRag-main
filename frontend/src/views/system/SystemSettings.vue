@@ -643,7 +643,9 @@ const SETTINGS_SECTION_KEYS: Record<Exclude<SettingsSection, 'other'>, readonly 
 const activeSettingsSection = ref<SettingsSection>('access')
 const knownSettingKeys = new Set(Object.values(SETTINGS_SECTION_KEYS).flat())
 const settingsByKey = computed(() => new Map(settings.value.map((item) => [item.key, item])))
-const unknownSettings = computed(() => settings.value.filter((item) => !knownSettingKeys.has(item.key)))
+const unknownSettings = computed(() => settings.value.filter((item) =>
+  item.key !== 'knowledgebase.default_template' && !knownSettingKeys.has(item.key),
+))
 const hasUnknownSettings = computed(() => unknownSettings.value.length > 0)
 
 watch(hasUnknownSettings, (hasUnknown) => {

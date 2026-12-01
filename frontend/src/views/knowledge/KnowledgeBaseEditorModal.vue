@@ -390,7 +390,7 @@
                 </div>
 
                 <!-- 知识图谱 -->
-                <div v-if="!isFAQ && currentSection === 'graph'" class="section">
+                <div v-if="canManageTechnicalSettings && !isFAQ && currentSection === 'graph'" class="section">
                   <GraphSettings
                     v-if="formData"
                     :graph-extract="formData.nodeExtractConfig"
@@ -417,7 +417,7 @@
                 </div>
 
                 <!-- 数据源管理（仅编辑模式） -->
-                <div v-if="canManageTechnicalSettings && editorMode === 'edit' && activeKbId && currentSection === 'datasource'" class="section">
+                <div v-if="canManageDataSources && editorMode === 'edit' && activeKbId && currentSection === 'datasource'" class="section">
                   <DataSourceSettings :kb-id="activeKbId" @count="dsCount = $event" />
                 </div>
 
@@ -523,7 +523,8 @@ const copyKbId = async () => {
 }
 
 const currentSection = ref<string>('basic')
-const canManageTechnicalSettings = computed(() => authStore.hasRole('admin'))
+const canManageTechnicalSettings = computed(() => authStore.isSystemAdmin)
+const canManageDataSources = computed(() => authStore.hasRole('admin'))
 const graphDirty = ref(false)
 
 const onKbEditorFocusSection = (event: Event) => {
@@ -631,7 +632,8 @@ const navItems = computed(() => {
   }
   return canManageTechnicalSettings.value
     ? items
-    : items.filter(item => ['basic', 'graph', 'share', 'activity'].includes(item.key))
+    : items.filter(item => ['basic', 'share', 'activity'].includes(item.key) ||
+      (item.key === 'datasource' && canManageDataSources.value))
 })
 
 // 左侧导航分组（与 AgentEditorModal 对齐）
@@ -1364,7 +1366,7 @@ const doSubmit = async () => {
       // 创建模式：一次性创建知识库及所有配置
       const result: any = await createKnowledgeBase(canManageTechnicalSettings.value
         ? data
-        : { ...basic, type: data.type, extract_config: graph })
+        : { ...basic, type: data.type })
       if (!result.success || !result.data?.id) {
         throw new Error(result.message || t('knowledgeEditor.messages.createFailed'))
       }
@@ -1382,7 +1384,7 @@ const doSubmit = async () => {
         throw new Error(t('knowledgeEditor.messages.missingId'))
       }
       if (!canManageTechnicalSettings.value) {
-        await updateKnowledgeBase(kbId, { ...basic, graph_config: graph })
+        await updateKnowledgeBase(kbId, basic)
         MessagePlugin.success(t('knowledgeEditor.messages.updateSuccess'))
         emit('success', kbId)
         handleClose()

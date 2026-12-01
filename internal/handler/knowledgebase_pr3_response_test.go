@@ -35,7 +35,13 @@ import (
 // any other method nil-panic'ing on purpose.
 type stubKBCreateService struct {
 	interfaces.KnowledgeBaseService
-	createErr error
+	createErr       error
+	defaultsApplied bool
+}
+
+func (s *stubKBCreateService) ApplyManagedCreationDefaults(_ context.Context, _ *types.KnowledgeBase) error {
+	s.defaultsApplied = true
+	return nil
 }
 
 func (s *stubKBCreateService) CreateKnowledgeBase(_ context.Context, kb *types.KnowledgeBase) (*types.KnowledgeBase, error) {
@@ -48,17 +54,142 @@ func (s *stubKBCreateService) CreateKnowledgeBase(_ context.Context, kb *types.K
 }
 
 func newCreateKBRouter(svc interfaces.KnowledgeBaseService) *gin.Engine {
+	return newCreateKBRouterForRole(svc, types.TenantRoleViewer, false)
+}
+
+func newCreateKBRouterForRole(svc interfaces.KnowledgeBaseService, role types.TenantRole, systemAdmin bool) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(middleware.ErrorHandler())
 	r.Use(func(c *gin.Context) {
 		c.Set(types.TenantIDContextKey.String(), uint64(1))
 		c.Set(types.UserIDContextKey.String(), "u-test")
+		ctx := context.WithValue(c.Request.Context(), types.TenantRoleContextKey, role)
+		ctx = context.WithValue(ctx, types.SystemAdminContextKey, systemAdmin)
+		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
 	h := &KnowledgeBaseHandler{service: svc}
 	r.POST("/knowledge-bases", h.CreateKnowledgeBase)
 	return r
+}
+
+func TestCreateKB_AppliesManagedDefaultsToEveryNonSystemAdmin(t *testing.T) {
+	for _, role := range []types.TenantRole{types.TenantRoleOwner, types.TenantRoleAdmin, types.TenantRoleContributor} {
+		t.Run(string(role), func(t *testing.T) {
+			svc := &stubKBCreateService{}
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/knowledge-bases",
+				strings.NewReader(`{"name":"kb"}`))
+			req.Header.Set("Content-Type", "application/json")
+			newCreateKBRouterForRole(svc, role, false).ServeHTTP(w, req)
+			if w.Code != http.StatusCreated {
+				t.Fatalf("expected 201, got %d body=%s", w.Code, w.Body.String())
+			}
+			if !svc.defaultsApplied {
+				t.Fatal("managed defaults must be applied for every non-system-admin role")
+			}
+		})
+	}
+}
+
+func TestCreateKB_SystemAdminKeepsPerKnowledgeBaseSettings(t *testing.T) {
+	svc := &stubKBCreateService{}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/knowledge-bases",
+		strings.NewReader(`{"name":"kb","chunking_config":{"chunk_size":777}}`))
+	req.Header.Set("Content-Type", "application/json")
+	newCreateKBRouterForRole(svc, types.TenantRoleContributor, true).ServeHTTP(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", w.Code, w.Body.String())
+	}
+	if svc.defaultsApplied {
+		t.Fatal("system administrators may configure an individual knowledge base")
+	}
+}
+
+type stubKBUpdateService struct {
+	interfaces.KnowledgeBaseService
+	kb            *types.KnowledgeBase
+	updatedConfig *types.KnowledgeBaseConfig
+	updateCalled  bool
+}
+
+func (s *stubKBUpdateService) GetKnowledgeBaseByID(context.Context, string) (*types.KnowledgeBase, error) {
+	return s.kb, nil
+}
+
+func (s *stubKBUpdateService) UpdateKnowledgeBase(_ context.Context, _ string, name, description string, config *types.KnowledgeBaseConfig) (*types.KnowledgeBase, error) {
+	s.updateCalled = true
+	s.updatedConfig = config
+	s.kb.Name = name
+	s.kb.Description = description
+	return s.kb, nil
+}
+
+func newUpdateKBRouter(svc interfaces.KnowledgeBaseService, role types.TenantRole, systemAdmin bool) *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(middleware.ErrorHandler())
+	r.Use(func(c *gin.Context) {
+		c.Set(types.TenantIDContextKey.String(), uint64(1))
+		c.Set(types.UserIDContextKey.String(), "u-test")
+		ctx := context.WithValue(c.Request.Context(), types.TenantRoleContextKey, role)
+		ctx = context.WithValue(ctx, types.SystemAdminContextKey, systemAdmin)
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	h := &KnowledgeBaseHandler{service: svc}
+	r.PUT("/knowledge-bases/:id", h.UpdateKnowledgeBase)
+	return r
+}
+
+func TestUpdateKB_NonSystemAdminCannotChangeTechnicalSettings(t *testing.T) {
+	for name, body := range map[string]string{
+		"processing config": `{"name":"after","config":{"chunking_config":{"chunk_size":777}}}`,
+		"graph config":      `{"name":"after","graph_config":{"enabled":true}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: 1, Name: "before", Type: types.KnowledgeBaseTypeDocument}}
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPut, "/knowledge-bases/kb-1", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			newUpdateKBRouter(svc, types.TenantRoleAdmin, false).ServeHTTP(w, req)
+			if w.Code != http.StatusForbidden {
+				t.Fatalf("expected 403, got %d body=%s", w.Code, w.Body.String())
+			}
+			if svc.updateCalled {
+				t.Fatal("technical configuration must not reach the update service")
+			}
+		})
+	}
+}
+
+func TestUpdateKB_SystemAdminCanChangeTechnicalSettings(t *testing.T) {
+	svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: 1, Name: "before", Type: types.KnowledgeBaseTypeDocument}}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/knowledge-bases/kb-1",
+		strings.NewReader(`{"name":"after","config":{"chunking_config":{"chunk_size":777}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	newUpdateKBRouter(svc, types.TenantRoleViewer, true).ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !svc.updateCalled || svc.updatedConfig == nil {
+		t.Fatalf("system admin technical update should pass: code=%d body=%s config=%#v", w.Code, w.Body.String(), svc.updatedConfig)
+	}
+}
+
+func TestUpdateKB_NonSystemAdminCanUpdateBasicMetadata(t *testing.T) {
+	svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: 1, Name: "before", Type: types.KnowledgeBaseTypeDocument}}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/knowledge-bases/kb-1",
+		strings.NewReader(`{"name":"after","description":"updated"}`))
+	req.Header.Set("Content-Type", "application/json")
+	newUpdateKBRouter(svc, types.TenantRoleAdmin, false).ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", w.Code, w.Body.String())
+	}
+	if !svc.updateCalled || svc.updatedConfig != nil {
+		t.Fatalf("expected basic update only, called=%v config=%#v", svc.updateCalled, svc.updatedConfig)
+	}
 }
 
 func TestCreateKB_PreservesTypedErrorCode_2200(t *testing.T) {

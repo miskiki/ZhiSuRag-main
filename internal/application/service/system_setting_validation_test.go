@@ -31,3 +31,18 @@ func TestValidateWorkerConcurrencyMinimums(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateKnowledgeBaseDefaultTemplateRequiresValidJSON(t *testing.T) {
+	if err := validateRegistryEntry("knowledgebase.default_template", `{"document":{},"faq":{}}`); err != nil {
+		t.Fatalf("valid document/FAQ defaults should be accepted: %v", err)
+	}
+	if err := validateRegistryEntry("knowledgebase.default_template", `{invalid`); err == nil {
+		t.Fatal("invalid JSON must be rejected before the shared default is persisted")
+	}
+	if err := validateRegistryEntry("knowledgebase.default_template", `{"document":{"vlm_config":{"api_key":"secret"}}}`); err == nil {
+		t.Fatal("platform defaults must not persist model credentials")
+	}
+	if err := validateRegistryEntry("knowledgebase.default_template", `{"document":{"vector_store_id":"workspace-store"}}`); err == nil {
+		t.Fatal("workspace-owned resource IDs must not enter the platform template")
+	}
+}
