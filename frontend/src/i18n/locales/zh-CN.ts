@@ -2562,6 +2562,8 @@
       shareAllSpacesDesc: '开启后，所有空间的成员都能直接选用该模型，无需再填写 Base URL 或 API Key。',
       shareAllSpacesLockedHint: '取消共享前请确认没有其他空间正在使用该模型；仍被引用时系统会拒绝取消。',
       setDefaultLabel: '设为默认模型',
+      setGlobalDefaultLabel: '设为全局默认模型',
+      setGlobalDefaultDesc: '所有工作空间使用此类型的全局默认时都会选用该模型。',
       setDefaultDesc: '新建智能体或知识库时优先预选该模型；同一空间同一类型只保留一个默认。',
       sourceLabel: '模型来源',
       sourceLocal: 'Ollama',
@@ -5698,6 +5700,7 @@
   },
 
   knowledgeBaseDefaults: {
+    followGlobalModel: '跟随全局默认模型',
     usePlatformDefault: '使用默认配置', graphOn: '启用', graphOff: '关闭',
     graphDefaultNote: '新建文档知识库默认使用此选项。用户可以自行选择，图谱数据库为 {engine}。',
     graphExistingDocuments: '开启图谱后，已有文档需要重新解析才会生成图谱。', retry: '重新加载',

@@ -10,10 +10,8 @@ export interface ModelDefaultCandidate {
 /**
  * Pick a creation-time model.
  *
- * Preference order: the workspace's own default → the shared (platform)
- * default → the first workspace-owned model → the first active model. The
- * workspace's own choice wins so a space can override the platform default
- * without the two fighting over list order.
+ * Preference order: the shared platform default, workspace default,
+ * first workspace model, then first active shared model.
  */
 export function selectInitialModelId(
   models: readonly ModelDefaultCandidate[],
@@ -25,9 +23,10 @@ export function selectInitialModelId(
       && (!model.status || model.status === 'active'),
   )
   const defaults = active.filter(model => model.is_default)
+  const platform = defaults.filter(model => model.is_builtin)
+    .map(model => model.id?.trim() || '').sort()[0]
   const pick = defaults.find(model => !model.is_builtin)
-    ?? defaults.find(model => model.is_builtin)
     ?? active.find(model => !model.is_builtin)
     ?? active[0]
-  return pick?.id?.trim() ?? null
+  return platform ?? pick?.id?.trim() ?? null
 }

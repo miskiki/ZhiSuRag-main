@@ -47,13 +47,27 @@ func TestManagedCreationIgnoresClientProcessingSettings(t *testing.T) {
 	require.NoError(t, service.ApplyManagedCreationDefaults(ctx, kb))
 	require.Empty(t, kb.ID)
 	require.Equal(t, "Example", kb.Name)
-	require.Equal(t, "chat", kb.SummaryModelID)
+	require.Equal(t, "builtin-chat", kb.SummaryModelID)
 	require.Equal(t, "embedding", kb.EmbeddingModelID)
 	require.Nil(t, kb.VectorStoreID)
 	require.Nil(t, kb.StorageBackendID)
 	require.Zero(t, kb.ChunkingConfig.ChunkSize)
 	require.Nil(t, kb.ExtractConfig)
 	require.False(t, kb.IndexingStrategy.GraphEnabled)
+}
+
+func TestManagedCreationFollowsCurrentPlatformDefaultsAcrossWorkspaces(t *testing.T) {
+	t.Setenv("ZHISHU_KB_DEFAULT_TEMPLATES", "")
+	service := &knowledgeBaseService{
+		modelService:   managedDefaultModels{},
+		systemSettings: managedDefaultsSettings{raw: `{"document":{},"faq":{}}`},
+	}
+	for _, tenant := range []uint64{1, 42} {
+		ctx := context.WithValue(context.Background(), types.TenantIDContextKey, tenant)
+		kb := &types.KnowledgeBase{Name: "Example"}
+		require.NoError(t, service.ApplyManagedCreationDefaults(ctx, kb))
+		require.Equal(t, "builtin-chat", kb.SummaryModelID)
+	}
 }
 
 func TestManagedCreationUsesPlatformDefaults(t *testing.T) {
@@ -113,7 +127,7 @@ func TestManagedCreationRejectsUnavailablePlatformModel(t *testing.T) {
 	}
 }
 
-func TestManagedCreationInheritsTenantTemplate(t *testing.T) {
+func TestManagedCreationInheritsTenantTemplateButPrefersGlobalDefaultModel(t *testing.T) {
 	t.Setenv("ZHISHU_KB_DEFAULT_TEMPLATES", `{"1":"template","2":"template"}`)
 	ctx := context.WithValue(context.Background(), types.TenantIDContextKey, uint64(1))
 	repo := newFakeKBRepo()
@@ -129,7 +143,8 @@ func TestManagedCreationInheritsTenantTemplate(t *testing.T) {
 
 	require.NoError(t, service.ApplyManagedCreationDefaults(ctx, kb))
 	require.True(t, kb.IsWikiEnabled())
-	require.Equal(t, "admin-chat", kb.SummaryModelID)
+	require.Equal(t, "builtin-chat", kb.SummaryModelID)
+	require.Equal(t, "admin-embedding", kb.EmbeddingModelID)
 	require.Equal(t, 1200, kb.ChunkingConfig.ChunkSize)
 	require.True(t, kb.QuestionGenerationConfig.Enabled)
 

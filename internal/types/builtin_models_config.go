@@ -156,6 +156,19 @@ func LoadBuiltinModelsConfig(ctx context.Context, db *gorm.DB, configDir string)
 		// Mirror the API path's "single default per (tenant_id, type)"
 		// invariant: clear other defaults before promoting this one.
 		// Excluded our own id so we don't churn against ourselves.
+		if m.IsDefault && IsPlatformDefaultModelType(m.Type) {
+			var runtimeDefault Model
+			err := db.WithContext(ctx).Select("id").Where(
+				"is_builtin = ? AND is_default = ? AND type = ? AND id <> ? AND COALESCE(managed_by, '') <> ?",
+				true, true, m.Type, m.ID, BuiltinModelManagedBy,
+			).First(&runtimeDefault).Error
+			if err == nil {
+				m.IsDefault = false
+			} else if err != gorm.ErrRecordNotFound {
+				log.Printf("[builtin-models] WARN: inspect platform default for type=%s failed: %v; skipping", m.Type, err)
+				continue
+			}
+		}
 		if m.IsDefault {
 			if err := db.WithContext(ctx).
 				Model(&Model{}).

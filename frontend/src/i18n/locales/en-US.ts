@@ -1807,6 +1807,7 @@
   },
 
   knowledgeBaseDefaults: {
+    followGlobalModel: 'Follow platform default model',
     usePlatformDefault: 'Use defaults', graphOn: 'Enable', graphOff: 'Disable',
     graphDefaultNote: 'New document knowledge bases use this setting by default. Users can choose separately. Graph database: {engine}.',
     graphExistingDocuments: 'Existing documents must be reprocessed to build their graph after this is enabled.', retry: 'Reload',
@@ -4396,6 +4397,8 @@
       shareAllSpacesDesc: 'When enabled, members of every workspace can select this model directly — no Base URL or API key needed.',
       shareAllSpacesLockedHint: 'Before turning sharing off, make sure no other workspace still uses this model; the system refuses to un-share while it is referenced.',
       setDefaultLabel: 'Set as default model',
+      setGlobalDefaultLabel: 'Set as platform default',
+      setGlobalDefaultDesc: 'All workspaces following the platform default for this type will use this model.',
       setDefaultDesc: 'Pre-select this model when creating agents and knowledge bases. Only one default per type is kept in a workspace.',
       sourceLabel: 'Model Source',
       sourceLocal: 'Ollama',

@@ -57,16 +57,28 @@ func (s *knowledgeBaseService) ApplyManagedCreationDefaults(ctx context.Context,
 	if !managed.IndexingStrategy.HasAnyIndexing() {
 		return apperrors.NewBadRequestError("至少保留一种知识库索引方式")
 	}
-	if managed.SummaryModelID == "" || managed.EmbeddingModelID == "" {
+	followsChat := profile == nil || profile.SummaryModelID == ""
+	followsEmbedding := profile == nil || profile.EmbeddingModelID == ""
+	if followsChat || followsEmbedding {
 		models, err := s.modelService.ListModels(ctx)
 		if err != nil {
 			return err
 		}
+		if followsEmbedding {
+			if id := types.PlatformDefaultModelID(models, types.ModelTypeEmbedding); id != "" {
+				managed.EmbeddingModelID = id
+			}
+		}
 		if managed.EmbeddingModelID == "" {
-			managed.EmbeddingModelID = managedDefaultModelID(models, types.ModelTypeEmbedding)
+			managed.EmbeddingModelID = types.DefaultModelID(models, types.ModelTypeEmbedding)
+		}
+		if followsChat {
+			if id := types.PlatformDefaultModelID(models, types.ModelTypeKnowledgeQA); id != "" {
+				managed.SummaryModelID = id
+			}
 		}
 		if managed.SummaryModelID == "" {
-			managed.SummaryModelID = managedDefaultModelID(models, types.ModelTypeKnowledgeQA)
+			managed.SummaryModelID = types.DefaultModelID(models, types.ModelTypeKnowledgeQA)
 		}
 	}
 	needsEmbedding := kind == types.KnowledgeBaseTypeFAQ || managed.IndexingStrategy.NeedsEmbedding()
@@ -207,35 +219,4 @@ func knowledgeBaseDefaultModelReferences(p *types.KnowledgeBaseDefaultProfile) [
 		refs = append(refs, knowledgeBaseDefaultModelReference{p.WikiConfig.SynthesisModelID, types.ModelTypeKnowledgeQA})
 	}
 	return refs
-}
-
-func managedDefaultModelID(models []*types.Model, modelType types.ModelType) string {
-	var builtinDefault, workspaceFallback, builtinFallback string
-	for _, model := range models {
-		if model == nil || model.Type != modelType || model.Status != types.ModelStatusActive || model.ID == "" {
-			continue
-		}
-		if model.IsBuiltin {
-			if model.IsDefault && builtinDefault == "" {
-				builtinDefault = model.ID
-			}
-			if builtinFallback == "" {
-				builtinFallback = model.ID
-			}
-		} else {
-			if model.IsDefault {
-				return model.ID
-			}
-			if workspaceFallback == "" {
-				workspaceFallback = model.ID
-			}
-		}
-	}
-	if builtinDefault != "" {
-		return builtinDefault
-	}
-	if workspaceFallback != "" {
-		return workspaceFallback
-	}
-	return builtinFallback
 }

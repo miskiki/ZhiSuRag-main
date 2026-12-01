@@ -410,10 +410,10 @@
         </div>
 
         <div class="form-item">
-          <label class="form-label">{{ $t('model.editor.setDefaultLabel') }}</label>
+          <label class="form-label">{{ $t(isGlobalDefaultScope ? 'model.editor.setGlobalDefaultLabel' : 'model.editor.setDefaultLabel') }}</label>
           <div class="vision-toggle">
             <t-switch v-model="formData.isDefault" />
-            <span class="form-desc form-desc--inline">{{ $t('model.editor.setDefaultDesc') }}</span>
+            <span class="form-desc form-desc--inline">{{ $t(isGlobalDefaultScope ? 'model.editor.setGlobalDefaultDesc' : 'model.editor.setDefaultDesc') }}</span>
           </div>
         </div>
       </section>
@@ -894,6 +894,8 @@ const goToWeKnoraCloudSettings = async () => {
   }
   uiStore.openSettings('weknoracloud')
 }
+
+const isGlobalDefaultScope = computed(() => formData.value.isBuiltin && ['chat', 'embedding', 'rerank'].includes(activeModelType.value))
 
 const formData = ref<ModelFormData>({
   id: '',

@@ -93,13 +93,17 @@ func (s *modelService) resolveWeKnoraCloudCredentials(ctx context.Context, param
 	return
 }
 
-// applyDefaultSelection keeps at most one default model per (workspace, type).
+// applyDefaultSelection handles workspace defaults. The repository assigns
+// shared defaults across all workspaces in the same transaction as the write.
 // An explicit is_default=true clears its siblings; on creation, a model also
 // becomes the default when the workspace has none yet, so the agent/KB pickers
 // have something to pre-select instead of always falling back to list order.
 func (s *modelService) applyDefaultSelection(
 	ctx context.Context, model *types.Model, previous *types.Model,
 ) error {
+	if model.IsBuiltin && types.IsPlatformDefaultModelType(model.Type) {
+		return nil
+	}
 	if model.IsDefault {
 		return s.repo.ClearDefaultByType(ctx, uint(model.TenantID), model.Type, model.ID)
 	}
@@ -113,6 +117,9 @@ func (s *modelService) applyDefaultSelection(
 		return err
 	}
 	for _, m := range existing {
+		if m.IsBuiltin && types.IsPlatformDefaultModelType(model.Type) {
+			continue
+		}
 		if m.TenantID == model.TenantID && m.IsDefault && m.ID != model.ID {
 			return nil
 		}
@@ -345,6 +352,9 @@ func (s *modelService) SetModelSharing(
 		return existing, nil
 	}
 	if !shared {
+		if existing.IsDefault && types.IsPlatformDefaultModelType(existing.Type) {
+			return nil, apperrors.NewBadRequestError("change the platform default before unsharing this model")
+		}
 		kbCount, agentCount, countErr := s.repo.CountReferences(ctx, id, existing.TenantID)
 		if countErr != nil {
 			return nil, countErr
@@ -360,6 +370,9 @@ func (s *modelService) SetModelSharing(
 		// A runtime-created shared model is not YAML-owned; never let the
 		// startup reconciler claim it.
 		existing.ManagedBy = ""
+		if types.IsPlatformDefaultModelType(existing.Type) {
+			existing.IsDefault = false
+		}
 	}
 	if err := s.repo.Update(ctx, existing); err != nil {
 		return nil, err

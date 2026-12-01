@@ -21,7 +21,7 @@ func NewModelRepository(db *gorm.DB) interfaces.ModelRepository {
 
 // Create creates a new model
 func (r *modelRepository) Create(ctx context.Context, m *types.Model) error {
-	return r.db.WithContext(ctx).Create(m).Error
+	return r.writeModel(ctx, m, func(db *gorm.DB) error { return db.Create(m).Error })
 }
 
 // GetByID retrieves a model by ID
@@ -64,10 +64,37 @@ func (r *modelRepository) List(
 
 // Update updates a model
 func (r *modelRepository) Update(ctx context.Context, m *types.Model) error {
-	// Use Select to explicitly update all fields, including zero values like false
-	return r.db.WithContext(ctx).Debug().Model(&types.Model{}).Where(
-		"id = ? AND tenant_id = ?", m.ID, m.TenantID,
-	).Select("*").Updates(m).Error
+	return r.writeModel(ctx, m, func(db *gorm.DB) error {
+		result := db.Model(&types.Model{}).Where("id = ? AND tenant_id = ?", m.ID, m.TenantID).
+			Select("*").Updates(m)
+		if result.Error == nil && result.RowsAffected == 0 &&
+			m.IsBuiltin && m.IsDefault && types.IsPlatformDefaultModelType(m.Type) {
+			return gorm.ErrRecordNotFound
+		}
+		return result.Error
+	})
+}
+
+func (r *modelRepository) writeModel(ctx context.Context, m *types.Model, save func(*gorm.DB) error) error {
+	db := r.db.WithContext(ctx)
+	if !m.IsBuiltin || !m.IsDefault || !types.IsPlatformDefaultModelType(m.Type) {
+		return save(db)
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		// SQLite serializes writes through its writer lock. PostgreSQL needs
+		// a per-type lock even when no default row existed before this write.
+		if tx.Dialector.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))", "platform_model_default", m.Type).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Model(&types.Model{}).
+			Where("is_builtin = ? AND is_default = ? AND type = ? AND id <> ?", true, true, m.Type, m.ID).
+			UpdateColumn("is_default", false).Error; err != nil {
+			return err
+		}
+		return save(tx)
+	})
 }
 
 // Delete deletes a model
@@ -116,6 +143,9 @@ func (r *modelRepository) ClearDefaultByType(
 	query := r.db.WithContext(ctx).Model(&types.Model{}).Where(
 		"tenant_id = ? AND type = ? AND is_default = ?", tenantID, modelType, true,
 	)
+	if types.IsPlatformDefaultModelType(modelType) {
+		query = query.Where("is_builtin = ?", false)
+	}
 
 	// If excludeID is provided, exclude that model from the update
 	if excludeID != "" {

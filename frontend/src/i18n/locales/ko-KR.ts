@@ -2560,6 +2560,8 @@
       shareAllSpacesDesc: '활성화하면 모든 워크스페이스의 구성원이 Base URL이나 API Key를 입력하지 않고도 이 모델을 바로 선택할 수 있습니다.',
       shareAllSpacesLockedHint: '공유를 해제하기 전에 다른 워크스페이스에서 이 모델을 사용 중이지 않은지 확인하세요. 참조가 남아 있으면 시스템이 해제를 거부합니다.',
       setDefaultLabel: '기본 모델로 설정',
+      setGlobalDefaultLabel: '플랫폼 기본 모델로 설정',
+      setGlobalDefaultDesc: '이 유형의 플랫폼 기본값을 따르는 모든 워크스페이스에서 이 모델을 사용합니다.',
       setDefaultDesc: '에이전트나 지식베이스를 만들 때 이 모델을 우선 선택합니다. 워크스페이스별·유형별로 기본 모델은 하나만 유지됩니다.',
       sourceLabel: '모델 소스',
       sourceLocal: 'Ollama',
@@ -5696,6 +5698,7 @@
   },
 
   knowledgeBaseDefaults: {
+    followGlobalModel: '플랫폼 기본 모델 따르기',
     usePlatformDefault: '기본 설정 사용', graphOn: '사용', graphOff: '사용 안 함',
     graphDefaultNote: '새 문서 지식베이스의 기본값입니다. 사용자가 직접 변경할 수 있습니다. 그래프 데이터베이스: {engine}.',
     graphExistingDocuments: '활성화한 뒤 기존 문서의 그래프를 만들려면 문서를 다시 처리해야 합니다.', retry: '다시 불러오기',

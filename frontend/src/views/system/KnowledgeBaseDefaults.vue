@@ -25,14 +25,14 @@
             <h3>{{ t('knowledgeBaseDefaults.models') }}</h3>
             <div class="kb-defaults__grid">
               <label>{{ t('knowledgeBaseDefaults.summaryModel') }}
-                <t-select v-model="defaults.document.summary_model_id" clearable :placeholder="t('knowledgeBaseDefaults.useWorkspaceDefault')">
-                  <t-option value="" :label="t('knowledgeBaseDefaults.useWorkspaceDefault')" />
+                <t-select v-model="defaults.document.summary_model_id" clearable :placeholder="t('knowledgeBaseDefaults.followGlobalModel')">
+                  <t-option value="" :label="t('knowledgeBaseDefaults.followGlobalModel')" />
                   <t-option v-for="model in modelsOf('KnowledgeQA')" :key="model.id" :value="model.id" :label="modelLabel(model)" />
                 </t-select>
               </label>
               <label>{{ t('knowledgeBaseDefaults.embeddingModel') }}
-                <t-select v-model="defaults.document.embedding_model_id" clearable :placeholder="t('knowledgeBaseDefaults.useWorkspaceDefault')">
-                  <t-option value="" :label="t('knowledgeBaseDefaults.useWorkspaceDefault')" />
+                <t-select v-model="defaults.document.embedding_model_id" clearable :placeholder="t('knowledgeBaseDefaults.followGlobalModel')">
+                  <t-option value="" :label="t('knowledgeBaseDefaults.followGlobalModel')" />
                   <t-option v-for="model in modelsOf('Embedding')" :key="model.id" :value="model.id" :label="modelLabel(model)" />
                 </t-select>
               </label>
@@ -177,14 +177,14 @@
             <h3>{{ t('knowledgeBaseDefaults.models') }}</h3>
             <div class="kb-defaults__grid">
               <label>{{ t('knowledgeBaseDefaults.summaryModel') }}
-                <t-select v-model="defaults.faq.summary_model_id" clearable :placeholder="t('knowledgeBaseDefaults.useWorkspaceDefault')">
-                  <t-option value="" :label="t('knowledgeBaseDefaults.useWorkspaceDefault')" />
+                <t-select v-model="defaults.faq.summary_model_id" clearable :placeholder="t('knowledgeBaseDefaults.followGlobalModel')">
+                  <t-option value="" :label="t('knowledgeBaseDefaults.followGlobalModel')" />
                   <t-option v-for="model in modelsOf('KnowledgeQA')" :key="model.id" :value="model.id" :label="modelLabel(model)" />
                 </t-select>
               </label>
               <label>{{ t('knowledgeBaseDefaults.embeddingModel') }}
-                <t-select v-model="defaults.faq.embedding_model_id" clearable :placeholder="t('knowledgeBaseDefaults.useWorkspaceDefault')">
-                  <t-option value="" :label="t('knowledgeBaseDefaults.useWorkspaceDefault')" />
+                <t-select v-model="defaults.faq.embedding_model_id" clearable :placeholder="t('knowledgeBaseDefaults.followGlobalModel')">
+                  <t-option value="" :label="t('knowledgeBaseDefaults.followGlobalModel')" />
                   <t-option v-for="model in modelsOf('Embedding')" :key="model.id" :value="model.id" :label="modelLabel(model)" />
                 </t-select>
               </label>

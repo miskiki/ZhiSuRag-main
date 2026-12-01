@@ -165,6 +165,13 @@ func (s *sessionService) KnowledgeQA(
 	// empty but produce SearchTargets, so the unified targets must participate in
 	// this decision or the request is incorrectly downgraded to pure chat.
 	hasKB := types.HasKnowledgeRetrievalScope(searchTargets, knowledgeBaseIDs, knowledgeIDs)
+	if hasKB && chatManage.RerankModelID == "" {
+		if models, listErr := s.modelService.ListModels(ctx); listErr == nil {
+			chatManage.RerankModelID = types.PlatformDefaultModelID(models, types.ModelTypeRerank)
+		} else {
+			logger.Warnf(ctx, "Failed to resolve platform rerank model: %v", listErr)
+		}
+	}
 	needsRAG := hasKB || req.WebSearchEnabled
 	hasHistory := chatManage.MaxRounds > 0
 
@@ -311,11 +318,8 @@ func (s *sessionService) selectChatModelID(
 		logger.Errorf(ctx, "Failed to list models: %v", err)
 		return "", fmt.Errorf("failed to list models: %w", err)
 	}
-	for _, model := range models {
-		if model != nil && model.Type == types.ModelTypeKnowledgeQA {
-			logger.Infof(ctx, "Using first available KnowledgeQA model: %s", model.ID)
-			return model.ID, nil
-		}
+	if modelID := types.DefaultModelID(models, types.ModelTypeKnowledgeQA); modelID != "" {
+		return modelID, nil
 	}
 
 	logger.Error(ctx, "No chat model ID available")
@@ -869,19 +873,11 @@ func (s *sessionService) SearchKnowledge(ctx context.Context,
 		return nil, err
 	}
 
-	// Use rerank model from RetrievalConfig if set, otherwise auto-select the first available
+	// Use the explicitly configured reranker or resolve the default.
 	if rc != nil && rc.RerankModelID != "" {
 		chatManage.RerankModelID = rc.RerankModelID
 	} else {
-		for _, model := range models {
-			if model == nil {
-				continue
-			}
-			if model.Type == types.ModelTypeRerank {
-				chatManage.RerankModelID = model.ID
-				break
-			}
-		}
+		chatManage.RerankModelID = types.DefaultModelID(models, types.ModelTypeRerank)
 	}
 
 	// Use specific event list, only including retrieval-related events, not LLM summarization

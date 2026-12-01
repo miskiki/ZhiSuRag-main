@@ -17,9 +17,10 @@ var (
 )
 
 type platformBuiltinDefaults struct {
-	configs     map[string]types.CustomAgentConfig
-	models      map[string]*types.Model
-	defaultChat string
+	configs       map[string]types.CustomAgentConfig
+	models        map[string]*types.Model
+	defaultChat   string
+	defaultRerank string
 }
 
 func (s *customAgentService) supportsPlatformBuiltinAgents() bool {
@@ -41,8 +42,8 @@ func (s *customAgentService) loadPlatformBuiltinDefaults(ctx context.Context, id
 		configs: make(map[string]types.CustomAgentConfig),
 		models:  make(map[string]*types.Model),
 	}
-	var chats, markedDefaults int
-	var soleChat, markedChat string
+	var chats int
+	var soleChat string
 	for _, model := range models {
 		if !model.IsBuiltin || model.Status != types.ModelStatusActive {
 			continue
@@ -51,15 +52,11 @@ func (s *customAgentService) loadPlatformBuiltinDefaults(ctx context.Context, id
 		if model.Type == types.ModelTypeKnowledgeQA {
 			chats++
 			soleChat = model.ID
-			if model.IsDefault {
-				markedDefaults++
-				markedChat = model.ID
-			}
 		}
 	}
-	if markedDefaults == 1 {
-		defaults.defaultChat = markedChat
-	} else if chats == 1 {
+	defaults.defaultChat = types.PlatformDefaultModelID(models, types.ModelTypeKnowledgeQA)
+	defaults.defaultRerank = types.PlatformDefaultModelID(models, types.ModelTypeRerank)
+	if defaults.defaultChat == "" && chats == 1 {
 		defaults.defaultChat = soleChat
 	}
 	for _, row := range rows {
@@ -104,7 +101,7 @@ func (d *platformBuiltinDefaults) applyPlatformModels(config *types.CustomAgentC
 			*field.value = ""
 		}
 	}
-	if config.ModelID == "" {
+	if !strict && config.ModelID == "" {
 		config.ModelID = d.defaultChat
 	}
 	return nil
@@ -150,6 +147,9 @@ func (d *platformBuiltinDefaults) resolve(ctx context.Context, id string, tenant
 	}
 	_ = d.applyPlatformModels(&agent.Config, false)
 	agent.EnsureDefaults()
+	if agent.Config.RerankModelID == "" && agent.ID != types.BuiltinReportAnalystID && agentRequiresRerankModel(agent) {
+		agent.Config.RerankModelID = d.defaultRerank
+	}
 	return agent
 }
 

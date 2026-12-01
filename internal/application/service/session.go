@@ -789,23 +789,14 @@ func (s *sessionService) GenerateTitle(ctx context.Context,
 		return "", stderrors.New("no user message found")
 	}
 
-	// Use provided modelID, or fallback to first available KnowledgeQA model
+	// Use the provided model or resolve the default chat model.
 	if modelID == "" {
 		models, err := s.modelService.ListModels(ctx)
 		if err != nil {
 			logger.ErrorWithFields(ctx, err, nil)
 			return "", fmt.Errorf("failed to list models: %w", err)
 		}
-		for _, model := range models {
-			if model == nil {
-				continue
-			}
-			if model.Type == types.ModelTypeKnowledgeQA {
-				modelID = model.ID
-				logger.Infof(ctx, "Using first available KnowledgeQA model for title: %s", modelID)
-				break
-			}
-		}
+		modelID = types.DefaultModelID(models, types.ModelTypeKnowledgeQA)
 		if modelID == "" {
 			logger.Error(ctx, "No KnowledgeQA model found")
 			return "", stderrors.New("no KnowledgeQA model available for title generation")

@@ -105,6 +105,11 @@ func (s *sessionService) resolveChatModelID(
 	if customAgent != nil {
 		configuredModelID := strings.TrimSpace(customAgent.Config.ModelID)
 		if configuredModelID == "" && customAgent.ID != types.BuiltinReportAnalystID {
+			if models, err := s.modelService.ListModels(ctx); err == nil {
+				if id := types.PlatformDefaultModelID(models, types.ModelTypeKnowledgeQA); id != "" {
+					return id, nil
+				}
+			}
 			return "", fmt.Errorf("chat model is not configured: please set model_id on agent %s", customAgent.ID)
 		}
 		if configuredModelID != "" {
