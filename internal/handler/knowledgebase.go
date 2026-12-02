@@ -388,6 +388,7 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 	var req types.KnowledgeBase
 	var preference struct {
 		GraphEnabled *bool `json:"graph_enabled"`
+		WikiEnabled  *bool `json:"wiki_enabled"`
 	}
 	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		logger.Error(ctx, "Failed to parse request parameters", err)
@@ -395,7 +396,7 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 		return
 	}
 	if err := c.ShouldBindBodyWithJSON(&preference); err != nil {
-		c.Error(apperrors.NewBadRequestError("Invalid graph selection"))
+		c.Error(apperrors.NewBadRequestError("Invalid indexing selection"))
 		return
 	}
 	if !types.IsSystemAdminFromContext(ctx) {
@@ -404,13 +405,18 @@ func (h *KnowledgeBaseHandler) CreateKnowledgeBase(c *gin.Context) {
 			return
 		}
 	}
-	if preference.GraphEnabled != nil {
-		if err := h.validateGraphPreference(req.Type, *preference.GraphEnabled); err != nil {
+	if preference.GraphEnabled != nil || preference.WikiEnabled != nil {
+		if err := h.validateIndexingPreferences(req.Type, preference.GraphEnabled, preference.WikiEnabled); err != nil {
 			c.Error(err)
 			return
 		}
 		req.EnsureDefaults()
-		req.SetGraphEnabled(*preference.GraphEnabled)
+		if preference.GraphEnabled != nil {
+			req.SetGraphEnabled(*preference.GraphEnabled)
+		}
+		if preference.WikiEnabled != nil {
+			req.SetWikiEnabled(*preference.WikiEnabled)
+		}
 		if !req.IndexingStrategy.HasAnyIndexing() {
 			c.Error(apperrors.NewBadRequestError("至少保留一种知识库索引方式"))
 			return
@@ -891,6 +897,7 @@ type UpdateKnowledgeBaseRequest struct {
 	Config       *types.KnowledgeBaseConfig `json:"config"`
 	GraphConfig  *types.ExtractConfig       `json:"graph_config"`
 	GraphEnabled *bool                      `json:"graph_enabled"`
+	WikiEnabled  *bool                      `json:"wiki_enabled"`
 }
 
 // UpdateKnowledgeBase godoc
@@ -934,16 +941,16 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 		c.Error(apperrors.NewForbiddenError("只有系统管理员可以修改知识库技术配置"))
 		return
 	}
-	if req.GraphEnabled != nil {
+	if req.GraphEnabled != nil || req.WikiEnabled != nil {
 		if req.Config != nil || req.GraphConfig != nil {
-			c.Error(apperrors.NewBadRequestError("知识图谱开关不能与技术配置同时提交"))
+			c.Error(apperrors.NewBadRequestError("知识百科和图谱开关不能与技术配置同时提交"))
 			return
 		}
-		if err := h.validateGraphPreference(existing.Type, *req.GraphEnabled); err != nil {
+		if err := h.validateIndexingPreferences(existing.Type, req.GraphEnabled, req.WikiEnabled); err != nil {
 			c.Error(err)
 			return
 		}
-		req.Config = &types.KnowledgeBaseConfig{GraphEnabled: req.GraphEnabled}
+		req.Config = &types.KnowledgeBaseConfig{GraphEnabled: req.GraphEnabled, WikiEnabled: req.WikiEnabled}
 	} else if req.GraphConfig != nil {
 		if req.Config != nil || existing.Type != types.KnowledgeBaseTypeDocument {
 			c.Error(apperrors.NewBadRequestError("知识图谱配置仅支持单独保存到文档知识库"))
@@ -996,11 +1003,14 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 	})
 }
 
-func (h *KnowledgeBaseHandler) validateGraphPreference(kind string, enabled bool) error {
+func (h *KnowledgeBaseHandler) validateIndexingPreferences(kind string, graph, wiki *bool) error {
 	if kind != "" && kind != types.KnowledgeBaseTypeDocument {
+		if wiki != nil {
+			return apperrors.NewBadRequestError("知识百科仅适用于文档知识库")
+		}
 		return apperrors.NewBadRequestError("知识图谱仅适用于文档知识库")
 	}
-	if enabled && !h.graphAvailable {
+	if graph != nil && *graph && !h.graphAvailable {
 		return apperrors.NewBadRequestError("平台尚未配置知识图谱数据库")
 	}
 	return nil

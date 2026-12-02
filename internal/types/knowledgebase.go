@@ -154,6 +154,7 @@ type KnowledgeBaseConfig struct {
 	// touching administrator-managed processing settings.
 	GraphOnly    *ExtractConfig `yaml:"-" json:"-"`
 	GraphEnabled *bool          `yaml:"-" json:"-"`
+	WikiEnabled  *bool          `yaml:"-" json:"-"`
 	// Chunking configuration
 	ChunkingConfig ChunkingConfig `yaml:"chunking_config"         json:"chunking_config"`
 	// Image processing configuration
@@ -790,6 +791,14 @@ func (kb *KnowledgeBase) IsWikiEnabled() bool {
 		return false
 	}
 	return kb.IndexingStrategy.WikiEnabled
+}
+
+// SetWikiEnabled preserves existing Wiki settings when toggling indexing.
+func (kb *KnowledgeBase) SetWikiEnabled(enabled bool) {
+	kb.IndexingStrategy.WikiEnabled = enabled
+	if enabled && kb.WikiConfig == nil {
+		kb.WikiConfig = &WikiConfig{}
+	}
 }
 
 // IsVectorEnabled checks if vector (semantic) search is enabled.

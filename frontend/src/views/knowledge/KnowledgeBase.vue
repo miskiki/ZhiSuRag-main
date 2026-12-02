@@ -131,9 +131,11 @@ const clearWikiStatusProbes = () => {
   wikiStatusProbeTimers = []
 }
 const fetchWikiStatusOnce = async () => {
-  if (!kbId.value || !isWiki.value) return
+  const currentKbId = kbId.value
+  if (!currentKbId || !isWiki.value) return
   try {
-    const res: any = await getWikiStats(kbId.value)
+    const res: any = await getWikiStats(currentKbId)
+    if (kbId.value !== currentKbId || !isWiki.value) return
     const data = res?.data || res
     if (!data) return
     wikiStatus.value = {
@@ -1063,6 +1065,9 @@ const loadKnowledgeBaseInfo = async (targetKbId: string, force = false) => {
     if (!isCurrentKb(targetKbId)) return;
 
     kbInfo.value = data;
+    if (data && !isWiki.value && (activeKbTab.value === 'wiki' || activeKbTab.value === 'graph')) {
+      activeKbTab.value = 'documents';
+    }
     if (data?.readiness && !isFAQ.value) {
       void getKBFileTypes(targetKbId).then(({ data: availability }) => {
         if (isCurrentKb(targetKbId)) managedFileTypes.value = { kbId: targetKbId, availability }
@@ -1132,6 +1137,7 @@ watch(activeKbTab, (tab) => {
   const query = { ...route.query }
   if (tab === 'documents') {
     delete query.tab
+    delete query.slug
   } else {
     query.tab = tab
   }

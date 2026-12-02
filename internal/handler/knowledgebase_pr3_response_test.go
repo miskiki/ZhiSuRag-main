@@ -211,6 +211,50 @@ func TestUpdateKB_ContributorCanDisableGraphWithoutEditingTechnicalSettings(t *t
 	}
 }
 
+func TestCreateKB_ContributorCanEnableWikiWithoutNeo4j(t *testing.T) {
+	svc := &stubKBCreateService{}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/knowledge-bases", strings.NewReader(`{"name":"kb","wiki_enabled":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	newCreateKBRouterForRole(svc, types.TenantRoleContributor, false).ServeHTTP(w, req)
+	if w.Code != http.StatusCreated || svc.created == nil || !svc.created.IsWikiEnabled() || svc.created.IsGraphEnabled() {
+		t.Fatalf("expected only Wiki enabled: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"wiki_enabled":true`) || strings.Contains(w.Body.String(), `"wiki_config"`) {
+		t.Fatalf("expected Wiki status without technical settings: %s", w.Body.String())
+	}
+}
+
+func TestUpdateKB_WikiSwitchRespectsKnowledgeBaseAccess(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind string
+		tenant     uint64
+		wantStatus int
+	}{
+		{"own workspace", types.KnowledgeBaseTypeDocument, 1, http.StatusOK},
+		{"foreign workspace", types.KnowledgeBaseTypeDocument, 2, http.StatusForbidden},
+		{"FAQ", types.KnowledgeBaseTypeFAQ, 1, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: tc.tenant, Type: tc.kind}}
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPut, "/knowledge-bases/kb-1", strings.NewReader(`{"name":"kb","wiki_enabled":true,"graph_enabled":false}`))
+			req.Header.Set("Content-Type", "application/json")
+			newUpdateKBRouter(svc, types.TenantRoleContributor, false).ServeHTTP(w, req)
+			if w.Code != tc.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, w.Code, w.Body.String())
+			}
+			if tc.wantStatus == http.StatusOK && (svc.updatedConfig == nil || svc.updatedConfig.WikiEnabled == nil || !*svc.updatedConfig.WikiEnabled ||
+				svc.updatedConfig.GraphEnabled == nil || *svc.updatedConfig.GraphEnabled) {
+				t.Fatalf("expected only the requested switches: %+v", svc.updatedConfig)
+			}
+			if tc.wantStatus != http.StatusOK && svc.updateCalled {
+				t.Fatal("invalid requests must not reach the update service")
+			}
+		})
+	}
+}
+
 func TestUpdateKB_SystemAdminCanChangeTechnicalSettings(t *testing.T) {
 	svc := &stubKBUpdateService{kb: &types.KnowledgeBase{ID: "kb-1", TenantID: 1, Name: "before", Type: types.KnowledgeBaseTypeDocument}}
 	w := httptest.NewRecorder()

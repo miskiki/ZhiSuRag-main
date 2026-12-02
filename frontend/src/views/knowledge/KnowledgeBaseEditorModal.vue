@@ -90,27 +90,36 @@
                             >{{ $t('knowledgeEditor.indexing.searchTitle') }}</t-checkbox>
                             <p class="indexing-check-desc">{{ $t('knowledgeEditor.indexing.searchDesc') }}</p>
                           </div>
-                          <div
-                            class="indexing-check-item"
-                            :class="{ 'is-checked': formData.indexingStrategy.wikiEnabled, 'is-disabled': isIndexingLocked }"
-                            @click="toggleWikiIndexing"
-                          >
-                            <t-checkbox
-                              :checked="formData.indexingStrategy.wikiEnabled"
-                              :disabled="isIndexingLocked"
-                              class="indexing-check-box"
-                            >
-                              <span class="indexing-check-title">
-                                {{ $t('knowledgeEditor.indexing.wikiTitle') }}
-                                <span class="indexing-new-badge">NEW</span>
-                              </span>
-                            </t-checkbox>
-                            <p class="indexing-check-desc">{{ $t('knowledgeEditor.indexing.wikiDesc') }}</p>
-                          </div>
                         </div>
                         <p v-if="isIndexingLocked" class="form-tip locked-tip">
                           {{ $t('knowledgeEditor.indexing.lockedTip') }}
                         </p>
+                      </div>
+
+                      <div v-if="!isFAQ" class="form-item">
+                        <label class="form-label">{{ $t('knowledgeEditor.indexing.wikiTitle') }}</label>
+                        <p class="form-tip">{{ $t('knowledgeEditor.indexing.wikiDesc') }}</p>
+                        <p v-if="editorMode === 'edit' && hasFiles && formData.indexingStrategy.wikiEnabled && !initialIndexingStrategy?.wikiEnabled" class="form-tip">
+                          {{ $t('knowledgeBaseDefaults.wikiExistingDocuments') }}
+                        </p>
+                        <t-select
+                          v-if="editorMode === 'create' && !canManageTechnicalSettings"
+                          v-model="wikiPreference"
+                          :aria-label="$t('knowledgeEditor.indexing.wikiTitle')"
+                        >
+                          <t-option value="default" :label="$t('knowledgeBaseDefaults.usePlatformDefault')" />
+                          <t-option value="enabled" :label="$t('knowledgeBaseDefaults.graphOn')" />
+                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')" />
+                        </t-select>
+                        <t-switch
+                          v-else
+                          v-model="formData.indexingStrategy.wikiEnabled"
+                          role="switch"
+                          tabindex="0"
+                          :aria-checked="formData.indexingStrategy.wikiEnabled"
+                          :aria-label="$t('knowledgeEditor.indexing.wikiTitle')"
+                          @keydown.space.prevent="formData.indexingStrategy.wikiEnabled = !formData.indexingStrategy.wikiEnabled"
+                        />
                       </div>
 
                       <!-- Wiki 提取粒度 (仅当 Wiki 启用时显示) -->
@@ -176,7 +185,7 @@
                       </div>
 
                       <div v-if="!isFAQ" class="form-item">
-                        <label class="form-label">{{ $t('knowledgeEditor.sidebar.graph') }}</label>
+                        <label class="form-label">{{ $t('knowledgeBaseDefaults.entityGraph') }}</label>
                         <p class="form-tip">{{ $t(graphAvailable ? 'graphSettings.enableDescription' : 'graphSettings.disabledWarning') }}</p>
                         <p v-if="graphAvailable && editorMode === 'edit' && hasFiles" class="form-tip">
                           {{ $t('knowledgeBaseDefaults.graphExistingDocuments') }}
@@ -184,7 +193,7 @@
                         <t-select
                           v-if="editorMode === 'create' && !canManageTechnicalSettings"
                           v-model="graphPreference"
-                          :aria-label="$t('knowledgeEditor.sidebar.graph')"
+                          :aria-label="$t('knowledgeBaseDefaults.entityGraph')"
                         >
                           <t-option value="default" :label="$t('knowledgeBaseDefaults.usePlatformDefault')" />
                           <t-option value="enabled" :disabled="!graphAvailable" :label="$t('knowledgeBaseDefaults.graphOn')" />
@@ -194,7 +203,7 @@
                           v-else
                           :value="formData.indexingStrategy.graphEnabled"
                           :disabled="!graphAvailable && !formData.indexingStrategy.graphEnabled"
-                          :aria-label="$t('knowledgeEditor.sidebar.graph')"
+                          :aria-label="$t('knowledgeBaseDefaults.entityGraph')"
                           @change="setGraphEnabled"
                         />
                       </div>
@@ -544,6 +553,7 @@ const currentSection = ref<string>('basic')
 const canManageTechnicalSettings = computed(() => authStore.isSystemAdmin)
 const canManageDataSources = computed(() => authStore.hasRole('admin'))
 const graphPreference = ref<'default' | 'enabled' | 'disabled'>('default')
+const wikiPreference = ref<'default' | 'enabled' | 'disabled'>('default')
 const graphChanged = ref(false)
 const graphAvailable = computed(() => {
   const engine = editorResources.systemInfo?.graph_database_engine
@@ -1026,12 +1036,6 @@ const toggleVectorIndexing = () => {
   formData.value.indexingStrategy.keywordEnabled = next
 }
 
-const toggleWikiIndexing = () => {
-  if (!formData.value) return
-  if (isIndexingLocked.value) return
-  formData.value.indexingStrategy.wikiEnabled = !formData.value.indexingStrategy.wikiEnabled
-}
-
 const handleChunkingConfigUpdate = (config: any) => {
   if (formData.value) {
     formData.value.chunkingConfig = { ...config }
@@ -1397,6 +1401,7 @@ const doSubmit = async () => {
             ...basic,
             type: data.type,
             graph_enabled: isFAQ.value || graphPreference.value === 'default' ? undefined : graphPreference.value === 'enabled',
+            wiki_enabled: isFAQ.value || wikiPreference.value === 'default' ? undefined : wikiPreference.value === 'enabled',
           })
       if (!result.success || !result.data?.id) {
         throw new Error(result.message || t('knowledgeEditor.messages.createFailed'))
@@ -1415,9 +1420,11 @@ const doSubmit = async () => {
         throw new Error(t('knowledgeEditor.messages.missingId'))
       }
       if (!canManageTechnicalSettings.value) {
+        const wikiEnabled = formData.value.indexingStrategy.wikiEnabled
         await updateKnowledgeBase(kbId, {
           ...basic,
           graph_enabled: !isFAQ.value && graphChanged.value ? formData.value.indexingStrategy.graphEnabled : undefined,
+          wiki_enabled: !isFAQ.value && wikiEnabled !== initialIndexingStrategy.value?.wikiEnabled ? wikiEnabled : undefined,
         })
         MessagePlugin.success(t('knowledgeEditor.messages.updateSuccess'))
         emit('success', kbId)
@@ -1566,6 +1573,7 @@ const doSubmit = async () => {
 // 重置所有状态
 const resetState = () => {
   graphPreference.value = 'default'
+  wikiPreference.value = 'default'
   graphChanged.value = false
   savedKbId.value = null
   currentSection.value = 'basic'
@@ -1979,26 +1987,6 @@ watch(
 // 禁用内部 checkbox 自身的点击事件，统一由卡片处理
 .indexing-check-box {
   pointer-events: none;
-}
-
-.indexing-check-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.indexing-new-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 6px;
-  height: 16px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.4px;
-  color: var(--td-brand-color);
-  background: var(--td-brand-color-light);
 }
 
 .indexing-check-desc {

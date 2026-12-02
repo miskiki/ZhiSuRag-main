@@ -523,14 +523,18 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	// Update the knowledge base properties
 	kb.Name = name
 	kb.Description = description
-	graphUpdate := config != nil && (config.GraphOnly != nil || config.GraphEnabled != nil)
-	if graphUpdate {
+	indexingUpdate := config != nil && (config.GraphOnly != nil || config.GraphEnabled != nil || config.WikiEnabled != nil)
+	initializeWikiConfig := indexingUpdate && config.WikiEnabled != nil && *config.WikiEnabled && kb.WikiConfig == nil
+	if indexingUpdate {
 		kb.EnsureDefaults()
 		if config.GraphEnabled != nil {
 			kb.SetGraphEnabled(*config.GraphEnabled)
-		} else {
+		} else if config.GraphOnly != nil {
 			kb.IndexingStrategy.GraphEnabled = config.GraphOnly.Enabled
 			kb.ExtractConfig = config.GraphOnly
+		}
+		if config.WikiEnabled != nil {
+			kb.SetWikiEnabled(*config.WikiEnabled)
 		}
 		if !kb.IndexingStrategy.HasAnyIndexing() {
 			return nil, apperrors.NewBadRequestError("至少保留一种知识库索引方式")
@@ -556,9 +560,7 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 			kb.IndexingStrategy = *config.IndexingStrategy
 			// Ensure WikiConfig exists when wiki indexing is enabled so that
 			// wiki-specific tunables (synthesis model, granularity, …) have a home.
-			if kb.WikiConfig == nil && config.IndexingStrategy.WikiEnabled {
-				kb.WikiConfig = &types.WikiConfig{}
-			}
+			kb.SetWikiEnabled(config.IndexingStrategy.WikiEnabled)
 			// Sync GraphEnabled → ExtractConfig
 			if kb.ExtractConfig != nil {
 				kb.ExtractConfig.Enabled = config.IndexingStrategy.GraphEnabled
@@ -571,10 +573,16 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 	kb.EnsureDefaults()
 
 	var columns []string
-	if config == nil || graphUpdate {
+	if config == nil || indexingUpdate {
 		columns = []string{"name", "description", "updated_at"}
 		if config != nil {
-			columns = append(columns, "extract_config", "indexing_strategy")
+			columns = append(columns, "indexing_strategy")
+			if config.GraphEnabled != nil || config.GraphOnly != nil {
+				columns = append(columns, "extract_config")
+			}
+			if initializeWikiConfig {
+				columns = append(columns, "wiki_config")
+			}
 		}
 	}
 	logger.Info(ctx, "Saving knowledge base update")

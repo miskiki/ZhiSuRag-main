@@ -177,3 +177,30 @@ func TestGraphOnlyUpdatePreservesProcessingSettings(t *testing.T) {
 	require.Equal(t, "admin-chat", updated.SummaryModelID)
 	require.Equal(t, "administrator rules", updated.ExtractConfig.CustomInstructions)
 }
+
+func TestWikiSwitchPreservesManagedSettingsAndRequiresAnIndex(t *testing.T) {
+	repo := newFakeKBRepo()
+	kb := &types.KnowledgeBase{
+		ID: "kb", TenantID: 1, Type: types.KnowledgeBaseTypeDocument,
+		SummaryModelID: "admin-chat", IndexingStrategy: types.DefaultIndexingStrategy(),
+		WikiConfig: &types.WikiConfig{SynthesisModelID: "wiki-chat"},
+	}
+	kb.SetGraphEnabled(true)
+	repo.rows[kb.ID] = kb
+	service := &knowledgeBaseService{repo: repo}
+	ctx := context.Background()
+	for _, enabled := range []bool{true, false, true} {
+		updated, err := service.UpdateKnowledgeBase(ctx, kb.ID, "kb", "", &types.KnowledgeBaseConfig{WikiEnabled: &enabled})
+		require.NoError(t, err)
+		require.Equal(t, enabled, updated.IsWikiEnabled())
+		require.True(t, updated.IsGraphEnabled())
+		require.True(t, updated.IsVectorEnabled())
+		require.Equal(t, "wiki-chat", updated.WikiConfig.SynthesisModelID)
+		require.Equal(t, "admin-chat", updated.SummaryModelID)
+	}
+	soleIndex := &types.KnowledgeBase{ID: "wiki-only", IndexingStrategy: types.IndexingStrategy{WikiEnabled: true}}
+	repo.rows[soleIndex.ID] = soleIndex
+	disabled := false
+	_, err := service.UpdateKnowledgeBase(ctx, soleIndex.ID, "kb", "", &types.KnowledgeBaseConfig{WikiEnabled: &disabled})
+	require.ErrorContains(t, err, "至少保留一种知识库索引方式")
+}
