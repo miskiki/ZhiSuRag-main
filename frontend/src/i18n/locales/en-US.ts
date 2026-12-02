@@ -1809,6 +1809,9 @@
   knowledgeBaseDefaults: {
     followGlobalModel: 'Follow platform default model',
     usePlatformDefault: 'Use defaults', graphOn: 'Enable', graphOff: 'Disable',
+    defaultOff: 'Off by default',
+    defaultOffHint: 'Uses platform defaults (knowledge pages and graph are off by default)',
+    wikiAutoGraphTip: 'Enabling Knowledge Pages also enabled the knowledge graph; you can turn it off if needed.',
     graphDefaultNote: 'New document knowledge bases use this setting by default. Users can choose separately. Graph database: {engine}.',
     wikiExistingDocuments: "After enabling Knowledge Pages, reprocess existing documents to generate pages and their graph.",
     entityGraph: "Knowledge Graph (entities and relationships)",

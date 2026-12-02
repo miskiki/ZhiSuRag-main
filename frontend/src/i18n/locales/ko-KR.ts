@@ -5700,6 +5700,9 @@
   knowledgeBaseDefaults: {
     followGlobalModel: '플랫폼 기본 모델 따르기',
     usePlatformDefault: '기본 설정 사용', graphOn: '사용', graphOff: '사용 안 함',
+    defaultOff: '기본값 끔',
+    defaultOffHint: '플랫폼 기본 설정을 사용합니다(지식 백과와 그래프는 기본적으로 꺼짐)',
+    wikiAutoGraphTip: '지식 백과를 켜면 지식 그래프도 함께 켜집니다. 필요하면 끌 수 있습니다.',
     graphDefaultNote: '새 문서 지식베이스의 기본값입니다. 사용자가 직접 변경할 수 있습니다. 그래프 데이터베이스: {engine}.',
     wikiExistingDocuments: "지식 백과를 활성화한 뒤 기존 문서를 다시 처리하면 백과 페이지와 링크 그래프가 생성됩니다.",
     entityGraph: "지식 그래프 (개체 및 관계)",

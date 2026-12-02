@@ -105,21 +105,44 @@
                         <t-select
                           v-if="editorMode === 'create' && !canManageTechnicalSettings"
                           v-model="wikiPreference"
+                          :class="['pref-select', `pref-select--${wikiPreference}`]"
                           :aria-label="$t('knowledgeEditor.indexing.wikiTitle')"
+                          @change="onWikiPreferenceChange"
                         >
-                          <t-option value="default" :label="$t('knowledgeBaseDefaults.usePlatformDefault')" />
-                          <t-option value="enabled" :label="$t('knowledgeBaseDefaults.graphOn')" />
-                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')" />
+                          <t-option value="default" :label="$t('knowledgeBaseDefaults.defaultOff')">
+                            <span class="pref-opt pref-opt--default">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.defaultOff') }}</span>
+                              <span class="pref-opt-hint">{{ $t('knowledgeBaseDefaults.defaultOffHint') }}</span>
+                            </span>
+                          </t-option>
+                          <t-option value="enabled" :label="$t('knowledgeBaseDefaults.graphOn')">
+                            <span class="pref-opt pref-opt--on">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOn') }}</span>
+                            </span>
+                          </t-option>
+                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')">
+                            <span class="pref-opt pref-opt--off">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOff') }}</span>
+                            </span>
+                          </t-option>
                         </t-select>
                         <t-switch
                           v-else
                           v-model="formData.indexingStrategy.wikiEnabled"
+                          :class="['pref-switch', { 'pref-switch--on': formData.indexingStrategy.wikiEnabled }]"
                           role="switch"
                           tabindex="0"
                           :aria-checked="formData.indexingStrategy.wikiEnabled"
                           :aria-label="$t('knowledgeEditor.indexing.wikiTitle')"
-                          @keydown.space.prevent="formData.indexingStrategy.wikiEnabled = !formData.indexingStrategy.wikiEnabled"
+                          @change="onWikiSwitchChange"
+                          @keydown.space.prevent="toggleWikiByKeyboard"
                         />
+                        <p v-if="wikiAutoGraphNotice" class="form-tip pref-tip">
+                          <i class="pref-dot pref-dot--on" />{{ $t('knowledgeBaseDefaults.wikiAutoGraphTip') }}
+                        </p>
                       </div>
 
                       <!-- Wiki 提取粒度 (仅当 Wiki 启用时显示) -->
@@ -193,15 +216,33 @@
                         <t-select
                           v-if="editorMode === 'create' && !canManageTechnicalSettings"
                           v-model="graphPreference"
+                          :class="['pref-select', `pref-select--${graphPreference}`]"
                           :aria-label="$t('knowledgeBaseDefaults.entityGraph')"
                         >
-                          <t-option value="default" :label="$t('knowledgeBaseDefaults.usePlatformDefault')" />
-                          <t-option value="enabled" :disabled="!graphAvailable" :label="$t('knowledgeBaseDefaults.graphOn')" />
-                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')" />
+                          <t-option value="default" :label="$t('knowledgeBaseDefaults.defaultOff')">
+                            <span class="pref-opt pref-opt--default">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.defaultOff') }}</span>
+                              <span class="pref-opt-hint">{{ $t('knowledgeBaseDefaults.defaultOffHint') }}</span>
+                            </span>
+                          </t-option>
+                          <t-option value="enabled" :disabled="!graphAvailable" :label="$t('knowledgeBaseDefaults.graphOn')">
+                            <span class="pref-opt" :class="graphAvailable ? 'pref-opt--on' : 'pref-opt--muted'">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOn') }}</span>
+                            </span>
+                          </t-option>
+                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')">
+                            <span class="pref-opt pref-opt--off">
+                              <i class="pref-dot" />
+                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOff') }}</span>
+                            </span>
+                          </t-option>
                         </t-select>
                         <t-switch
                           v-else
                           :value="formData.indexingStrategy.graphEnabled"
+                          :class="['pref-switch', { 'pref-switch--on': formData.indexingStrategy.graphEnabled }]"
                           :disabled="!graphAvailable && !formData.indexingStrategy.graphEnabled"
                           :aria-label="$t('knowledgeBaseDefaults.entityGraph')"
                           @change="setGraphEnabled"
@@ -558,6 +599,40 @@ const graphChanged = ref(false)
 const graphAvailable = computed(() => {
   const engine = editorResources.systemInfo?.graph_database_engine
   return !!engine && engine !== 'Not Enabled'
+})
+
+/**
+ * 知识百科与知识图谱联动：开启百科时自动开启图谱（图谱仍可被手动关闭）。
+ * 仅在"从未开启 → 开启"这一瞬间同步，避免覆盖用户后续的显式关闭。
+ */
+const onWikiPreferenceChange = (value: unknown) => {
+  if (value !== 'enabled') return
+  if (!graphAvailable.value) return
+  if (graphPreference.value !== 'enabled') graphPreference.value = 'enabled'
+}
+
+const onWikiSwitchChange = (value: unknown) => {
+  if (value !== true) return
+  if (!graphAvailable.value) return
+  if (!formData.value) return
+  if (!formData.value.indexingStrategy.graphEnabled) setGraphEnabled(true)
+}
+
+/** 键盘（空格）切换百科开关：先取新值再同步图谱，避免把旧值传给联动逻辑 */
+const toggleWikiByKeyboard = () => {
+  if (!formData.value) return
+  const next = !formData.value.indexingStrategy.wikiEnabled
+  formData.value.indexingStrategy.wikiEnabled = next
+  onWikiSwitchChange(next)
+}
+
+/** 百科已开启且图谱可用时，提示用户图谱已被同步开启 */
+const wikiAutoGraphNotice = computed(() => {
+  if (!graphAvailable.value) return false
+  const wikiOn = editorMode.value === 'create' && !canManageTechnicalSettings.value
+    ? wikiPreference.value === 'enabled'
+    : !!formData.value?.indexingStrategy.wikiEnabled
+  return wikiOn
 })
 
 const onKbEditorFocusSection = (event: Event) => {
@@ -2137,5 +2212,104 @@ watch(
     margin-left: 2px;
     font-weight: 500;
   }
+}
+
+/* ---------- 知识百科 / 知识图谱：可选状态用颜色区分 ---------- */
+/* 语义：蓝色=平台默认（当前为关闭）、绿色=启用、灰色=关闭，禁用态整体变浅。 */
+.pref-select {
+  min-width: 260px;
+}
+
+.pref-select--default :deep(.t-input) {
+  border-color: #0052d9;
+  background: rgba(0, 82, 217, 0.06);
+  color: #0052d9;
+}
+
+.pref-select--enabled :deep(.t-input) {
+  border-color: #2ba471;
+  background: rgba(43, 164, 113, 0.08);
+  color: #237b57;
+}
+
+.pref-select--disabled :deep(.t-input) {
+  border-color: #c6c9ce;
+  background: rgba(0, 0, 0, 0.03);
+  color: #6b7280;
+}
+
+.pref-select :deep(.t-input:hover) {
+  border-color: #0052d9;
+}
+
+/* 下拉里的每一项：左侧圆点 + 主文案 + 说明 */
+.pref-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.pref-opt-text {
+  font-weight: 500;
+}
+
+.pref-opt-hint {
+  font-size: 12px;
+  color: var(--td-text-color-placeholder);
+}
+
+.pref-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #c6c9ce;
+}
+
+.pref-opt--default .pref-dot {
+  background: #0052d9;
+}
+
+.pref-opt--on .pref-dot {
+  background: #2ba471;
+}
+
+.pref-opt--off .pref-dot {
+  background: #9ba3af;
+}
+
+.pref-opt--default .pref-opt-text {
+  color: #0052d9;
+}
+
+.pref-opt--on .pref-opt-text {
+  color: #237b57;
+}
+
+.pref-opt--off .pref-opt-text {
+  color: #4b5563;
+}
+
+.pref-opt--muted {
+  opacity: 0.5;
+}
+
+/* 联动提示行 */
+.pref-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #237b57;
+}
+
+.pref-dot--on {
+  background: #2ba471;
+}
+
+/* 技术角色的开关：开启时同样用绿色，和下拉语义保持一致 */
+.pref-switch--on :deep(.t-switch.t-is-checked) {
+  background-color: #2ba471;
+  border-color: #2ba471;
 }
 </style>

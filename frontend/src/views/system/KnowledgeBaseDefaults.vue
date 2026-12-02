@@ -43,10 +43,10 @@
           <section v-else-if="activeSection === 'indexing'">
             <h3>{{ t('knowledgeBaseDefaults.indexing') }}</h3>
             <div class="kb-defaults__switches">
-              <label><span>{{ t('knowledgeBaseDefaults.vectorIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.vector_enabled" /></label>
-              <label><span>{{ t('knowledgeBaseDefaults.keywordIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.keyword_enabled" /></label>
-              <label><span>{{ t('knowledgeBaseDefaults.wikiIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.wiki_enabled" /></label>
-              <label><span>{{ t('knowledgeBaseDefaults.graphIndex') }}</span>
+              <label :class="{ 'is-on': defaults.document.indexing_strategy.vector_enabled }"><i class="kb-defaults__dot" /><span>{{ t('knowledgeBaseDefaults.vectorIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.vector_enabled" /></label>
+              <label :class="{ 'is-on': defaults.document.indexing_strategy.keyword_enabled }"><i class="kb-defaults__dot" /><span>{{ t('knowledgeBaseDefaults.keywordIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.keyword_enabled" /></label>
+              <label :class="{ 'is-on': defaults.document.indexing_strategy.wiki_enabled }"><i class="kb-defaults__dot" /><span>{{ t('knowledgeBaseDefaults.wikiIndex') }}</span><t-switch v-model="defaults.document.indexing_strategy.wiki_enabled" /></label>
+              <label :class="{ 'is-on': graphEnabled }"><i class="kb-defaults__dot" /><span>{{ t('knowledgeBaseDefaults.graphIndex') }}</span>
                 <t-switch v-model="graphEnabled" :disabled="!graphAvailable && !graphEnabled" />
               </label>
             </div>
@@ -367,6 +367,12 @@ onMounted(load)
 .kb-defaults__switches { display: grid; }
 .kb-defaults__switches label, .kb-defaults__check { display: flex; align-items: center; gap: 10px; color: var(--td-text-color-primary); font-size: 13px; }
 .kb-defaults__switches label { justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--td-component-stroke); }
+/* 索引开关的彩色状态提示：绿点=已开启，灰点=关闭，与新建知识库弹窗保持同一套颜色语义 */
+.kb-defaults__switches label > span { margin-right: auto; }
+.kb-defaults__dot { width: 8px; height: 8px; border-radius: 50%; background: #c6c9ce; flex-shrink: 0; }
+.kb-defaults__switches label.is-on .kb-defaults__dot { background: #2ba471; }
+.kb-defaults__switches label.is-on > span { color: #237b57; font-weight: 500; }
+.kb-defaults__switches :deep(.t-switch.t-is-checked) { background-color: #2ba471; border-color: #2ba471; }
 .settings-note { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--td-text-color-secondary); font-size: 13px; line-height: 1.6; }
 .kb-defaults__actions { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 12px 0; background: var(--td-bg-color-container); border-top: 1px solid var(--td-component-stroke); }
 @media (max-width: 760px) { .kb-defaults__grid { grid-template-columns: 1fr; } }

@@ -5702,6 +5702,9 @@
   knowledgeBaseDefaults: {
     followGlobalModel: '跟随全局默认模型',
     usePlatformDefault: '使用默认配置', graphOn: '启用', graphOff: '关闭',
+    defaultOff: '默认关闭',
+    defaultOffHint: '采用平台默认设置（知识百科与图谱默认关闭）',
+    wikiAutoGraphTip: '开启知识百科后已同步开启知识图谱，可按需关闭。',
     graphDefaultNote: '新建文档知识库默认使用此选项。用户可以自行选择，图谱数据库为 {engine}。',
     wikiExistingDocuments: "启用知识百科后，请在「文档」中重新解析已有材料，生成百科页面及其关联图谱。",
     entityGraph: "知识图谱（实体关系抽取）",
