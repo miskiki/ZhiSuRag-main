@@ -18,6 +18,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/event"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/modelcontext"
 	modelchat "github.com/Tencent/WeKnora/internal/models/chat"
 	"github.com/Tencent/WeKnora/internal/storageurl"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -1472,6 +1473,10 @@ func (h *Handler) completeAssistantMessage(
 ) {
 	assistantMessage.UpdatedAt = time.Now()
 	assistantMessage.IsCompleted = true
+	// A model occasionally appends an "illustration" placeholder with an empty
+	// destination (![alt]()). Persisting it renders a broken image forever, so
+	// drop those images before the answer is stored.
+	assistantMessage.Content = modelcontext.StripEmptyMarkdownImages(assistantMessage.Content)
 	_ = h.messageService.UpdateMessage(ctx, assistantMessage)
 
 	// Asynchronously index the Q&A pair into the chat history knowledge base for vector search.

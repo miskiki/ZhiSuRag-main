@@ -2,6 +2,24 @@
 
 /** Self-closing or unclosed `<kb/>` / `<web/>` tags from model output. */
 export const KB_WEB_TAG_RE = /<(?:kb|web)\b[^>]*?\s*\/?>/g
+
+/**
+ * Ref-shaped tokens in either the canonical `<ref id="c1"/>` form or the
+ * bracket variants models drift into (`[ref id="c1"]`, `[ref id="c1"/>]`).
+ * A ref tag that survived backend expansion is unresolved by definition, so it
+ * must never be rendered as visible text.
+ */
+export const REF_TAG_RE = /[<\[]\s*ref\b[^>\]\n]*(?:[>\]](?:\s*\])?|$)/gi
+
+/** Markdown images with a blank destination — model "illustration" placeholders. */
+export const EMPTY_IMAGE_RE = /!\[[^\]]*\]\(\s*\)/g
+
+/** Drop ref residue and empty-URL images before Markdown rendering. */
+export function stripCitationResidue(content: string): string {
+  if (!content) return content
+  return content.replace(REF_TAG_RE, '').replace(EMPTY_IMAGE_RE, '')
+}
+
 const KB_TAG_ATTR_RE = /<kb\b([^>]*?)\s*\/?>/g
 const WEB_TAG_ATTR_RE = /<web\b([^>]*?)\s*\/?>/g
 
@@ -18,15 +36,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function stripIncompleteCitationTag(content: string): string {
   if (!content) return content
 
-  const start = content.lastIndexOf('<')
+  const start = Math.max(content.lastIndexOf('<'), content.lastIndexOf('['))
   if (start < 0) return content
 
   const tail = content.slice(start)
-  if (tail.includes('>')) return content
+  if (tail.includes('>') || tail.includes(']')) return content
 
   const isCitationPrefix = tail === '<'
     || /^<k(?:b(?:\s[\s\S]*)?)?$/i.test(tail)
     || /^<w(?:e(?:b(?:\s[\s\S]*)?)?)?$/i.test(tail)
+    || /^<r(?:e(?:f(?:\s[\s\S]*)?)?)?$/i.test(tail)
+    || /^\[r(?:e(?:f(?:\s[\s\S]*)?)?)?$/i.test(tail)
 
   return isCitationPrefix ? content.slice(0, start) : content
 }
@@ -149,7 +169,7 @@ export function preprocessCitationTags(
 ): string {
   if (!contentStr.trim()) return ''
 
-  return contentStr
+  return stripCitationResidue(contentStr)
     .replace(WEB_TAG_ATTR_RE, (_m, attrString: string) => {
       const attrs = parseTagAttributes(attrString)
       const url = attrs.url || ''

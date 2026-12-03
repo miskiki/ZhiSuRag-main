@@ -1,4 +1,4 @@
-import { KB_WEB_TAG_RE } from './citationMarkdown'
+import { KB_WEB_TAG_RE, stripCitationResidue } from './citationMarkdown'
 
 export interface SessionExportAttachment {
   file_name?: string
@@ -75,7 +75,7 @@ export async function collectAllSessionMessages(
 }
 
 function cleanMessageContent(content?: string): string {
-  return String(content || '')
+  return stripCitationResidue(String(content || ''))
     .replace(KB_WEB_TAG_RE, '')
     .replace(/[ \t]+\n/g, '\n')
     .trim()

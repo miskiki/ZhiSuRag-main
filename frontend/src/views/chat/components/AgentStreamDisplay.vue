@@ -546,7 +546,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useAuthStore } from '@/stores/auth';
 import { useI18n } from 'vue-i18n';
 import i18n from '@/i18n';
-import { hydrateProtectedFileImages, clearProtectedFileFailureCache, sanitizeMarkdownHTML } from '@/utils/security';
+import { hydrateProtectedFileImages, clearProtectedFileFailureCache, sanitizeMarkdownHTML, createSafeImage, isValidImageURL } from '@/utils/security';
 import type { ProtectedFileAccessContext } from '@/utils/protectedFileAccess';
 import { unwrapFinalAnswerWrappers, thinkingEqualsAnswer } from '@/utils/finalAnswer';
 import { getAgentToolIconName } from '@/utils/agent-tool-icons';
@@ -569,6 +569,7 @@ import { reportTaskID } from '@/api/report';
 import { getReportDocument } from '@/api/reportDocument';
 import {
   configureMarkedForChatMarkdown,
+  createChatMarkdownRenderer,
   renderChatMarkdown,
   wrapChatMarkdownTables,
 } from '@/utils/chatMarkdownRenderer';
@@ -2356,14 +2357,23 @@ onUpdated(() => {
 });
 
 // 自定义渲染器 - 支持 Mermaid
-const agentRenderer = new marked.Renderer();
-agentRenderer.code = createMermaidCodeRenderer('mermaid-agent');
+const agentRenderer = createChatMarkdownRenderer({
+  codeRenderer: createMermaidCodeRenderer('mermaid-agent'),
+  // Use the same image contract as the chat view: a source that cannot be
+  // loaded (empty URL, javascript:, …) is dropped instead of being rendered as
+  // a permanently broken <img> icon.
+  imageRenderer: ({ href, title, text }) => createSafeImage(href, text || '', title || ''),
+  invalidImageHtml: () => '',
+  isValidImageUrl: isValidImageURL,
+});
 
 const prepareAgentMarkdown = (markdown: string, cachedSvgHtml?: string | null): string => {
   const mermaidSafe = !isConversationDone.value
     ? prepareStreamingMermaidMarkdown(markdown, cachedSvgHtml ?? streamingMermaidSvgCache.value)
     : replaceIncompleteMermaidWithPlaceholder(markdown);
-  return mermaidSafe.replace(/<(?:kb|web)\b[^>]*$/i, '');
+  return mermaidSafe
+    .replace(/<(?:kb|web|ref)\b[^>]*$/i, '')
+    .replace(/\[ref\b[^\]\n]*$/i, '');
 };
 
 const renderAgentMarkdown = (

@@ -117,7 +117,7 @@ func TestStreamExpanderHoldsSplitReferenceAndDropsUnknown(t *testing.T) {
 	require.Empty(t, expander.Flush())
 	require.Equal(t, "x  y", registry.ExpandText(`x <ref id="c999"/> y`))
 	require.Equal(t, "x  y", registry.ExpandText(`x <ref id="d1"/> y`))
-	require.Equal(t, "x  y", registry.ExpandText(`x <ref id='c1'/> y`))
+	require.Equal(t, `x <kb doc="Doc" chunk_id="chunk-1" /> y`, registry.ExpandText(`x <ref id='c1'/> y`))
 	require.Equal(t, "x ", registry.ExpandText(`x <ref id="c1"`))
 	require.Equal(t, "x  y", registry.ExpandText(`x <kb doc="forged" chunk_id="forged" /> y`))
 	require.Equal(t, "x ", expander.Feed(`x <we`))

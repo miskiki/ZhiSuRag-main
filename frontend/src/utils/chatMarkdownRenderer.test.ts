@@ -19,6 +19,7 @@ import {
   collapseStandaloneCitationParagraphs,
   joinCitationTagsToPreviousLine,
   resolveCitationChunkId,
+  stripCitationResidue,
   stripIncompleteCitationTag,
 } from './citationMarkdown.ts'
 
@@ -180,6 +181,16 @@ test('stripIncompleteCitationTag hides only an unfinished streaming citation tai
 
   assert.equal(stripIncompleteCitationTag(prefix + complete), prefix + complete)
   assert.equal(stripIncompleteCitationTag('Value < 5'), 'Value < 5')
+})
+
+test('stripCitationResidue removes bracket ref variants and empty-URL images', () => {
+  assert.equal(stripCitationResidue('claim [ref id="c1"/>]。'), 'claim 。')
+  assert.equal(stripCitationResidue('[ref id="c2"] next'), ' next')
+  assert.equal(stripCitationResidue('x<ref id="c3"/>y'), 'xy')
+  assert.equal(stripCitationResidue('text ![孙悟空技能展示]()'), 'text ')
+  // A real image and ordinary reference-like prose must survive.
+  assert.equal(stripCitationResidue('![logo](resource://abc)'), '![logo](resource://abc)')
+  assert.equal(stripCitationResidue('see [reference] below'), 'see [reference] below')
 })
 
 test('stripTrailingStreamingHorizontalRule hides an ambiguous trailing rule only mid-stream', () => {

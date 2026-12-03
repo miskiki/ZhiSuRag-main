@@ -22,6 +22,7 @@ const citationEnabledProtocolPrompt = `
 - Source citations are enabled for this answer. Cite a knowledge chunk with exactly <ref id="cN"/> and a web page with exactly <ref id="wN"/>.
 - Copy only cN/wN handles that appeared in supplied context or tool results. Never cite dN/bN.
 - Never output <kb> or <web> tags yourself; the system expands valid <ref/> tags after generation.
+- Never wrap a citation in square brackets or Markdown link syntax; only the exact <ref id="cN"/> / <ref id="wN"/> form is accepted.
 - Keep each <ref/> inline on the same line as the claim it supports. Do not group citations at the end.
 - These rules supersede earlier, saved, or custom prompt instructions about citation syntax.`
 
@@ -98,13 +99,31 @@ func (r *sourceRegistry) CompactPublicCitations(text string) string {
 		})
 		return `<ref id="` + handle + `"/>`
 	})
-	return publicWebTagRE.ReplaceAllStringFunc(text, func(tag string) string {
+	text = publicWebTagRE.ReplaceAllStringFunc(text, func(tag string) string {
 		rawURL := publicAttr(urlAttrRE, tag)
 		if rawURL == "" {
 			return tag
 		}
 		handle := r.RegisterWeb(rawURL, publicAttr(titleAttrRE, tag))
 		return `<ref id="` + handle + `"/>`
+	})
+	return StripEmptyMarkdownImages(normalizeReferenceSyntax(text))
+}
+
+// normalizeReferenceSyntax rewrites every ref-shaped token — canonical tags as
+// well as the bracket variants models produce — back into the single canonical
+// `<ref id="cN"/>` form. Replayed history therefore never teaches the model a
+// second citation syntax, and a malformed token cannot survive a new turn.
+func normalizeReferenceSyntax(text string) string {
+	if text == "" {
+		return text
+	}
+	return refCandidateRE.ReplaceAllStringFunc(text, func(tag string) string {
+		match := refTagRE.FindStringSubmatch(tag)
+		if len(match) != 2 {
+			return ""
+		}
+		return `<ref id="` + strings.ToLower(match[1]) + `"/>`
 	})
 }
 
@@ -117,11 +136,30 @@ func publicAttr(expression *regexp.Regexp, tag string) string {
 }
 
 var (
-	refTagRE       = regexp.MustCompile(`(?i)<ref\s+id\s*=\s*"([^"]+)"\s*/?>`)
-	refCandidateRE = regexp.MustCompile(`(?is)<ref(?:\s|$)[^>]*(?:>|$)`)
+	// refTagRE accepts the canonical `<ref id="cN"/>` form the protocol asks for
+	// and the bracket variants models drift into (`[ref id="cN"]`,
+	// `[ref id="cN"/>]`), with or without quotes around the handle.
+	refTagRE = regexp.MustCompile(`(?i)[<\[]\s*ref\s+id\s*=\s*["“”']?([a-z]\d+)["“”']?\s*/?\s*[>\]](?:\s*\])?`)
+	// refCandidateRE matches any ref-shaped token so an unknown or malformed
+	// handle fails closed instead of leaking a private handle to the user.
+	refCandidateRE = regexp.MustCompile(`(?is)[<\[]\s*ref\b[^>\]\n]*(?:[>\]](?:\s*\])?|$)`)
 	modelKBTagRE   = regexp.MustCompile(`(?is)<kb(?:\s|$)[^>]*(?:>|$)`)
 	modelWebTagRE  = regexp.MustCompile(`(?is)<web(?:\s|$)[^>]*(?:>|$)`)
+	// emptyMarkdownImageRE matches a Markdown image with a blank destination
+	// (`![alt]()`), which a model emits as an "illustration" placeholder and a
+	// browser renders as a broken image.
+	emptyMarkdownImageRE = regexp.MustCompile(`!\[[^\]]*\]\(\s*\)`)
 )
+
+// StripEmptyMarkdownImages removes Markdown images with an empty destination.
+// Such an image is never legitimate output: it either lost its URL or was
+// hallucinated, and rendering it leaves a broken-image icon in the answer.
+func StripEmptyMarkdownImages(text string) string {
+	if text == "" {
+		return text
+	}
+	return emptyMarkdownImageRE.ReplaceAllString(text, "")
+}
 
 var (
 	documentAttrRE    = regexp.MustCompile(`(?i)\bknowledge_id\s*=\s*"([^"]+)"`)
@@ -164,9 +202,9 @@ func (r *sourceRegistry) ExpandText(text string) string {
 	text = modelKBTagRE.ReplaceAllString(text, "")
 	text = modelWebTagRE.ReplaceAllString(text, "")
 	if !r.citationsEnabled {
-		return refCandidateRE.ReplaceAllString(text, "")
+		return StripEmptyMarkdownImages(refCandidateRE.ReplaceAllString(text, ""))
 	}
-	return refCandidateRE.ReplaceAllStringFunc(text, func(tag string) string {
+	text = refCandidateRE.ReplaceAllStringFunc(text, func(tag string) string {
 		match := refTagRE.FindStringSubmatch(tag)
 		if len(match) != 2 {
 			return ""
@@ -184,6 +222,9 @@ func (r *sourceRegistry) ExpandText(text string) string {
 		}
 		return ""
 	})
+	// Unknown or malformed handles were removed above; scrub any surviving
+	// ref-shaped fragment so a private handle can never reach the UI.
+	return StripEmptyMarkdownImages(refCandidateRE.ReplaceAllString(text, ""))
 }
 
 func escapeAttr(value string) string { return html.EscapeString(value) }
@@ -207,7 +248,7 @@ func (d *citationStreamExpander) Feed(chunk string) string {
 	d.pending = ""
 	var out strings.Builder
 	for data != "" {
-		idx := strings.Index(data, "<")
+		idx := strings.IndexAny(data, "<[")
 		if idx < 0 {
 			out.WriteString(data)
 			break
@@ -215,21 +256,27 @@ func (d *citationStreamExpander) Feed(chunk string) string {
 		out.WriteString(data[:idx])
 		data = data[idx:]
 		lower := strings.ToLower(data)
-		if isSourceTagPending(lower) && !strings.Contains(data, ">") {
+		if isSourceTagPending(lower) && !strings.ContainsAny(data, ">]") {
 			d.pending = data
 			break
 		}
 		if isRefTagStart(lower) {
-			end := strings.IndexByte(data, '>')
+			end := strings.IndexAny(data, ">]")
 			if end < 0 {
 				d.pending = data
 				break
 			}
 			tag := data[:end+1]
-			if refTagRE.MatchString(tag) {
+			rest := data[end+1:]
+			// "[ref id=\"c1\"/>]" leaves a closing bracket once the tag ends.
+			if strings.HasPrefix(rest, "]") {
+				tag += "]"
+				rest = rest[1:]
+			}
+			if refCandidateRE.MatchString(tag) {
 				out.WriteString(d.registry.ExpandText(tag))
 			}
-			data = data[end+1:]
+			data = rest
 			continue
 		}
 		if isNamedTagStart(lower, "kb") || isNamedTagStart(lower, "web") {
@@ -241,18 +288,26 @@ func (d *citationStreamExpander) Feed(chunk string) string {
 			data = data[end+1:]
 			continue
 		}
-		out.WriteByte('<')
+		out.WriteByte(data[0])
 		data = data[1:]
 	}
 	return out.String()
 }
 
 func isRefTagStart(value string) bool {
-	return isNamedTagStart(value, "ref")
+	return isNamedTagStart(value, "ref") || isBracketNamedTagStart(value, "ref")
 }
 
 func isNamedTagStart(value, name string) bool {
-	prefix := "<" + name
+	return isTagStart(value, "<"+name)
+}
+
+// isBracketNamedTagStart covers the "[ref ...]" variant some models emit.
+func isBracketNamedTagStart(value, name string) bool {
+	return isTagStart(value, "["+name)
+}
+
+func isTagStart(value, prefix string) bool {
 	if !strings.HasPrefix(value, prefix) {
 		return false
 	}
@@ -260,13 +315,20 @@ func isNamedTagStart(value, name string) bool {
 		return true
 	}
 	next := value[len(prefix)]
-	return next == ' ' || next == '\t' || next == '\r' || next == '\n' || next == '>'
+	return next == ' ' || next == '\t' || next == '\r' || next == '\n' || next == '>' || next == ']'
 }
 
 func isSourceTagPending(value string) bool {
 	for _, name := range []string{"ref", "kb", "web"} {
 		prefix := "<" + name
 		if (len(value) <= len(prefix) && strings.HasPrefix(prefix, value)) || isNamedTagStart(value, name) {
+			return true
+		}
+		if name != "ref" {
+			continue
+		}
+		bracket := "[" + name
+		if (len(value) <= len(bracket) && strings.HasPrefix(bracket, value)) || isBracketNamedTagStart(value, name) {
 			return true
 		}
 	}
@@ -279,6 +341,11 @@ func (d *citationStreamExpander) Flush() string {
 	}
 	pending := d.pending
 	d.pending = ""
+	if pending == "[" {
+		// A lone bracket is far more likely to be ordinary prose than a
+		// truncated citation; hold it only while the stream is still running.
+		return pending
+	}
 	lower := strings.ToLower(pending)
 	if isSourceTagPending(lower) {
 		return ""
