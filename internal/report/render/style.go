@@ -4,6 +4,11 @@
 // 不会出现 Word 与 PDF 版式不一致。
 package render
 
+import (
+	"os"
+	"strings"
+)
+
 // Style 是一份报告的全部版式参数。
 //
 // 参数集中在此，不散落在渲染函数里：一是让「改版式」变成改一组常量而不是
@@ -41,13 +46,17 @@ type Style struct {
 }
 
 // DefaultStyle 是版式规范 v1 的取值。
-var DefaultStyle = Style{
-	BodyFont:        "仿宋_GB2312",
-	HeadingFont:     "黑体",
-	BodySizeHalfPt:  32, // 三号 16pt
-	LineTwips:       600,
-	TitleSizeHalfPt: 60, // 30pt
-	TableSizeHalfPt: 20,
+//
+// 字体名允许用环境变量覆盖：DOCX 只记录字体名，最终由打开文档的机器提供字形，
+// 不同单位的公文字体约定不同（仿宋/楷体/小标宋），不重新编译即可切换。
+var DefaultStyle = func() Style {
+	s := Style{
+		BodyFont:        "仿宋_GB2312",
+		HeadingFont:     "黑体",
+		BodySizeHalfPt:  32, // 三号 16pt
+		LineTwips:       600,
+		TitleSizeHalfPt: 60, // 30pt
+		TableSizeHalfPt: 20,
 
 	PageWidth:   11906,
 	PageHeight:  16838,
@@ -60,7 +69,15 @@ var DefaultStyle = Style{
 
 	HeaderFill:  "F3F4F6",
 	EvenRowFill: "FAFAFA",
-}
+	}
+	if v := strings.TrimSpace(os.Getenv("REPORT_DOCX_BODY_FONT")); v != "" {
+		s.BodyFont = v
+	}
+	if v := strings.TrimSpace(os.Getenv("REPORT_DOCX_HEADING_FONT")); v != "" {
+		s.HeadingFont = v
+	}
+	return s
+}()
 
 // UsableWidth 是版心宽度（twips），表格不得超出。
 func (s Style) UsableWidth() int {

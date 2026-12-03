@@ -84,6 +84,12 @@ func RenderWithMasters(ctx context.Context, title, markdown, format, templateID,
 var mathSyntax = regexp.MustCompile(`(?s)\$\$.+?\$\$|\$[^\s$][^$\n]*\$|\\\(.+?\\\)|\\\[.+?\\\]`)
 var internalCitation = regexp.MustCompile(`(?i)^<ref\s+id\s*=\s*"[cw][0-9]+"\s*/>$`)
 
+// legacySourceTag 匹配聊天侧已展开的引用展示形态：<kb doc="…" chunk_id="…" kb_id="…" />
+// 与 <web url="…" />。它们只是来源角标的渲染载体（前端 chatMarkdownRenderer 会渲染成角标），
+// 导出时应当和 <ref/> 一样按内部引用忽略，而不是被判定为非法 HTML——否则任何带引用角标的
+// 报告都无法导出 Word/PDF。
+var legacySourceTag = regexp.MustCompile(`(?is)^<(?:kb|web)\b[^>]*?/>$`)
+
 func parse(title, markdown string) (document, error) {
 	d := document{Title: strings.TrimSpace(title)}
 	if d.Title == "" || utf8.RuneCountInString(d.Title) > 300 {
@@ -155,7 +161,8 @@ func parseBlocks(parent ast.Node, source []byte, indent int, quote bool) ([]bloc
 		case *ast.ThematicBreak:
 			b.Kind = "rule"
 		case *ast.HTMLBlock:
-			if internalCitation.Match(bytes.TrimSpace(v.Lines().Value(source))) && !v.HasClosure() {
+			raw := bytes.TrimSpace(v.Lines().Value(source))
+			if (internalCitation.Match(raw) || legacySourceTag.Match(raw)) && !v.HasClosure() {
 				continue
 			}
 			return nil, fmt.Errorf("报告包含 HTML，当前导出尚不支持，请改为 Markdown 正文")
@@ -256,7 +263,7 @@ func inline(parent ast.Node, source []byte, style run) ([]run, error) {
 		case *ast.Image:
 			return nil, fmt.Errorf("报告包含图片，当前导出尚不支持，请移除图片或改为文字说明")
 		case *ast.RawHTML:
-			if internalCitation.Match(v.Segments.Value(source)) {
+			if internalCitation.Match(v.Segments.Value(source)) || legacySourceTag.Match(v.Segments.Value(source)) {
 				continue
 			}
 			return nil, fmt.Errorf("报告包含 HTML，当前导出尚不支持，请改为 Markdown 正文")

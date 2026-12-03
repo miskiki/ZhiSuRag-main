@@ -97,6 +97,21 @@ func TestExportRejectsUnsupportedContentExplicitly(t *testing.T) {
 	}
 }
 
+// 报告正文常带有前端渲染引用角标用的 <kb/>、<web/> 展示标签。它们必须和 <ref/>
+// 一样按内部引用忽略，否则任何带引用角标的报告都无法导出 Word。
+func TestExportToleratesSourceCitationTags(t *testing.T) {
+	for _, md := range []string{
+		`结论见文献<kb doc="02_筋斗云.docx" chunk_id="chunk-1" kb_id="kb-1" />。`,
+		`结论见文献<kb doc="02_筋斗云.docx" chunk_id="chunk-1" />。`,
+		`来源<web url="https://example.com/a" />。`,
+	} {
+		data, err := Render("报告", md, "docx")
+		require.NoError(t, err, md)
+		require.NotEmpty(t, data)
+		require.NotContains(t, documentXML(t, data), "chunk_id", "引用标签不应作为正文文字输出")
+	}
+}
+
 func TestExportCodeIsLiteralAndFormatValidation(t *testing.T) {
 	data, err := Render("报告", "```text\n# 不是章节\n$x+y$\n```", "docx")
 	require.NoError(t, err)
