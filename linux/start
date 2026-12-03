@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+#
+# ZhiShu (智枢文渊) 一键启动脚本 (Linux)
+# 用法: ./start [--build] [--no-log] [--no-models]
+#
+set -euo pipefail
+
+# ---------- 定位项目根目录（本脚本位于 <root>/linux/ 下） ----------
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$PROJECT_ROOT"
+
+# ---------- 颜色输出 ----------
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
+log_info()  { printf "%b\n" "${BLUE}[INFO]${NC} $1"; }
+log_ok()    { printf "%b\n" "${GREEN}[ OK ]${NC} $1"; }
+log_warn()  { printf "%b\n" "${YELLOW}[WARN]${NC} $1"; }
+log_err()   { printf "%b\n" "${RED}[FAIL]${NC} $1"; }
+
+FOLLOW_LOGS=true
+REBUILD=false
+START_MODELS=true
+for arg in "$@"; do
+    case "$arg" in
+        --no-log)  FOLLOW_LOGS=false ;;
+        --build)   REBUILD=true ;;
+        --no-models) START_MODELS=false ;;
+        -h|--help)
+            echo "用法: $0 [--build] [--no-log] [--no-models]"
+            echo "  --build   刷新前端静态文件并重新构建镜像（代码更新后使用）"
+            echo "  --no-log  启动后不跟踪日志"
+            echo "  --no-models 只跳过本机 llama.cpp 模型服务；postgres/redis/docreader/neo4j/app/frontend 照常启动"
+            exit 0 ;;
+        *) log_warn "未知参数: $arg（忽略）" ;;
+    esac
+done
+
+# ---------- 环境自检 ----------
+log_info "检查 Docker 环境..."
+if ! command -v docker &>/dev/null; then
+    log_err "未安装 Docker，请先安装：https://docs.docker.com/engine/install/"
+    exit 1
+fi
+if ! docker info &>/dev/null; then
+    log_err "Docker 服务未运行，请先启动 Docker（systemctl start docker 或启动 Docker Desktop）"
+    exit 1
+fi
+log_ok "Docker 环境正常"
+
+# 检查 docker compose 插件
+if docker compose version &>/dev/null; then
+    COMPOSE="docker compose"
+elif command -v docker-compose &>/dev/null; then
+    COMPOSE="docker-compose"
+else
+    log_err "未找到 Docker Compose（需要 docker compose 插件或 docker-compose v1）"
+    exit 1
+fi
+
+# 检查 .env
+if [ ! -f ".env" ]; then
+    if [ -f ".env.example" ]; then
+        log_warn ".env 不存在，已从 .env.example 自动创建（请记得修改其中的密钥与密码）"
+        cp .env.example .env
+    else
+        log_err "缺少 .env 文件且无 .env.example 模板"
+        exit 1
+    fi
+fi
+
+# Compose 会把宿主机 frontend/dist 挂载进 Nginx；重建镜像前也要刷新这份静态文件。
+if [ "$REBUILD" = true ] || [ ! -f "frontend/dist/index.html" ]; then
+    if command -v npm &>/dev/null; then
+        log_info "构建前端静态资源（需几分钟）..."
+        if bash scripts/build_frontend_dist.sh; then
+            log_ok "前端构建完成"
+        else
+            log_err "前端构建失败，可手动执行: bash scripts/build_frontend_dist.sh"
+            exit 1
+        fi
+    else
+        log_err "需要 npm 刷新 frontend/dist，当前无法生成最新 Web 界面"
+        exit 1
+    fi
+fi
+
+# ---------- 等待核心服务就绪 ----------
+wait_healthy() {
+    local cid="$1" name="$2" tries="${3:-30}"
+    for _ in $(seq 1 "$tries"); do
+        local st
+        st="$(docker inspect -f '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo "missing")"
+        case "$st" in
+            healthy) log_ok "$name 已就绪"; return 0 ;;
+            missing|restarting) log_warn "$name 状态异常($st)，继续等待..." ;;
+        esac
+        sleep 2
+    done
+    log_err "$name 在 $((tries*2)) 秒内未报告 healthy，可用 'docker logs $cid' 查看"
+    return 1
+}
+# 端口探测兜底（不依赖 healthcheck 的服务）
+wait_http() {
+    local url="$1" name="$2" tries="${3:-20}"
+    for _ in $(seq 1 "$tries"); do
+        if curl -sf -m 2 "$url" >/dev/null 2>&1; then log_ok "$name 可访问"; return 0; fi
+        sleep 2
+    done
+    log_err "$name 暂未响应（$url）"
+    return 1
+}
+
+FRONTEND_PORT="$(grep -E '^FRONTEND_PORT=' .env | cut -d= -f2 || true)"
+FRONTEND_PORT="${FRONTEND_PORT:-80}"
+APP_PORT="$(grep -E '^APP_PORT=' .env | cut -d= -f2 || true)"
+APP_PORT="${APP_PORT:-8080}"
+
+# ---------- 启动 ----------
+if [ "$REBUILD" = true ]; then
+    log_info "重新构建后端和前端镜像（首次或代码更新后较慢）..."
+    COMMIT_ID="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    export ZHISHU_COMMIT_ID="$COMMIT_ID"
+    export VITE_FRONTEND_COMMIT="$COMMIT_ID"
+    $COMPOSE build app frontend
+fi
+
+log_info "先启动数据库、缓存、文档解析、知识图谱和后端..."
+
+# Neo4j 在 compose 里被 profile 门控（profiles: [neo4j, full]），不带 --profile 不会创建，
+# 所以两个启动入口（含 --no-models）都必须显式带上它——「不启动模型」只跳过 llama.cpp，
+# 不等于跳过组件。必须在 app 之前启动，便于应用启动时完成连接探测。
+COMPOSE_ARGS=(--profile neo4j)
+$COMPOSE "${COMPOSE_ARGS[@]}" up -d neo4j
+if ! grep -qE '^NEO4J_ENABLE=true' .env 2>/dev/null; then
+    log_warn ".env 未设置 NEO4J_ENABLE=true：Neo4j 容器已启动，但应用侧图谱功能仍为关闭"
+fi
+
+$COMPOSE up -d postgres redis docreader app
+
+log_info "等待后端依赖和 API 健康..."
+wait_healthy "ZhiShu-postgres" "PostgreSQL" 90
+wait_healthy "ZhiShu-docreader" "文档解析服务" 90
+wait_http    "http://localhost:7474" "知识图谱 Neo4j" 30
+wait_healthy "ZhiShu-app" "后端 API" 90
+wait_http "http://localhost:${APP_PORT}/health" "健康检查接口"
+
+log_info "后端就绪，启动前端..."
+$COMPOSE up -d --no-deps frontend
+wait_http    "http://localhost:${FRONTEND_PORT}/" "Web 界面"
+
+if [ "$START_MODELS" = true ]; then
+    log_info "启动本机 Qwen 模型服务..."
+    if ! bash "$PROJECT_ROOT/models.sh" start; then
+        log_err "智枢文渊容器已启动，但模型服务未能全部就绪；查看 models.sh 输出和模型日志"
+        exit 1
+    fi
+else
+    log_info "已跳过本机模型服务（--no-models）；组件容器已全部启动"
+fi
+
+$COMPOSE "${COMPOSE_ARGS[@]}" ps
+echo ""
+log_ok "✅ ZhiShu 启动完成！"
+printf "%b\n" "${GREEN}   Web 界面 : http://localhost${NC}"
+printf "%b\n" "${GREEN}   后端 API : http://localhost:${APP_PORT}/health${NC}"
+echo ""
+
+if [ "$FOLLOW_LOGS" = true ]; then
+    log_info "正在跟踪日志（按 Ctrl+C 退出，容器不会停止）..."
+    $COMPOSE logs -f --tail=20
+fi

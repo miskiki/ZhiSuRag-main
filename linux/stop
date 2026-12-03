@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+#
+# ZhiShu (智枢文渊) 一键停止脚本 (Linux)
+# 用法: ./stop [--down|-d] [--purge|-p] [--no-models]
+#
+#   （无参数）  docker compose stop：停止容器，数据与容器保留，./start 可快速恢复
+#   --down      docker compose down：停止并删除容器（数据卷保留，数据不丢）
+#   --purge     docker compose down -v：⚠️ 连同数据卷一起删除（数据库数据清空，慎用！）
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$PROJECT_ROOT"
+
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
+log_info()  { printf "%b\n" "${BLUE}[INFO]${NC} $1"; }
+log_ok()    { printf "%b\n" "${GREEN}[ OK ]${NC} $1"; }
+log_warn()  { printf "%b\n" "${YELLOW}[WARN]${NC} $1"; }
+log_err()   { printf "%b\n" "${RED}[FAIL]${NC} $1"; }
+
+MODE="stop"
+STOP_MODELS=true
+for arg in "$@"; do
+    case "$arg" in
+        -d|--down) MODE="down" ;;
+        -p|--purge) MODE="purge" ;;
+        --no-models) STOP_MODELS=false ;;
+        -h|--help)
+            echo "用法: $0 [--down|-d] [--purge|-p] [--no-models]"
+            echo "  无参数      停止模型和容器，保留所有数据"
+            echo "  --down      停止模型并删除容器，数据卷保留"
+            echo "  --purge     停止模型并删除容器和数据卷（需输入 yes）"
+            echo "  --no-models 只停止 Docker 容器"
+            exit 0 ;;
+        *) log_warn "未知参数: $arg"; exit 1 ;;
+    esac
+done
+
+if ! command -v docker &>/dev/null; then
+    log_err "未安装 Docker"
+    exit 1
+fi
+if ! docker info &>/dev/null; then
+    log_err "Docker 服务未运行"
+    exit 1
+fi
+
+if docker compose version &>/dev/null; then
+    COMPOSE="docker compose"
+elif command -v docker-compose &>/dev/null; then
+    COMPOSE="docker-compose"
+else
+    log_err "未找到 Docker Compose"
+    exit 1
+fi
+
+MODEL_STOP_FAILED=false
+stop_models() {
+    if [ "$STOP_MODELS" = true ] && [ -f "$PROJECT_ROOT/models.sh" ]; then
+        log_info "停止本机 Qwen 模型服务..."
+        if ! bash "$PROJECT_ROOT/models.sh" stop; then
+            log_err "模型服务停止不完整"
+            MODEL_STOP_FAILED=true
+        fi
+    fi
+}
+
+# Neo4j 在 compose 里被 profile 门控（profiles: [neo4j, full]），不带 --profile 的
+# stop/down 不会处理它，容器会一直占着内存。这里按「容器是否存在」或「.env 开关」判定，
+# 保证之前启动过的 neo4j 一定被一起收掉——容器还在也能兜住 .env 已被改回 false 的情况。
+COMPOSE_ARGS=()
+if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx 'ZhiShu-neo4j' \
+    || grep -qE '^NEO4J_ENABLE=true' "$PROJECT_ROOT/.env" 2>/dev/null; then
+    COMPOSE_ARGS+=(--profile neo4j)
+fi
+
+# 停止后校验：容器是否真的都停了、模型端口是否还在监听
+verify_released() {
+    local leftover ports
+    leftover=$(docker ps --filter "name=ZhiShu-" --format '{{.Names}}' 2>/dev/null || true)
+    if [ -n "$leftover" ]; then
+        log_warn "仍有容器在运行：$(echo "$leftover" | tr '\n' ' ')"
+    else
+        log_ok "所有 ZhiShu 容器已停止（含 Neo4j）"
+    fi
+    ports=""
+    port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+    for p in "${LLM_PORT:-8081}" "${EMBEDDING_PORT:-8083}" "${RERANK_PORT:-8084}"; do
+        if port_open "$p"; then
+            ports="$ports $p"
+        fi
+    done
+    if [ -n "$ports" ]; then
+        log_warn "以下模型端口仍在监听：$ports"
+    else
+        log_ok "模型端口已释放（8081/8083/8084）"
+    fi
+}
+
+case "$MODE" in
+    stop)
+        stop_models
+        log_info "停止 ZhiShu 容器（保留容器与数据，./start 可快速恢复）..."
+        $COMPOSE ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} stop
+        log_ok "ZhiShu 已停止"
+        verify_released
+        ;;
+    down)
+        stop_models
+        log_info "停止并移除容器（数据卷保留，数据不会丢失）..."
+        $COMPOSE ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} down --remove-orphans
+        log_ok "ZhiShu 已停止并移除容器"
+        verify_released
+        ;;
+    purge)
+        log_warn "即将删除全部容器与数据卷（数据库数据将被清空，不可恢复！）"
+        read -r -p "确认请输入 yes: " confirm
+        if [ "${confirm:-}" = "yes" ]; then
+            stop_models
+            log_info "停止并删除容器与数据卷..."
+            $COMPOSE ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} down -v --remove-orphans
+            log_ok "ZhiShu 已彻底清除"
+            verify_released
+        else
+            log_info "已取消"
+        fi
+        ;;
+esac
+
+echo ""
+$COMPOSE ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} ps -a 2>/dev/null || true
+if [ "$MODEL_STOP_FAILED" = true ]; then
+    exit 1
+fi

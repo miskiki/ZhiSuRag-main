@@ -110,11 +110,26 @@ prepare_patched_anydoc
 # --locked: build exactly the dependency versions in the committed Cargo.lock.
 # That lockfile is what pins the patched pdf-inspector/lopdf, so a silent
 # resolver drift must fail the build rather than ship an unaudited tree.
-cargo build --release --locked --manifest-path "$crate_dir/Cargo.toml" --target "$target"
+# Go 1.26 rejects LLVM bitcode sections in cgo static archives. Keep the
+# archive compatible while retaining release optimizations and symbol stripping.
+CARGO_PROFILE_RELEASE_LTO=off cargo build --release --locked --manifest-path "$crate_dir/Cargo.toml" --target "$target"
 
 dest="$crate_dir/lib/$lib_dir"
 mkdir -p "$dest"
 cp "$crate_dir/target/$target/release/$lib_name" "$dest/$lib_name"
+
+# Rust's prebuilt standard library can still contribute LLVM metadata sections
+# to a static archive with LTO disabled. Go 1.26 rejects those sections when
+# cgo scans the archive, so remove the unused metadata from Linux archives.
+case "$target" in
+  *-unknown-linux-gnu|*-unknown-linux-musl)
+    if ! command -v objcopy >/dev/null 2>&1; then
+      echo "error: objcopy is required to prepare the Linux anydoc archive for cgo." >&2
+      exit 1
+    fi
+    objcopy --remove-section=.llvmbc --remove-section=.llvmcmd "$dest/$lib_name"
+    ;;
+esac
 
 echo "Wrote $dest/$lib_name"
 echo "Build WeKnora with the archive: go build -tags anydoc ./cmd/server"

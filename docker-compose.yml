@@ -7,6 +7,9 @@ services:
       context: ./frontend
       args:
         - VITE_ENTERPRISE_ENABLED=${ZHISHU_ENTERPRISE_ENABLED:-true}
+        # 国内网络加速：在 .env 设 NPM_REGISTRY=https://registry.npmmirror.com（Dockerfile 支持）
+        - NPM_REGISTRY=${NPM_REGISTRY:-}
+        - VITE_FRONTEND_COMMIT=${VITE_FRONTEND_COMMIT:-local}
     container_name: ZhiShu-frontend
     ports:
       - "${FRONTEND_PORT:-80}:80"
@@ -53,6 +56,8 @@ services:
       - ./config/agent_type_presets.yaml:/app/config/agent_type_presets.yaml
       # Optional: mount custom skills directory (allows adding skills without rebuilding image)
       - ./skills/preloaded:/app/skills/preloaded
+      # 报告导出 PDF 所需的中文 TrueType 字体（gopdf 只认 TTF，镜像自带的 Noto CJK 是 .ttc 集合用不了）
+      - ./config/report_fonts:/app/fonts:ro
       # Optional: declarative built-in models. Copy config/builtin_models.yaml.example
       # to config/builtin_models.yaml, edit it for your deployment, then
       # uncomment the line below. See docs/BUILTIN_MODELS.md.
