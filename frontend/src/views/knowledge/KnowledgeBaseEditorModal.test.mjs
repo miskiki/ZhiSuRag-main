@@ -53,3 +53,17 @@ test('checks graph availability when the editor opens for every role', () => {
   const opening = source.match(/watch\(\(\) => props\.visible, async \(newVal\) => \{\s*if \(newVal\) \{([\s\S]*?)if \(canManageTechnicalSettings\.value\)/)?.[1]
   assert.match(opening || '', /editorResources\.ensureSystemInfo\(\)/)
 })
+
+test('wiki and graph are switches, default off, and wiki turns graph on', () => {
+  // Normal users get the same switches as administrators — no three-way select.
+  assert.doesNotMatch(source, /wikiPreference/)
+  assert.doesNotMatch(source, /graphPreference/)
+  assert.match(source, /wikiEnabled: false,/)
+  assert.match(source, /graphEnabled: false,/)
+  assert.match(
+    source,
+    /const onWikiSwitchChange = \(value: unknown\) => \{[\s\S]*?if \(value !== true\) return[\s\S]*?setGraphEnabled\(true\)/,
+  )
+  assert.match(source, /graph_enabled: isFAQ\.value \? undefined : !!data\.indexingStrategy\?\.graphEnabled/)
+  assert.match(source, /wiki_enabled: isFAQ\.value \? undefined : !!data\.indexingStrategy\?\.wikiEnabled/)
+})

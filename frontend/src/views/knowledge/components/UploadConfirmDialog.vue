@@ -1093,7 +1093,9 @@ function createDefaultUIState(): UploadUIState {
     },
     multimodalConfig: { enabled: false, vllmModelId: '', descriptionLanguage: '', customInstructions: '' },
     asrConfig: { enabled: false, modelId: '', language: '' },
-    questionGenerationConfig: { enabled: true, questionCount: 3, customInstructions: '' },
+    // AI question generation is an explicit per-upload opt-in: it stays off
+    // until the user turns the switch on in this dialog.
+    questionGenerationConfig: { enabled: false, questionCount: 3, customInstructions: '' },
     nodeExtractConfig: {
       enabled: false,
       text: '',
@@ -1139,7 +1141,9 @@ function initFromKbInfo(kb: any) {
       language: kb.asr_config?.language || '',
     },
     questionGenerationConfig: {
-      enabled: kb.question_generation_config?.enabled ?? true,
+      // Default off even when the KB carries a default: question generation is
+      // opt-in per upload and must be enabled manually by the user.
+      enabled: false,
       questionCount: kb.question_generation_config?.question_count || 3,
       customInstructions: kb.question_generation_config?.custom_instructions || '',
     },

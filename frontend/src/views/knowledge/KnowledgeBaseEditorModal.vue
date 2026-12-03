@@ -102,35 +102,7 @@
                         <p v-if="editorMode === 'edit' && hasFiles && formData.indexingStrategy.wikiEnabled && !initialIndexingStrategy?.wikiEnabled" class="form-tip">
                           {{ $t('knowledgeBaseDefaults.wikiExistingDocuments') }}
                         </p>
-                        <t-select
-                          v-if="editorMode === 'create' && !canManageTechnicalSettings"
-                          v-model="wikiPreference"
-                          :class="['pref-select', `pref-select--${wikiPreference}`]"
-                          :aria-label="$t('knowledgeEditor.indexing.wikiTitle')"
-                          @change="onWikiPreferenceChange"
-                        >
-                          <t-option value="default" :label="$t('knowledgeBaseDefaults.defaultOff')">
-                            <span class="pref-opt pref-opt--default">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.defaultOff') }}</span>
-                              <span class="pref-opt-hint">{{ $t('knowledgeBaseDefaults.defaultOffHint') }}</span>
-                            </span>
-                          </t-option>
-                          <t-option value="enabled" :label="$t('knowledgeBaseDefaults.graphOn')">
-                            <span class="pref-opt pref-opt--on">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOn') }}</span>
-                            </span>
-                          </t-option>
-                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')">
-                            <span class="pref-opt pref-opt--off">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOff') }}</span>
-                            </span>
-                          </t-option>
-                        </t-select>
                         <t-switch
-                          v-else
                           v-model="formData.indexingStrategy.wikiEnabled"
                           :class="['pref-switch', { 'pref-switch--on': formData.indexingStrategy.wikiEnabled }]"
                           role="switch"
@@ -213,34 +185,7 @@
                         <p v-if="graphAvailable && editorMode === 'edit' && hasFiles" class="form-tip">
                           {{ $t('knowledgeBaseDefaults.graphExistingDocuments') }}
                         </p>
-                        <t-select
-                          v-if="editorMode === 'create' && !canManageTechnicalSettings"
-                          v-model="graphPreference"
-                          :class="['pref-select', `pref-select--${graphPreference}`]"
-                          :aria-label="$t('knowledgeBaseDefaults.entityGraph')"
-                        >
-                          <t-option value="default" :label="$t('knowledgeBaseDefaults.defaultOff')">
-                            <span class="pref-opt pref-opt--default">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.defaultOff') }}</span>
-                              <span class="pref-opt-hint">{{ $t('knowledgeBaseDefaults.defaultOffHint') }}</span>
-                            </span>
-                          </t-option>
-                          <t-option value="enabled" :disabled="!graphAvailable" :label="$t('knowledgeBaseDefaults.graphOn')">
-                            <span class="pref-opt" :class="graphAvailable ? 'pref-opt--on' : 'pref-opt--muted'">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOn') }}</span>
-                            </span>
-                          </t-option>
-                          <t-option value="disabled" :label="$t('knowledgeBaseDefaults.graphOff')">
-                            <span class="pref-opt pref-opt--off">
-                              <i class="pref-dot" />
-                              <span class="pref-opt-text">{{ $t('knowledgeBaseDefaults.graphOff') }}</span>
-                            </span>
-                          </t-option>
-                        </t-select>
                         <t-switch
-                          v-else
                           :value="formData.indexingStrategy.graphEnabled"
                           :class="['pref-switch', { 'pref-switch--on': formData.indexingStrategy.graphEnabled }]"
                           :disabled="!graphAvailable && !formData.indexingStrategy.graphEnabled"
@@ -593,8 +538,6 @@ const copyKbId = async () => {
 const currentSection = ref<string>('basic')
 const canManageTechnicalSettings = computed(() => authStore.isSystemAdmin)
 const canManageDataSources = computed(() => authStore.hasRole('admin'))
-const graphPreference = ref<'default' | 'enabled' | 'disabled'>('default')
-const wikiPreference = ref<'default' | 'enabled' | 'disabled'>('default')
 const graphChanged = ref(false)
 const graphAvailable = computed(() => {
   const engine = editorResources.systemInfo?.graph_database_engine
@@ -605,12 +548,6 @@ const graphAvailable = computed(() => {
  * 知识百科与知识图谱联动：开启百科时自动开启图谱（图谱仍可被手动关闭）。
  * 仅在"从未开启 → 开启"这一瞬间同步，避免覆盖用户后续的显式关闭。
  */
-const onWikiPreferenceChange = (value: unknown) => {
-  if (value !== 'enabled') return
-  if (!graphAvailable.value) return
-  if (graphPreference.value !== 'enabled') graphPreference.value = 'enabled'
-}
-
 const onWikiSwitchChange = (value: unknown) => {
   if (value !== true) return
   if (!graphAvailable.value) return
@@ -626,13 +563,10 @@ const toggleWikiByKeyboard = () => {
   onWikiSwitchChange(next)
 }
 
-/** 百科已开启且图谱可用时，提示用户图谱已被同步开启 */
+/** 百科已开启且图谱随之开启时，提示用户图谱是同步打开的 */
 const wikiAutoGraphNotice = computed(() => {
   if (!graphAvailable.value) return false
-  const wikiOn = editorMode.value === 'create' && !canManageTechnicalSettings.value
-    ? wikiPreference.value === 'enabled'
-    : !!formData.value?.indexingStrategy.wikiEnabled
-  return wikiOn
+  return !!formData.value?.indexingStrategy.wikiEnabled && !!formData.value?.indexingStrategy.graphEnabled
 })
 
 const onKbEditorFocusSection = (event: Event) => {
@@ -1475,8 +1409,8 @@ const doSubmit = async () => {
         : {
             ...basic,
             type: data.type,
-            graph_enabled: isFAQ.value || graphPreference.value === 'default' ? undefined : graphPreference.value === 'enabled',
-            wiki_enabled: isFAQ.value || wikiPreference.value === 'default' ? undefined : wikiPreference.value === 'enabled',
+            graph_enabled: isFAQ.value ? undefined : !!data.indexingStrategy?.graphEnabled,
+            wiki_enabled: isFAQ.value ? undefined : !!data.indexingStrategy?.wikiEnabled,
           })
       if (!result.success || !result.data?.id) {
         throw new Error(result.message || t('knowledgeEditor.messages.createFailed'))
@@ -1647,8 +1581,6 @@ const doSubmit = async () => {
 
 // 重置所有状态
 const resetState = () => {
-  graphPreference.value = 'default'
-  wikiPreference.value = 'default'
   graphChanged.value = false
   savedKbId.value = null
   currentSection.value = 'basic'

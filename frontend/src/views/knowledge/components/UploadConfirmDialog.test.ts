@@ -78,3 +78,15 @@ test('uses section navigation with inline chunking controls and advanced options
   assert.match(dialog, /data-section="multimodal"/)
   assert.doesNotMatch(dialog, /<KBChunkingSettings/)
 })
+
+test('AI question generation stays off until the user turns it on', () => {
+  assert.match(
+    dialog,
+    /questionGenerationConfig: \{ enabled: false, questionCount: 3, customInstructions: '' \}/,
+  )
+  assert.doesNotMatch(dialog, /question_generation_config\?\.enabled \?\? true/)
+  assert.match(
+    dialog,
+    /enabled: false,\s*questionCount: kb\.question_generation_config\?\.question_count/,
+  )
+})
